@@ -1,8 +1,8 @@
-﻿# 🚀 ENACTUS PORTAL - Complete System Documentation
+# 🚀 ENACTUS PORTAL - Complete System Documentation
 
 **Full-Stack Task & Member Management System with Role-Based Access Control**
 
-[![Version](https://img.shields.io/badge/version-7.0.0-blue.svg)](https://github.com/HazemAlMili/enactus-portal)
+[![Version](https://img.shields.io/badge/version-7.1.0-blue.svg)](https://github.com/HazemAlMili/enactus-portal)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Database](https://img.shields.io/badge/database-Supabase-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/auth-Supabase--Auth-blue.svg)]()
@@ -14,7 +14,7 @@
 1. [Project Overview](#-project-overview)
 2. [Zero-Footprint Guest Mode](#-zero-footprint-guest-mode)
 3. [Supabase Architecture](#-supabase-architecture)
-4. [What's New in v7.0](#-whats-new-in-v70)
+4. [What's New in v7.1](#-whats-new-in-v71)
 5. [System Architecture](#-system-architecture)  
 6. [Role Architecture](#-role-architecture)
 7. [Tech Stack](#-tech-stack)
@@ -109,14 +109,14 @@ The system employs a sophisticated **8-tier Permission Model** combined with **P
 
 ---
 
-## 🚀 WHAT'S NEW IN V7.0
+## 🚀 WHAT'S NEW IN V7.1
 
-- 🛠️ **Supabase Migration:** Total removal of MongoDB dependency in favor of PostgreSQL.
-- 🔐 **Identity v2:** Native Supabase Auth migration for better reliability and session management.
-- 📊 **Filtered Leaderboards:** HR members now only see the leaderboard for their responsible departments.
-- ⚡ **Turbo Navigation:** Replaced `window.location` reloads with Next.js Router for instant page transitions.
-- 💎 **Clean UI:** Removed complex animations (mascot) for a faster, professional login experience.
-- 🏆 **Auto-Reward Engine:** Fixed hours and points calculation to automatically update on Task Approval.
+- ⏰ **Precision Clocking:** Added support for Hours & Minutes (`HH:MM`) in time tracking.
+- ↩️ **Mission Recall:** Introduced "Unsubmit" functionality for active missions.
+- 🛡️ **Disciplinary Insights:** New HR-only dashboard for managing member warnings.
+- 🔓 **No Limits:** Removed the 24-hour daily logging limit (now supports up to 999h).
+- 🏆 **Universal Leaderboard:** Leaderboard access restored for all members and guests.
+- ⚒️ **Auto-Decimal Logic:** Intelligent conversion of minutes to fractional hours for the database.
 
 ---
 
@@ -141,6 +141,21 @@ npm run dev
 ---
 
 ## 📝 CHANGELOG
+
+---
+
+### **Version 7.1.0** (March 19, 2026)
+**🆕 Core Features:**
+- ✅ **Time Tracking:** Support for separate Hours/Minutes inputs with auto-conversion.
+- ✅ **Unsubmit:** Members can now recall submitted tasks for correction.
+- ✅ **HR Analytics:** New `Warnings Insights` page with aggregation logic for disciplinary logs.
+- ✅ **Leaderboard:** Restored visibility for all user roles.
+- ✅ **Limits:** Increased logging cap from 24h to 999h.
+
+**🛠️ Technical Improvements:**
+- ✅ **Validation:** Updated Zod schemas for flexible hour/minute support.
+- ✅ **UI:** Premium cyber-punk pulse loading states for new admin pages.
+- ✅ **Consistency:** Standardized `ShieldAlert` branding across all disciplinary views.
 
 ---
 

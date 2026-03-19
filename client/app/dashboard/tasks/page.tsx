@@ -1090,6 +1090,28 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                     </>
                 )}
 
+                {/* Unsubmit Button (for Assigned Member) */}
+                {task.status === 'Submitted' && (task.assignedTo?.id === user.id || task.assignedTo === user.id) && (
+                    <div className="space-y-3 pt-4 border-t border-white/10">
+                        <Label className="pixel-font text-yellow-500 text-xs">MISSION TRANSMITTED</Label>
+                        <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 pixel-corners">
+                            <p className="text-[10px] text-yellow-400 font-mono">
+                                Your mission is currently under review by headquarters.
+                            </p>
+                        </div>
+                        <Button
+                            onClick={async () => {
+                                await updateStatus(task.id, 'Pending');
+                                setOpen(false);
+                            }}
+                            variant="outline"
+                            className="w-full border-yellow-500/50 text-yellow-500 hover:bg-yellow-500/10 pixel-corners pixel-font text-xs"
+                        >
+                            ↩ UNSUBMIT MISSION
+                        </Button>
+                    </div>
+                )}
+
                 {/* Review Actions - show while any individual task is still Submitted */}
                 {canCreate && (task.status === 'Submitted' || task.individualTasks?.some((t: any) => t.status === 'Submitted')) && task.individualTasks?.some((t: any) => t.status === 'Submitted') && (
                     <div className="space-y-3 pt-4 border-t border-white/10">

@@ -238,6 +238,14 @@ export const updateTask = async (req: Request, res: Response) => {
       const newStatus = req.body.status;
       const oldStatus = task.status;
 
+      // 🛑 Authorization for Unsubmit (Pending): only the assignee can unsubmit their own task
+      if (newStatus === 'Pending' && oldStatus === 'Submitted') {
+        if (task.assigned_to !== currentUser.id) {
+          return res.status(403).json({ message: 'Only the task owner can unsubmit this task.' });
+        }
+        updateData.submission_link = []; // Clear links on unsubmit
+      }
+
       updateData.status = newStatus;
 
       // 📈 Case A: Pending/Rejected -> Completed (Increment Stats)

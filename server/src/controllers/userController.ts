@@ -516,3 +516,126 @@ export const deleteWarning = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Server Error' });
   }
 };
+
+/**
+ * GET /api/users/warnings-insights
+ * Aggregates warnings count for all members.
+ */
+export const getWarningsInsights = async (req: Request, res: Response) => {
+  try {
+    const supabase = getSupabaseAdmin();
+    const currentUser = (req as any).user;
+    const isTest = currentUser?.is_test === true;
+
+    let query = supabase
+      .from('profiles')
+      .select('id, name, department, role, warnings')
+      .eq('role', 'Member');
+
+    if (isTest) {
+      query = query.eq('is_test', true);
+    } else {
+      query = query.neq('is_test', true);
+    }
+
+    const { data: users, error } = await query;
+    if (error) throw error;
+
+    const insights = (users || [])
+      .filter(u => u.warnings && Array.isArray(u.warnings) && u.warnings.length > 0)
+      .map(u => ({
+        id: u.id,
+        name: u.name,
+        department: u.department,
+        warningCount: (u.warnings as any[]).length,
+        warnings: u.warnings
+      }))
+      .sort((a, b) => b.warningCount - a.warningCount);
+
+    res.json(insights);
+  } catch (error) {
+    console.error('Warnings insights error:', error);
+    res.status(500).json({ message: 'Server Error' });
+  }
+};
+/**
+ * GET /api/users/:id/history
+ * Comprehensive view for HR/Admin: Profile + Warnings + Hour Logs + Tasks
+ */
+export const getMemberHistory = async (req: Request, res: Response) => {
+  const startTime = Date.now();
+  try {
+    const targetUserId = req.params.id;
+    const currentUser = (req as any).user;
+    console.log(`🔍 Member History Request for ID: ${targetUserId} by ${currentUser?.name}`);
+
+    if (!targetUserId || targetUserId === 'null' || targetUserId === 'undefined') {
+      return res.status(400).json({ message: 'Invalid Member ID' });
+    }
+    
+    const supabase = getSupabaseAdmin();
+    const isTest = currentUser?.is_test === true;
+
+    // 1. Fetch Profile (with warnings)
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', targetUserId)
+      .single();
+
+    if (profileError || !profile) {
+      return res.status(404).json({ message: 'Member profile not found' });
+    }
+
+    // Security Isolation Check
+    if (isTest !== profile.is_test) {
+      return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
+    }
+
+    // Department Restriction for Heads/Vice Heads
+    if (['Head', 'Vice Head'].includes(currentUser.role) && currentUser.department !== 'HR') {
+      if (profile.department !== currentUser.department) {
+        return res.status(403).json({ message: 'You can only view history for members in your own department.' });
+      }
+    }
+
+    // 2. Fetch Hour Logs (all, including pending)
+    const { data: logs, error: logsError } = await supabase
+      .from('hour_logs')
+      .select('*')
+      .eq('user_id', targetUserId)
+      .order('date', { ascending: false });
+
+    if (logsError) throw logsError;
+
+    // 3. Fetch Task History (all statuses)
+    const { data: tasks, error: tasksError } = await supabase
+      .from('tasks')
+      .select('*')
+      .eq('assigned_to', targetUserId)
+      .order('created_at', { ascending: false });
+
+    if (tasksError) throw tasksError;
+
+    res.json({
+      profile: mapProfile(profile),
+      logs: (logs || []).map(l => ({
+        id: l.id,
+        amount: Number(l.amount),
+        description: l.description,
+        status: l.status,
+        date: l.date
+      })),
+      tasks: (tasks || []).map(t => ({
+        id: t.id,
+        title: t.title,
+        status: t.status,
+        deadline: t.deadline,
+        createdAt: t.created_at
+      }))
+    });
+  } catch (error) {
+    console.error('Member history error:', error);
+    res.status(500).json({ message: 'Server Error' });
+  }
+};

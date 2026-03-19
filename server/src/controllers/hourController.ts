@@ -9,7 +9,7 @@ import getSupabaseAdmin from '../lib/supabaseAdmin';
  */
 export const submitHours = async (req: Request, res: Response) => {
   try {
-    const { amount, description, date, targetUserId } = req.body;
+    const { amount, minutes, description, date, targetUserId } = req.body;
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
@@ -17,8 +17,11 @@ export const submitHours = async (req: Request, res: Response) => {
     const isTeamLeader = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0;
     const canGiveHours = ['HR', 'General President', 'Vice President'].includes(currentUser.role) || currentUser.department === 'HR' || isHRCoordinator || isTeamLeader;
 
+    // Convert minutes to fractional hours and add to amount
+    const finalAmount = Number(amount) + (Number(minutes || 0) / 60);
+
     const logData: any = {
-      amount,
+      amount: finalAmount,
       description,
       date: date || new Date().toISOString(),
       is_test: currentUser.is_test || false,
@@ -60,10 +63,9 @@ export const submitHours = async (req: Request, res: Response) => {
 
       // Update target user stats (support deduction via negative amount, clamped to 0)
       if (targetUser) {
-        const numAmount = Number(amount);
         await supabase.from('profiles').update({
-          hours_approved: Math.max(0, (targetUser.hours_approved || 0) + numAmount),
-          points: Math.max(0, (targetUser.points || 0) + numAmount * 10),
+          hours_approved: Math.max(0, (targetUser.hours_approved || 0) + finalAmount),
+          points: Math.max(0, (targetUser.points || 0) + finalAmount * 10),
         }).eq('id', targetUserId);
       }
     } else {
@@ -74,10 +76,9 @@ export const submitHours = async (req: Request, res: Response) => {
         logData.status = 'Approved';
         logData.approved_by = currentUser.id;
         // Update own stats (clamped to 0)
-        const numAmount = Number(amount);
         await supabase.from('profiles').update({
-          hours_approved: Math.max(0, (currentUser.hours_approved || 0) + numAmount),
-          points: Math.max(0, (currentUser.points || 0) + numAmount * 10),
+          hours_approved: Math.max(0, (currentUser.hours_approved || 0) + finalAmount),
+          points: Math.max(0, (currentUser.points || 0) + finalAmount * 10),
         }).eq('id', currentUser.id);
       } else {
         logData.status = 'Pending';

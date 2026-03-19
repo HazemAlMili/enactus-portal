@@ -62,11 +62,13 @@ export const authorize = (...roles: string[]) => {
     // @ts-ignore
     const user = req.user;
 
-    const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator');
+    const isHRDepartment = user?.department === 'HR';
     const isAllowedRole = roles.includes(user?.role || '');
-    const isAllowedHRCoord = isHRCoordinator && (roles.includes('HR') || roles.includes('Head'));
+    
+    // Allow if role matches OR if user is in HR and 'HR' role is allowed
+    const isAuthorized = isAllowedRole || (isHRDepartment && roles.includes('HR'));
 
-    if (!user || (!isAllowedRole && !isAllowedHRCoord)) {
+    if (!user || !isAuthorized) {
       // @ts-ignore
       return res.status(403).json({ message: `User role ${req.user?.role} is not authorized to access this route` });
     }

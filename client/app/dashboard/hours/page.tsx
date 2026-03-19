@@ -25,6 +25,7 @@ export default function HoursPage() {
   const [hours, setHours] = useState<any[]>([]);
   // State for form inputs
   const [amount, setAmount] = useState('');
+  const [minutes, setMinutes] = useState('');
   const [description, setDescription] = useState('');
   // State for user info (to determine roles)
   const [user, setUser] = useState<any>(null);
@@ -129,9 +130,12 @@ export default function HoursPage() {
     e.preventDefault();
     
     // Client-side guards before hitting the server
-    const numAmount = Number(amount);
-    if (!amount || isNaN(numAmount) || numAmount <= 0) {
-      showNotification('Please enter a valid hours amount (greater than 0).', 'error');
+    const numAmount = Number(amount || 0);
+    const numMinutes = Number(minutes || 0);
+    const totalFractionalHours = numAmount + (numMinutes / 60);
+
+    if (totalFractionalHours <= 0) {
+      showNotification('Please enter a valid time (greater than 0 minutes).', 'error');
       return;
     }
     if (!description || description.trim().length < 3) {
@@ -144,13 +148,19 @@ export default function HoursPage() {
     }
 
     try {
-      // POST to /hours — send negative amount for deductions
-      const finalAmount = isDeduct ? -numAmount : numAmount;
-      await api.post('/hours', 
-        { amount: finalAmount, description: description.trim(), targetUserId: targetUserId || undefined }
-      );
+      // POST to /hours — send both amount (HH) and minutes (MM)
+      // The backend handles conversion to decimal for the database
+      const payload = { 
+        amount: isDeduct ? -numAmount : numAmount, 
+        minutes: isDeduct ? -numMinutes : numMinutes,
+        description: description.trim(), 
+        targetUserId: targetUserId || undefined 
+      };
+      
+      await api.post('/hours', payload);
       // Reset form fields
       setAmount('');
+      setMinutes('');
       setDescription('');
       setTargetUserId(''); // Reset selection
       setSearchQuery(''); // Reset search query
@@ -327,17 +337,30 @@ export default function HoursPage() {
                 className="pixel-corners bg-background/50 border-primary font-mono text-sm"
               />
             </div>
-            <div className="w-full sm:w-32 space-y-2">
-              <label className="text-xs text-primary pixel-font">HOURS</label>
-              <Input 
-                type="number" 
-                value={amount} 
-                onChange={(e) => setAmount(e.target.value)} 
-                placeholder="0" 
-                min="0"
-                step="0.5"
-                className="pixel-corners bg-background/50 border-primary font-mono text-sm"
-              />
+            <div className="flex gap-2">
+              <div className="w-24 space-y-2">
+                <label className="text-xs text-primary pixel-font">HH</label>
+                <Input 
+                  type="number" 
+                  value={amount} 
+                  onChange={(e) => setAmount(e.target.value)} 
+                  placeholder="0" 
+                  min="0"
+                  className="pixel-corners bg-background/50 border-primary font-mono text-sm"
+                />
+              </div>
+              <div className="w-24 space-y-2">
+                <label className="text-xs text-primary pixel-font">MM</label>
+                <Input 
+                  type="number" 
+                  value={minutes} 
+                  onChange={(e) => setMinutes(e.target.value)} 
+                  placeholder="0" 
+                  min="0"
+                  max="59"
+                  className="pixel-corners bg-background/50 border-primary font-mono text-sm"
+                />
+              </div>
             </div>
             {/* Deduct toggle and submit — side by side */}
             <div className="flex gap-2 items-end">
@@ -449,7 +472,8 @@ export default function HoursPage() {
                   <TableCell className="text-white">{log.user?.name}</TableCell>
                   <TableCell className="text-white">{log.description}</TableCell>
                   <TableCell className={log.amount < 0 ? 'text-red-500 font-bold' : 'text-white'}>
-                    {log.amount < 0 ? '' : '+'}{log.amount} HRS
+                    {log.amount < 0 ? '-' : '+'}
+                    {Math.floor(Math.abs(log.amount))}h {Math.round((Math.abs(log.amount) % 1) * 60)}m
                   </TableCell>
                   <TableCell>
                     <Badge variant={log.status === 'Approved' ? 'default' : 'secondary'} className="pixel-corners text-[10px]">

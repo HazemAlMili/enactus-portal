@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 // Import UI components and icons
 import { Button } from '@/components/ui/button';
-import { LayoutDashboard, Clock, CheckSquare, Trophy, Users, LogOut, Building, User } from 'lucide-react';
+import { LayoutDashboard, Clock, CheckSquare, Trophy, Users, LogOut, Building, User, ShieldAlert } from 'lucide-react';
 // Import task notifications hook
 import { useTaskNotifications } from '@/hooks/useTaskNotifications';
 // Import sound effects
@@ -42,6 +42,11 @@ export function Sidebar({ user, className }: { user: any, className?: string }) 
     links.push({ href: '/dashboard/hours', label: 'Hours', icon: Clock });
     links.push({ href: '/dashboard/users', label: 'Squad', icon: Users });
     links.push({ href: '/dashboard/departments', label: 'Departments', icon: Building });
+  }
+
+  // Warnings Insights (HR/Admin Only)
+  if (user && ['HR', 'General President', 'Vice President'].includes(user.role)) {
+    links.push({ href: '/dashboard/admin/warnings', label: 'Warnings', icon: ShieldAlert });
   }
 
 

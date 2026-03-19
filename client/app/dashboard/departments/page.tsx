@@ -14,6 +14,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import LoadingSpinner from '@/components/ui/loading-spinner';
 import { Users, CheckSquare } from 'lucide-react';
 import { useNotification } from '@/components/ui/notification';
+import MemberHistoryModal from '@/components/modals/MemberHistoryModal';
+import { cn } from '@/lib/utils';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -64,6 +66,10 @@ export default function DepartmentsPage() {
   const [editHours, setEditHours] = useState('');
   const [editResources, setEditResources] = useState('');
 
+  // Member history state
+  const [selectedMember, setSelectedMember] = useState<string | null>(null);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
   useEffect(() => {
     const storedUser = sessionStorage.getItem('user');
     if (storedUser) {
@@ -104,6 +110,12 @@ export default function DepartmentsPage() {
   const canManage = isHRCoordinator || isTeamLeader;
   const isHead = user && ['Head', 'Vice Head'].includes(user.role);
   const isLocked = isHead || isHRCoordinator;
+  
+  // Expanded Access: HR department members, Heads, Vices, and Board Directors
+  const canViewHistory = user && (
+    ['HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head'].includes(user.role) ||
+    user.department === 'HR'
+  );
 
   const fetchUsers = async () => {
     try {
@@ -356,7 +368,20 @@ export default function DepartmentsPage() {
                     <Card key={member.id} className="bg-card border-2 border-white/10 pixel-corners hover:border-primary transition-colors min-w-0">
                       <CardHeader className="pb-2">
                         <div className="flex justify-between items-start">
-                          <CardTitle className="text-sm font-bold text-white pixel-font truncate pr-2 w-full">{member.name}</CardTitle>
+                          <CardTitle 
+                            className={cn(
+                              "text-sm font-bold text-white pixel-font truncate pr-2 w-full",
+                              canViewHistory && "hover:text-primary cursor-pointer transition-colors"
+                            )}
+                            onClick={() => {
+                              if (canViewHistory) {
+                                setSelectedMember(member.id);
+                                setIsHistoryOpen(true);
+                              }
+                            }}
+                          >
+                            {member.name}
+                          </CardTitle>
                           <div className="flex flex-col items-end gap-1 shrink-0">
                             <span className="text-[10px] bg-white/10 px-1 py-0.5 rounded text-gray-300 font-mono">{member.role}</span>
                             {member.department === 'HR' && (
@@ -634,6 +659,12 @@ export default function DepartmentsPage() {
           </div>
         </div>
       )}
+      {/* ═══════════ MEMBER HISTORY MODAL ═══════════ */}
+      <MemberHistoryModal 
+        memberId={selectedMember} 
+        isOpen={isHistoryOpen} 
+        onClose={() => setIsHistoryOpen(false)} 
+      />
     </div>
   );
 }
