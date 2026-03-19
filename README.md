@@ -116,7 +116,8 @@ The system employs a sophisticated **8-tier Permission Model** combined with **P
 - 🛡️ **Disciplinary Insights:** New HR-only dashboard for managing member warnings.
 - 🔓 **No Limits:** Removed the 24-hour daily logging limit (now supports up to 999h).
 - 🏆 **Universal Leaderboard:** Leaderboard access restored for all members and guests.
-- ⚒️ **Auto-Decimal Logic:** Intelligent conversion of minutes to fractional hours for the database.
+- 🧬 **Member Black Box:** Comprehensive activity history (Warnings, Hours, Missions) for HR & Heads.
+- 🛡️ **Enforced RLS:** Tightened database security via Row Level Security for sensitive logs.
 
 ---
 
@@ -149,12 +150,15 @@ npm run dev
 - ✅ **Time Tracking:** Support for separate Hours/Minutes inputs with auto-conversion.
 - ✅ **Unsubmit:** Members can now recall submitted tasks for correction.
 - ✅ **HR Analytics:** New `Warnings Insights` page with aggregation logic for disciplinary logs.
+- ✅ **Member History:** In-depth activity tracking (Standing/Impact/Missions) for authorized personnel.
 - ✅ **Leaderboard:** Restored visibility for all user roles.
 - ✅ **Limits:** Increased logging cap from 24h to 999h.
 
 **🛠️ Technical Improvements:**
 - ✅ **Validation:** Updated Zod schemas for flexible hour/minute support.
 - ✅ **UI:** Premium cyber-punk pulse loading states for new admin pages.
+- ✅ **Security:** Implemented Supabase Row Level Security (RLS) for data privacy and session integrity.
+- ✅ **Stability:** Resolved `Failed to fetch` errors by broadening CORS policy to include local IPv4/IPv6.
 - ✅ **Consistency:** Standardized `ShieldAlert` branding across all disciplinary views.
 
 ---
