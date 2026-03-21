@@ -12,7 +12,7 @@ import * as path from 'path';
 export const getSystemStats = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
-    const isAdmin = currentUser?.role === 'Head' && currentUser?.department === 'IT';
+    const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
     if (!isAdmin) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const supabase = getSupabaseAdmin();
@@ -114,7 +114,7 @@ export const getSystemStats = async (req: Request, res: Response) => {
 export const cleanupTestData = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
-    const isAdmin = currentUser?.role === 'Head' && currentUser?.department === 'IT';
+    const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
     if (!isAdmin) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const supabase = getSupabaseAdmin();
@@ -161,7 +161,7 @@ export const cleanupTestData = async (req: Request, res: Response) => {
 export const triggerBackup = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
-    const isAdmin = currentUser?.role === 'Head' && currentUser?.department === 'IT';
+    const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
     if (!isAdmin) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     res.json({

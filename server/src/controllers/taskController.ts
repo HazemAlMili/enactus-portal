@@ -118,7 +118,9 @@ export const getTasks = async (req: Request, res: Response) => {
     const isHRTeamLeader = isHRMember && currentUser.position === 'Team Leader' && (currentUser.responsible_departments?.length > 0);
     const isHRCoordinator = isHRMember && !isHRTeamLeader; // All other HR Members (Coordinators, regular HR members)
 
-    if (isHRTeamLeader) {
+    if (userRole === 'super_admin') {
+      // Super Admin sees everything - no filter
+    } else if (isHRTeamLeader) {
       if (viewMode === 'responsible') {
         // MISSIONS tab: show tasks from responsible depts only
         query = query.in('department', currentUser.responsible_departments);

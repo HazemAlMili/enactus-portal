@@ -13,7 +13,7 @@ const router = express.Router();
 
 // Middleware to check admin role (General President OR IT Head)
 const authorizeAdmin = (req: any, res: any, next: any) => {
-  const isAdmin = req.user?.role === 'Head' && req.user?.department === 'IT';
+  const isAdmin = (req.user?.role === 'Head' && req.user?.department === 'IT') || req.user?.role === 'super_admin';
   
   if (!isAdmin) {
     return res.status(403).json({ 

@@ -70,7 +70,7 @@ export default function UsersPage() {
         const isDirector = u.role === 'Operation Director' || u.role === 'Creative Director';
         const isGuest = u.role === 'guest';
         
-        if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
+        if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
             router.push('/dashboard');
             return;
         }

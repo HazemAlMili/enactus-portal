@@ -13,7 +13,7 @@ CREATE POLICY "hour_logs_select_authorized"
     EXISTS (
       SELECT 1 FROM public.profiles 
       WHERE id = auth.uid() 
-      AND role IN ('HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head')
+      AND (role::text IN ('super_admin', 'HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head'))
     )
   );
 
@@ -28,7 +28,7 @@ CREATE POLICY "tasks_select_authorized"
     EXISTS (
       SELECT 1 FROM public.profiles 
       WHERE id = auth.uid() 
-      AND role IN ('HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head')
+      AND (role::text IN ('super_admin', 'HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head'))
     )
   );
 

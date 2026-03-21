@@ -10,7 +10,7 @@ const router = express.Router();
 
 // Route: /api/tasks
 router.route('/')
-  .post(protect, authorize('HR', 'General President', 'Head', 'Vice Head'), createTask) // Create Task (Leaders only)
+  .post(protect, authorize('HR', 'General President', 'Head', 'Vice Head', 'super_admin'), createTask) // Create Task (Leaders only)
   .get(protect, getTasks); // Get Tasks (Authenticated users)
 
 // Route: /api/tasks/:id

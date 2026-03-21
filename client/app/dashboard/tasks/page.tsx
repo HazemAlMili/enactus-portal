@@ -207,7 +207,7 @@ export default function TasksPage() {
     }
   }, [fetchTasks, showNotification]);
 
-  const boardRoles = ['General President', 'Vice President'];
+  const boardRoles = ['General President', 'Vice President', 'super_admin'];
   const directorRoles = ['Operation Director', 'Creative Director'];
   
   // Any Member in HR dept who isn't a Team Leader is treated as HR Coordinator
@@ -217,8 +217,8 @@ export default function TasksPage() {
   // canManage: all HR dept Members (Coordinators + Team Leaders)
   const canManage = isTeamLeader || isHRCoordinator;
   
-  const canCreate = user && (['Head', 'Vice Head', 'HR'].includes(user.role) || boardRoles.includes(user.role));
-  const isHeadView = user && (['Head', 'Vice Head'].includes(user.role) || boardRoles.includes(user.role) || directorRoles.includes(user.role));
+  const canCreate = user && (['Head', 'Vice Head', 'HR', 'super_admin'].includes(user.role) || boardRoles.includes(user.role));
+  const isHeadView = user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role) || directorRoles.includes(user.role));
   const isMember = user && ['Member', 'HR'].includes(user.role); 
   const isStrictMember = user && user.role === 'Member';
   
@@ -786,6 +786,9 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                         <span className="text-secondary pixel-font">{task.scoreValue} XP REWARD</span>
                         {task.taskHours && task.taskHours > 0 && user?.role !== 'Member' && (
                             <span className="text-yellow-400 pixel-font text-xs mt-1">💎 {task.taskHours} HOURS</span>
+                        )}
+                        {user?.role === 'super_admin' && (
+                            <span className="text-red-500 pixel-font text-[10px] mt-1">S-ADMIN OVERRIDE</span>
                         )}
                     </div>
                 </div>

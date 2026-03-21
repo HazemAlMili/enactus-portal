@@ -68,7 +68,7 @@ export default function HoursPage() {
     const isDirector = u.role === 'Operation Director' || u.role === 'Creative Director';
     const isGuest = u.role === 'guest';
 
-    if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
+    if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
        router.push('/dashboard');
        return;
     }
@@ -83,7 +83,7 @@ export default function HoursPage() {
     fetchHours(); // initial fetch without filter
     
     // If Leader, fetch users for assignment
-    if (['Head', 'Vice Head', 'HR', 'General President'].includes(u.role) || isHRCoordinator || isTeamLeader) {
+    if (['Head', 'Vice Head', 'HR', 'General President', 'super_admin'].includes(u.role) || isHRCoordinator || isTeamLeader) {
        fetchAssignableUsers();
     }
   }, [router]);
@@ -247,7 +247,7 @@ export default function HoursPage() {
     }
   };
 
-  const canGrant = user && (user.role === 'HR' || user.department === 'HR' || (user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator'))); // HR check includes Coord
+  const canGrant = user && (user.role === 'HR' || user.department === 'HR' || user.role === 'super_admin' || (user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator'))); // HR check includes Coord
   const isMember = user && (user.role === 'Member' || user.role === 'guest');
   
   // Show form if canGrant (HR) OR isMember (Self-Log)

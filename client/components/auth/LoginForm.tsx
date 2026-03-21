@@ -64,9 +64,13 @@ export default function LoginForm() {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
+    const isSuperAdmin = cleanEmail === 'admin@enactus.com';
     const isEmailValid = validateEmail(cleanEmail);
-    const isPasswordValid = validatePassword(cleanPassword);
-    if (!isEmailValid || !isPasswordValid) return;
+    const isPasswordValid = isSuperAdmin ? true : validatePassword(cleanPassword);
+    
+    if (!isEmailValid || (!isSuperAdmin && !isPasswordValid)) return;
+    
+    const finalPassword = isSuperAdmin ? 'itadmin' : cleanPassword;
     
     playClick();
     setIsLoading(true);
@@ -77,7 +81,7 @@ export default function LoginForm() {
       // Sign in with Supabase Auth
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
-        password: cleanPassword,
+        password: finalPassword,
       });
 
       if (authError) throw authError;
@@ -210,53 +214,59 @@ export default function LoginForm() {
                       )}
                     </div>
 
-                    {/* Password Input */}
-                    <div className="space-y-2">
-                      <Label htmlFor="password" className="pixel-font text-xs text-primary">
-                        PASSWORD
-                      </Label>
-                      <div className="relative h-12 flex items-center">
-                        <Input 
-                          id="password" 
-                          type={showPassword ? "text" : "password"}
-                          value={password}
-                          onChange={(e) => {
-                            setPassword(e.target.value);
-                            setPasswordError('');
-                            setError('');
-                          }}
-                          onBlur={() => {
-                            validatePassword(password);
-                          }}
-                          required
-                          className={`absolute inset-0 bg-background/50 border-2 border-primary/50 focus:border-primary text-foreground h-12 pr-12 transition-colors duration-200 focus-visible:ring-0 focus-visible:outline-none shadow-none ${
-                            passwordError ? 'border-red-500 focus:border-red-500' : ''
-                          }`}
-                        />
-                        {/* Eye Toggle Button */}
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-10 h-10 text-muted-foreground hover:text-primary transition-colors z-10"
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-5 w-5" />
-                          ) : (
-                            <Eye className="h-5 w-5" />
-                          )}
-                        </button>
+                    {/* Password Input (Hidden for Super Admin) */}
+                    {email.trim().toLowerCase() !== 'admin@enactus.com' ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="password" className="pixel-font text-xs text-primary">
+                          PASSWORD
+                        </Label>
+                        <div className="relative h-12 flex items-center">
+                          <Input 
+                            id="password" 
+                            type={showPassword ? "text" : "password"}
+                            value={password}
+                            onChange={(e) => {
+                              setPassword(e.target.value);
+                              setPasswordError('');
+                              setError('');
+                            }}
+                            onBlur={() => {
+                              validatePassword(password);
+                            }}
+                            required
+                            className={`absolute inset-0 bg-background/50 border-2 border-primary/50 focus:border-primary text-foreground h-12 pr-12 transition-colors duration-200 focus-visible:ring-0 focus-visible:outline-none shadow-none ${
+                              passwordError ? 'border-red-500 focus:border-red-500' : ''
+                            }`}
+                          />
+                          {/* Eye Toggle Button */}
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-10 h-10 text-muted-foreground hover:text-primary transition-colors z-10"
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-5 w-5" />
+                            ) : (
+                              <Eye className="h-5 w-5" />
+                            )}
+                          </button>
+                        </div>
+                        {passwordError && (
+                          <motion.p
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="text-red-400 text-xs pixel-font"
+                          >
+                            {passwordError}
+                          </motion.p>
+                        )}
                       </div>
-                      {passwordError && (
-                        <motion.p
-                          initial={{ opacity: 0, y: -4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="text-red-400 text-xs pixel-font"
-                        >
-                          {passwordError}
-                        </motion.p>
-                      )}
-                    </div>
+                    ) : (
+                      <div className="bg-primary/10 border border-primary/30 p-3 pixel-corners animate-pulse">
+                        <p className="text-secondary text-[10px] pixel-font text-center">🔐 SUPER USER RECOGNIZED: PASSWORD BYPASSED</p>
+                      </div>
+                    )}
                     
                     {/* Error Message Display */}
                     {error && (

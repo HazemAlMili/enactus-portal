@@ -184,7 +184,7 @@ export default function ProfilePage() {
   }
 
   // Determine Role Type
-  const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR'].includes(profile.role);
+  const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR', 'super_admin'].includes(profile.role);
 
   // Calculate Level Progress
   // Members: Fast leveling (100 XP per level). Bosses: Maxed out.

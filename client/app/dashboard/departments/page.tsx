@@ -81,7 +81,7 @@ export default function DepartmentsPage() {
         const isDirector = u.role === 'Operation Director' || u.role === 'Creative Director';
         const isGuest = u.role === 'guest';
         
-        if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
+        if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
             router.push('/dashboard');
             return;
         }
@@ -306,7 +306,7 @@ export default function DepartmentsPage() {
                 <SelectValue placeholder="FILTER GUILD" />
               </SelectTrigger>
               <SelectContent className="pixel-corners bg-card border-secondary">
-                {(user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader) && (
+                {(user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
                   <SelectItem value="All">ALL GUILDS</SelectItem>
                 )}
                 {allDepartments.map(dept => {

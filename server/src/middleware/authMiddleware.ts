@@ -59,18 +59,34 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
  */
 export const authorize = (...roles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
-    // @ts-ignore
-    const user = req.user;
+    const user = (req as any).user;
+    
+    // 🔥 EMERGENCY BYPASS FOR SUPER ADMIN EMAIL
+    if (user?.email === 'admin@enactus.com') {
+      console.log(`🔓 Super Admin Bypass Triggered for: ${user.email}`);
+      return next();
+    }
 
+    console.log(`🔐 Auth Check: User=${user?.email}, Role=${user?.role}, RequiredRoles=[${roles}]`);
+
+    const isSuperAdmin = user?.role === 'super_admin';
     const isHRDepartment = user?.department === 'HR';
     const isAllowedRole = roles.includes(user?.role || '');
     
-    // Allow if role matches OR if user is in HR and 'HR' role is allowed
-    const isAuthorized = isAllowedRole || (isHRDepartment && roles.includes('HR'));
+    // Allow if role is super_admin OR matches OR if user is in HR and 'HR' role is allowed
+    const isAuthorized = isSuperAdmin || isAllowedRole || (isHRDepartment && roles.includes('HR'));
 
     if (!user || !isAuthorized) {
+      console.warn(`🛑 403 FORBIDDEN: User=${user?.email}, Role=${user?.role}, Dept=${user?.department}, AllowedRoles=[${roles}]`);
       // @ts-ignore
-      return res.status(403).json({ message: `User role ${req.user?.role} is not authorized to access this route` });
+      return res.status(403).json({ 
+        message: `Forbidden: User role ${user?.role} is not authorized.`,
+        debug: {
+          role: user?.role,
+          dept: user?.department,
+          required: roles
+        }
+      });
     }
     next();
   };
@@ -80,23 +96,29 @@ export const authorize = (...roles: string[]) => {
  * Middleware to restrict access to HR department ONLY.
  */
 export const authorizeHROnly = (req: Request, res: Response, next: NextFunction) => {
-  // @ts-ignore
-  const user = req.user;
+  const user = (req as any).user;
 
   if (!user) {
     return res.status(401).json({ message: 'Not authorized, no user found' });
   }
 
+  // 🔥 EMERGENCY BYPASS FOR SUPER ADMIN EMAIL
+  if (user?.email === 'admin@enactus.com') {
+    console.log(`🔓 Super Admin Bypass (HR Only) Triggered for: ${user.email}`);
+    return next();
+  }
+
+  const isSuperAdmin = user?.role === 'super_admin';
   const isHRDepartment = user.department === 'HR';
   const isHRCoordinator = user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator');
   const isHRHead = (user.role === 'Head' || user.role === 'Vice Head') && user.department === 'HR';
   const isTeamLeader = user.department === 'HR' && user.position === 'Team Leader';
 
-  if (isHRDepartment && (isHRHead || isHRCoordinator || isTeamLeader || user.role === 'HR')) {
+  if (isSuperAdmin || (isHRDepartment && (isHRHead || isHRCoordinator || isTeamLeader || user.role === 'HR'))) {
     return next();
   }
 
   return res.status(403).json({
-    message: `Access denied. Only HR department members can perform this action.`
+    message: `Access denied. Only HR department members can perform this action. [TYPE: HR_ONLY]`
   });
 };

@@ -15,7 +15,8 @@ export const submitHours = async (req: Request, res: Response) => {
 
     const isHRCoordinator = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.title?.startsWith('HR Coordinator');
     const isTeamLeader = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0;
-    const canGiveHours = ['HR', 'General President', 'Vice President'].includes(currentUser.role) || currentUser.department === 'HR' || isHRCoordinator || isTeamLeader;
+    const isSuperAdmin = currentUser.role === 'super_admin';
+    const canGiveHours = isSuperAdmin || ['HR', 'General President', 'Vice President'].includes(currentUser.role) || currentUser.department === 'HR' || isHRCoordinator || isTeamLeader;
 
     // Convert minutes to fractional hours and add to amount
     const finalAmount = Number(amount) + (Number(minutes || 0) / 60);
@@ -161,6 +162,9 @@ export const getHours = async (req: Request, res: Response) => {
         userIds = await getProfileIds({ department: department as string });
       }
       // else null = see all
+    } else if (role === 'super_admin') {
+      // Super Admin sees everything - no filter
+      userIds = null;
     }
 
     // Build hour_logs query

@@ -58,6 +58,7 @@ export const getLeaderboard = async (req: Request, res: Response) => {
       .from('profiles')
       .select('id, name, hours_approved, department')
       .eq('role', 'Member')
+      .neq('role', 'super_admin')
       .eq('is_highboard', false)
       .not('department', 'is', null)
       .order('hours_approved', { ascending: false })
@@ -110,7 +111,8 @@ export const getUsers = async (req: Request, res: Response) => {
     let query = supabase
       .from('profiles')
       .select('*')
-      .eq('role', 'Member');
+      .eq('role', 'Member')
+      .neq('role', 'super_admin');
 
     // Isolation: test users only see test users
     if (isTest) {
@@ -188,24 +190,26 @@ export const createUser = async (req: Request, res: Response) => {
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
-    // HR recruitment permission checks (identical logic to before)
-    if (department === 'HR') {
-      if (!['Head', 'Vice Head', 'General President', 'Vice President'].includes(currentUser.role)) {
-        return res.status(403).json({ message: 'Only the HR Head (or Board) can recruit HR members.' });
-      }
-    } else {
-      if (currentUser.department === 'HR') {
-        if (currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0) {
-          if (!currentUser.responsible_departments.includes(department)) {
-            return res.status(403).json({ message: `You can only recruit for your responsible departments: ${currentUser.responsible_departments.join(', ')}` });
+    // HR recruitment permission checks (Super Admin Bypasses)
+    if (currentUser.role !== 'super_admin') {
+      if (department === 'HR') {
+        if (!['Head', 'Vice Head', 'General President', 'Vice President'].includes(currentUser.role)) {
+          return res.status(403).json({ message: 'Only the HR Head (or Board) can recruit HR members.' });
+        }
+      } else {
+        if (currentUser.department === 'HR') {
+          if (currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0) {
+            if (!currentUser.responsible_departments.includes(department)) {
+              return res.status(403).json({ message: `You can only recruit for your responsible departments: ${currentUser.responsible_departments.join(', ')}` });
+            }
+          } else if (currentUser.title?.startsWith('HR Coordinator')) {
+            const coordDept = currentUser.title.split(' - ')[1];
+            if (coordDept && coordDept !== department) {
+              return res.status(403).json({ message: `You can only recruit for the ${coordDept} department.` });
+            }
+          } else if (currentUser.role === 'Member') {
+            return res.status(403).json({ message: 'You are not authorized to recruit for this department.' });
           }
-        } else if (currentUser.title?.startsWith('HR Coordinator')) {
-          const coordDept = currentUser.title.split(' - ')[1];
-          if (coordDept && coordDept !== department) {
-            return res.status(403).json({ message: `You can only recruit for the ${coordDept} department.` });
-          }
-        } else if (currentUser.role === 'Member') {
-          return res.status(403).json({ message: 'You are not authorized to recruit for this department.' });
         }
       }
     }
@@ -330,12 +334,13 @@ export const deleteUser = async (req: Request, res: Response) => {
     // Authorization check
     const isAdmin = ['General President', 'Vice President', 'Head', 'Vice Head'].includes(currentUser.role) || currentUser.department === 'HR';
     const isHRCoordinator = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.title?.startsWith('HR Coordinator');
-    let hasPermission = isAdmin;
+    const isSuperAdmin = currentUser.role === 'super_admin';
+    let hasPermission = isSuperAdmin || isAdmin;
 
     if (isHRCoordinator) {
       const parts = currentUser.title ? currentUser.title.split(' - ') : [];
       const coordDept = parts.length > 1 ? parts[1].trim() : null;
-      hasPermission = !!(coordDept && userToDelete.department === coordDept);
+      hasPermission = hasPermission || !!(coordDept && userToDelete.department === coordDept);
     }
 
     if ((currentUser.role === 'Head' || currentUser.role === 'Vice Head') && userToDelete.department === currentUser.department) {
@@ -400,6 +405,7 @@ export const addWarning = async (req: Request, res: Response) => {
     const isHRCoordinator = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.title?.startsWith('HR Coordinator');
 
     const isAuthorized = (
+      currentUser.role === 'super_admin' ||
       currentUser.role === 'HR' || currentUser.role === 'Head' || currentUser.role === 'Vice Head' ||
       currentUser.department === 'HR' || currentUser.role === 'General President' || isHRCoordinator
     );
@@ -464,12 +470,13 @@ export const deleteWarning = async (req: Request, res: Response) => {
     const isHRCoordinator = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.title?.startsWith('HR Coordinator');
 
     const isAuthorized = (
+      currentUser.role === 'super_admin' ||
       currentUser.role === 'HR' || currentUser.role === 'Head' || currentUser.role === 'Vice Head' ||
       currentUser.department === 'HR' || currentUser.role === 'General President' || isHRCoordinator
     );
 
     if (!isAuthorized) {
-      return res.status(403).json({ message: 'Only HR can delete warnings.' });
+      return res.status(403).json({ message: 'Only HR can manage warnings.' });
     }
 
     const { data: targetUser, error: fetchError } = await supabase
@@ -530,12 +537,22 @@ export const getWarningsInsights = async (req: Request, res: Response) => {
     let query = supabase
       .from('profiles')
       .select('id, name, department, role, warnings')
-      .eq('role', 'Member');
+      .eq('role', 'Member')
+      .neq('role', 'super_admin');
 
     if (isTest) {
       query = query.eq('is_test', true);
     } else {
       query = query.neq('is_test', true);
+    }
+
+    // Role-based scoping for Warnings Insights
+    const role = currentUser?.role;
+    const dept = currentUser?.department;
+
+    // Standard Heads and Vice Heads see only their own department (HR exempt)
+    if ((role === 'Head' || role === 'Vice Head') && dept !== 'HR') {
+      query = query.eq('department', dept);
     }
 
     const { data: users, error } = await query;
@@ -592,8 +609,8 @@ export const getMemberHistory = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
 
-    // Department Restriction for Heads/Vice Heads
-    if (['Head', 'Vice Head'].includes(currentUser.role) && currentUser.department !== 'HR') {
+    // Department Restriction for Heads/Vice Heads (Super Admin Bypasses)
+    if (currentUser.role !== 'super_admin' && ['Head', 'Vice Head'].includes(currentUser.role) && currentUser.department !== 'HR') {
       if (profile.department !== currentUser.department) {
         return res.status(403).json({ message: 'You can only view history for members in your own department.' });
       }

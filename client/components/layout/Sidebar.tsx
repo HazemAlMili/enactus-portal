@@ -38,14 +38,14 @@ export function Sidebar({ user, className }: { user: any, className?: string }) 
   const isDirector = user?.role === 'Operation Director' || user?.role === 'Creative Director';
   const isGuest = user?.role === 'guest';
   
-  if (user && (['Head', 'Vice Head', 'HR', 'General President', 'Vice President'].includes(user.role) || isHRCoordinator || isTeamLeader || isDirector || isGuest)) {
+  if (user && (['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(user.role) || isHRCoordinator || isTeamLeader || isDirector || isGuest)) {
     links.push({ href: '/dashboard/hours', label: 'Hours', icon: Clock });
     links.push({ href: '/dashboard/users', label: 'Squad', icon: Users });
     links.push({ href: '/dashboard/departments', label: 'Departments', icon: Building });
   }
 
-  // Warnings Insights (HR/Admin Only)
-  if (user && ['HR', 'General President', 'Vice President'].includes(user.role)) {
+  // Warnings Insights (HR/Admin/Heads)
+  if (user && ['HR', 'General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(user.role)) {
     links.push({ href: '/dashboard/admin/warnings', label: 'Warnings', icon: ShieldAlert });
   }
 

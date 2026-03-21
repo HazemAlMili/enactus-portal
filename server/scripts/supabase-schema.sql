@@ -8,7 +8,7 @@
 -- ========================
 CREATE TYPE user_role AS ENUM (
   'General President', 'Vice President', 'Operation Director',
-  'Creative Director', 'HR', 'Head', 'Vice Head', 'Member'
+  'Creative Director', 'HR', 'Head', 'Vice Head', 'Member', 'super_admin'
 );
 
 CREATE TYPE user_department AS ENUM (
@@ -122,7 +122,13 @@ CREATE POLICY "profiles_select_authenticated"
 -- Users can only update their own profile
 CREATE POLICY "profiles_update_own"
   ON public.profiles FOR UPDATE TO authenticated
-  USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+  USING (auth.uid() = id OR (SELECT role::text FROM public.profiles WHERE id = auth.uid()) = 'super_admin') 
+  WITH CHECK (auth.uid() = id OR (SELECT role::text FROM public.profiles WHERE id = auth.uid()) = 'super_admin');
+
+-- Super Admin Global Access
+CREATE POLICY "profiles_super_admin_all"
+  ON public.profiles FOR ALL TO authenticated
+  USING ((SELECT role::text FROM public.profiles WHERE id = auth.uid()) = 'super_admin');
 
 -- Service role bypasses RLS automatically (used by Express server for admin ops)
 
@@ -143,6 +149,11 @@ CREATE POLICY "tasks_update_authenticated"
 CREATE POLICY "tasks_delete_authenticated"
   ON public.tasks FOR DELETE TO authenticated USING (true);
 
+-- Super Admin Global Access
+CREATE POLICY "tasks_super_admin_all"
+  ON public.tasks FOR ALL TO authenticated
+  USING ((SELECT role::text FROM public.profiles WHERE id = auth.uid()) = 'super_admin');
+
 -- ========================
 -- RLS: hour_logs
 -- ========================
@@ -156,6 +167,11 @@ CREATE POLICY "hour_logs_insert_authenticated"
 
 CREATE POLICY "hour_logs_update_authenticated"
   ON public.hour_logs FOR UPDATE TO authenticated USING (true);
+
+-- Super Admin Global Access
+CREATE POLICY "hour_logs_super_admin_all"
+  ON public.hour_logs FOR ALL TO authenticated
+  USING ((SELECT role::text FROM public.profiles WHERE id = auth.uid()) = 'super_admin');
 
 -- ========================
 -- AUTO-PROFILE TRIGGER

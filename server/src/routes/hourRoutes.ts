@@ -18,12 +18,12 @@ router.route('/')
 
 // Route: /api/hours/:id
 router.route('/:id')
-  .put(protect, authorize('HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head', 'Member'), updateHourStatus) // Approve/Reject hours
-  .delete(protect, authorize('HR', 'General President', 'Vice President', 'Head', 'Vice Head'), deleteHourLog); // Delete log
+  .put(protect, authorize('HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head', 'Member', 'super_admin'), updateHourStatus) // Approve/Reject hours
+  .delete(protect, authorize('HR', 'General President', 'Vice President', 'Head', 'Vice Head', 'super_admin'), deleteHourLog); // Delete log
 
 // Route: /api/hours/recalculate
 router.route('/recalculate/sync')
-  .post(protect, authorize('HR', 'General President', 'Vice President', 'Head', 'Vice Head'), recalculateUserHours); // Recalculate totals
+  .post(protect, authorize('HR', 'General President', 'Vice President', 'Head', 'Vice Head', 'super_admin'), recalculateUserHours); // Recalculate totals
 
 // Export Router
 export default router;

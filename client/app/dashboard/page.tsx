@@ -132,7 +132,7 @@ export default function Dashboard() {
       <Card className="bg-card border-2 border-primary pixel-corners">
         <CardContent className="p-5">
           {(() => {
-             const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR'].includes(user.role);
+             const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR', 'super_admin'].includes(user.role);
              const xpForNextLevel = 100;
              const rawLevel = Math.floor((user.points || 0) / xpForNextLevel) + 1;
              const displayLevel = isBoss ? "99+" : rawLevel;
