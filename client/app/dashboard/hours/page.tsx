@@ -346,6 +346,7 @@ export default function HoursPage() {
                   onChange={(e) => setAmount(e.target.value)} 
                   placeholder="0" 
                   min="0"
+                  step="any"
                   className="pixel-corners bg-background/50 border-primary font-mono text-sm"
                 />
               </div>

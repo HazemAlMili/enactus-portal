@@ -449,7 +449,7 @@ export default function TasksPage() {
                           id="taskHours"
                           type="number"
                           min="0"
-                          step="0.5"
+                          step="any"
                           value={taskHours}
                           onChange={e => setTaskHours(e.target.value)}
                           placeholder="0"

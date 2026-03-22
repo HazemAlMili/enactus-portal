@@ -64,9 +64,12 @@ export const submitHours = async (req: Request, res: Response) => {
 
       // Update target user stats (support deduction via negative amount, clamped to 0)
       if (targetUser) {
+        const newHours = Math.max(0, Number(targetUser.hours_approved || 0) + finalAmount);
+        const newPoints = Math.max(0, Number(targetUser.points || 0) + (finalAmount * 10));
+        
         await supabase.from('profiles').update({
-          hours_approved: Math.max(0, (targetUser.hours_approved || 0) + finalAmount),
-          points: Math.max(0, (targetUser.points || 0) + finalAmount * 10),
+          hours_approved: newHours,
+          points: newPoints,
         }).eq('id', targetUserId);
       }
     } else {
@@ -76,10 +79,14 @@ export const submitHours = async (req: Request, res: Response) => {
       if (['HR', 'General President', 'Vice President'].includes(currentUser.role)) {
         logData.status = 'Approved';
         logData.approved_by = currentUser.id;
+        
+        const newHours = Math.max(0, Number(currentUser.hours_approved || 0) + finalAmount);
+        const newPoints = Math.max(0, Number(currentUser.points || 0) + (finalAmount * 10));
+
         // Update own stats (clamped to 0)
         await supabase.from('profiles').update({
-          hours_approved: Math.max(0, (currentUser.hours_approved || 0) + finalAmount),
-          points: Math.max(0, (currentUser.points || 0) + finalAmount * 10),
+          hours_approved: newHours,
+          points: newPoints,
         }).eq('id', currentUser.id);
       } else {
         logData.status = 'Pending';
@@ -245,9 +252,12 @@ export const updateHourStatus = async (req: Request, res: Response) => {
       updateData.approved_by = currentUser.id;
       const { data: profile } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
       if (profile) {
+        const newHours = Math.max(0, Number(profile.hours_approved || 0) + Number(log.amount));
+        const newPoints = Math.max(0, Number(profile.points || 0) + (Number(log.amount) * 10));
+        
         await supabase.from('profiles').update({
-          hours_approved: (profile.hours_approved || 0) + log.amount,
-          points: (profile.points || 0) + log.amount * 10,
+          hours_approved: newHours,
+          points: newPoints,
         }).eq('id', log.user_id);
       }
     }

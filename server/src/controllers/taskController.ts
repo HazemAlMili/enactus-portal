@@ -257,9 +257,12 @@ export const updateTask = async (req: Request, res: Response) => {
           const hoursToReward = Number(task.task_hours) || 0;
           const scoreValue = Number(task.score_value) || 0;
           
+          const newHours = Math.max(0, Number(member.hours_approved || 0) + hoursToReward);
+          const newPoints = Math.max(0, Number(member.points || 0) + (hoursToReward * 10) + scoreValue);
+
           await supabase.from('profiles').update({ 
-            hours_approved: (member.hours_approved || 0) + hoursToReward, 
-            points: (member.points || 0) + (hoursToReward * 10) + scoreValue, 
+            hours_approved: newHours, 
+            points: newPoints, 
             tasks_completed: (member.tasks_completed || 0) + 1 
           }).eq('id', task.assigned_to);
 
@@ -283,16 +286,20 @@ export const updateTask = async (req: Request, res: Response) => {
           const hoursToDeduct = Number(task.task_hours) || 0;
           const scoreValue = Number(task.score_value) || 0;
 
+          const newHours = Math.max(0, Number(member.hours_approved || 0) - hoursToDeduct);
+          const newPoints = Math.max(0, Number(member.points || 0) - (hoursToDeduct * 10) - scoreValue);
+
           await supabase.from('profiles').update({ 
-            hours_approved: Math.max(0, (member.hours_approved || 0) - hoursToDeduct), 
-            points: Math.max(0, (member.points || 0) - (hoursToDeduct * 10) - scoreValue), 
+            hours_approved: newHours, 
+            points: newPoints, 
             tasks_completed: Math.max(0, (member.tasks_completed || 0) - 1) 
           }).eq('id', task.assigned_to);
 
           // Remove the auto-generated log
           await supabase.from('hour_logs').delete()
             .eq('user_id', task.assigned_to)
-            .eq('description', `${task.title} - Task completed`);
+            .eq('description', `${task.title} - Task completed`)
+            .eq('is_test', task.is_test || false);
         }
       }
     }
@@ -380,9 +387,12 @@ export const editTask = async (req: Request, res: Response) => {
         if (sibling.status === 'Completed' && sibling.assigned_to) {
           const { data: member } = await supabase.from('profiles').select('hours_approved, points').eq('id', sibling.assigned_to).single();
           if (member) {
+            const newHours = Math.max(0, Number(member.hours_approved || 0) + hourDiff);
+            const newPoints = Math.max(0, Number(member.points || 0) + (hourDiff * 10));
+
             await supabase.from('profiles').update({
-              hours_approved: Math.max(0, (member.hours_approved || 0) + hourDiff),
-              points: Math.max(0, (member.points || 0) + (hourDiff * 10))
+              hours_approved: newHours,
+              points: newPoints
             }).eq('id', sibling.assigned_to);
 
             // Update hour logs if possible
@@ -390,6 +400,7 @@ export const editTask = async (req: Request, res: Response) => {
               .select('*')
               .eq('user_id', sibling.assigned_to)
               .eq('description', `${sibling.title} - Task completed`)
+              .eq('is_test', sibling.is_test || false)
               .single();
             if (log) {
               await supabase.from('hour_logs').update({
@@ -486,17 +497,21 @@ export const deleteTask = async (req: Request, res: Response) => {
             const taskHours = Number(sibling.task_hours) || 0;
             const scoreValue = Number(sibling.score_value) || 0;
             
+            const newHours = Math.max(0, Number(member.hours_approved || 0) - taskHours);
+            const newPoints = Math.max(0, Number(member.points || 0) - (taskHours * 10) - scoreValue);
+
             await supabase.from('profiles').update({
-              hours_approved: Math.max(0, (member.hours_approved || 0) - taskHours),
-              points: Math.max(0, (member.points || 0) - (taskHours * 10) - scoreValue),
-              tasks_completed: Math.max(0, (member.tasks_completed || 0) - 1)
+              hours_approved: newHours,
+              points: newPoints,
+              tasks_completed: Math.max(0, Number(member.tasks_completed || 0) - 1)
             }).eq('id', sibling.assigned_to);
 
             // Delete the hour log for this task if it exists (only if hours > 0)
             if (taskHours > 0) {
               await supabase.from('hour_logs').delete()
                 .eq('user_id', sibling.assigned_to)
-                .eq('description', `${sibling.title} - Task completed`);
+                .eq('description', `${sibling.title} - Task completed`)
+                .eq('is_test', sibling.is_test || false);
             }
           }
         }

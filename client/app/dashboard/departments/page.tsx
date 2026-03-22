@@ -595,7 +595,7 @@ export default function DepartmentsPage() {
                 <Input
                   type="number"
                   min="0"
-                  step="0.5"
+                  step="any"
                   value={editHours}
                   onChange={e => setEditHours(e.target.value)}
                   className="bg-background pixel-corners font-mono text-sm border-yellow-500/50"
