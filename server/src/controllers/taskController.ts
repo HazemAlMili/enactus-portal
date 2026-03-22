@@ -360,13 +360,14 @@ export const editTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'You are not authorized to edit this task.' });
     }
 
-    const { title, description, resourcesLink, deadline, taskHours, team, applyToAll = true } = req.body;
+    const { title, description, resourcesLink, deadline, taskHours, scoreValue, team, applyToAll = true } = req.body;
     const updateData: any = {};
     if (title !== undefined) updateData.title = title;
     if (description !== undefined) updateData.description = description;
     if (resourcesLink !== undefined) updateData.resources_link = resourcesLink;
     if (deadline !== undefined) updateData.deadline = deadline;
     if (taskHours !== undefined) updateData.task_hours = Number(taskHours);
+    if (scoreValue !== undefined) updateData.score_value = Number(scoreValue);
     if (team !== undefined) updateData.team = team;
 
     // Fetch all siblings if grouped and applyToAll is true
@@ -378,34 +379,43 @@ export const editTask = async (req: Request, res: Response) => {
     }
     const { data: siblings } = await siblingsQuery;
 
-    // Apply hourly difference to already Completed tasks
+    // Apply differences to already Completed tasks
     const newTaskHours = taskHours !== undefined ? Number(taskHours) : Number(task.task_hours || 0);
+    const newScoreValue = scoreValue !== undefined ? Number(scoreValue) : Number(task.score_value || 0);
+    
     const hourDiff = newTaskHours - Number(task.task_hours || 0);
+    const scoreDiff = newScoreValue - Number(task.score_value || 0);
 
-    if (hourDiff !== 0 && siblings && siblings.length > 0) {
+    if ((hourDiff !== 0 || scoreDiff !== 0 || title !== undefined) && siblings && siblings.length > 0) {
       for (const sibling of siblings) {
         if (sibling.status === 'Completed' && sibling.assigned_to) {
           const { data: member } = await supabase.from('profiles').select('hours_approved, points').eq('id', sibling.assigned_to).single();
           if (member) {
             const newHours = Math.max(0, Number(member.hours_approved || 0) + hourDiff);
-            const newPoints = Math.max(0, Number(member.points || 0) + (hourDiff * 10));
+            const newPoints = Math.max(0, Number(member.points || 0) + (hourDiff * 10) + scoreDiff);
 
             await supabase.from('profiles').update({
               hours_approved: newHours,
               points: newPoints
             }).eq('id', sibling.assigned_to);
 
-            // Update hour logs if possible
+            // Update hour logs if possible (match by OLD title)
             const { data: log } = await supabase.from('hour_logs')
               .select('*')
               .eq('user_id', sibling.assigned_to)
               .eq('description', `${sibling.title} - Task completed`)
               .eq('is_test', sibling.is_test || false)
               .single();
+
             if (log) {
-              await supabase.from('hour_logs').update({
+              const logUpdate: any = {
                 amount: Math.max(0, Number(log.amount) + hourDiff)
-              }).eq('id', log.id);
+              };
+              // If title changed, update description to match new title
+              if (title !== undefined) {
+                logUpdate.description = `${title} - Task completed`;
+              }
+              await supabase.from('hour_logs').update(logUpdate).eq('id', log.id);
             }
           }
         }

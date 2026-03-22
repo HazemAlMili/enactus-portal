@@ -248,12 +248,23 @@ export const updateHourStatus = async (req: Request, res: Response) => {
     const { status } = req.body;
     const updateData: any = { status };
 
-    if (status === 'Approved') {
+    if (status === 'Approved' && log.status !== 'Approved') {
       updateData.approved_by = currentUser.id;
       const { data: profile } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
       if (profile) {
         const newHours = Math.max(0, Number(profile.hours_approved || 0) + Number(log.amount));
         const newPoints = Math.max(0, Number(profile.points || 0) + (Number(log.amount) * 10));
+        
+        await supabase.from('profiles').update({
+          hours_approved: newHours,
+          points: newPoints,
+        }).eq('id', log.user_id);
+      }
+    } else if (status === 'Rejected' && log.status === 'Approved') {
+      const { data: profile } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
+      if (profile) {
+        const newHours = Math.max(0, Number(profile.hours_approved || 0) - Number(log.amount));
+        const newPoints = Math.max(0, Number(profile.points || 0) - (Number(log.amount) * 10));
         
         await supabase.from('profiles').update({
           hours_approved: newHours,
@@ -305,8 +316,8 @@ export const deleteHourLog = async (req: Request, res: Response) => {
       const { data: profile } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
       if (profile) {
         await supabase.from('profiles').update({
-          hours_approved: Math.max(0, (profile.hours_approved || 0) - log.amount),
-          points: Math.max(0, (profile.points || 0) - log.amount * 10),
+          hours_approved: Math.max(0, Number(profile.hours_approved || 0) - Number(log.amount)),
+          points: Math.max(0, Number(profile.points || 0) - Number(log.amount) * 10),
         }).eq('id', log.user_id);
       }
     }
@@ -360,11 +371,11 @@ export const recalculateUserHours = async (req: Request, res: Response) => {
     if (tasksError) throw tasksError;
 
     // 3. Sum hours from logs
-    const totalHours = (logs || []).reduce((sum, log) => sum + (log.amount || 0), 0);
+    const totalHours = (logs || []).reduce((sum, log) => sum + Number(log.amount || 0), 0);
     
     // 4. Sum points from tasks + hour-based points
     // Points = (hours * 10) + sum(task score values)
-    const taskPoints = (tasks || []).reduce((sum, t) => sum + (Number(t.score_value) || 0), 0);
+    const taskPoints = (tasks || []).reduce((sum, t) => sum + Number(t.score_value || 0), 0);
     const totalPoints = (totalHours * 10) + taskPoints;
     const tasksCompleted = (tasks || []).length;
 
