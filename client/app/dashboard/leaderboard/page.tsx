@@ -27,7 +27,7 @@ const LeaderboardRow = memo(({ user, index }: { user: any; index: number }) => (
       )}
     </TableCell>
     {/* Player - Matches header width */}
-    <TableCell className="text-white pixel-font text-[10px] sm:text-xs w-[40%] sm:w-[60%] px-2 sm:px-4 truncate">{user.name}</TableCell>
+    <TableCell className="text-white pixel-font text-[10px] sm:text-xs w-[40%] sm:w-[60%] px-2 sm:px-4 break-words leading-relaxed">{user.name}</TableCell>
     {/* Guild - Matches header width, centered for mobile balance */}
     <TableCell className="w-[30%] sm:w-[15%] px-2 sm:px-4 text-center">
       <span className="inline-block px-1 sm:px-2 py-0.5 sm:py-1 text-accent border border-accent/50 pixel-corners pixel-font text-[8px] sm:text-[10px]">

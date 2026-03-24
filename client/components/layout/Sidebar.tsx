@@ -62,6 +62,7 @@ export function Sidebar({ user, className }: { user: any, className?: string }) 
     sessionStorage.removeItem('user');
     sessionStorage.removeItem('lastTaskCheck'); // Also clear task check timestamp
     sessionStorage.removeItem('taskNotificationShown'); // Clear notification flag
+    sessionStorage.removeItem('hasShownWelcome'); // Clear welcome flag for next login
     // Replace history entry (prevents back/forward navigation to dashboard)
     router.replace('/');
   };

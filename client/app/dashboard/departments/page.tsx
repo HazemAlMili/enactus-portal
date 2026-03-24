@@ -363,14 +363,18 @@ export default function DepartmentsPage() {
                   <Badge className="bg-accent text-white pixel-font pixel-corners text-lg px-4 py-1 whitespace-nowrap">{dept} GUILD</Badge>
                   <div className="h-1 bg-white/20 flex-1 pixel-corners min-w-[50px]"></div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {members.map(member => (
-                    <Card key={member.id} className="bg-card border-2 border-white/10 pixel-corners hover:border-primary transition-colors min-w-0">
-                      <CardHeader className="pb-2">
-                        <div className="flex justify-between items-start">
+                    <Card key={member.id} className="bg-card border-2 border-white/10 pixel-corners hover:border-primary transition-all duration-300 group">
+                      <div className="flex flex-row items-center p-4 sm:p-6 gap-4">
+                        {/* Status Indicator Bar */}
+                        <div className="w-1.5 self-stretch bg-primary/30 rounded-full group-hover:bg-primary transition-colors" />
+                        
+                        {/* Name & Role Section */}
+                        <div className="flex-1 min-w-0">
                           <CardTitle 
                             className={cn(
-                              "text-sm font-bold text-white pixel-font truncate pr-2 w-full",
+                              "text-xs sm:text-sm font-bold text-white pixel-font break-words leading-relaxed",
                               canViewHistory && "hover:text-primary cursor-pointer transition-colors"
                             )}
                             onClick={() => {
@@ -382,24 +386,28 @@ export default function DepartmentsPage() {
                           >
                             {member.name}
                           </CardTitle>
-                          <div className="flex flex-col items-end gap-1 shrink-0">
-                            <span className="text-[10px] bg-white/10 px-1 py-0.5 rounded text-gray-300 font-mono">{member.role}</span>
+                          <div className="flex items-center gap-2 mt-2">
+                            <span className="text-[10px] bg-white/5 px-2 py-0.5 rounded text-gray-400 font-mono">
+                              {member.role}
+                            </span>
                             {member.department === 'HR' && (
                               member.position === 'Team Leader' ? (
-                                <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/50 pixel-corners font-mono text-[8px] h-4 py-0 uppercase">TL</Badge>
+                                <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/30 pixel-corners font-mono text-[8px] h-4 py-0 uppercase">TL</Badge>
                               ) : (
-                                <Badge variant="outline" className="border-blue-500/50 text-blue-400 pixel-corners font-mono text-[8px] h-4 py-0 uppercase bg-blue-500/5">MB</Badge>
+                                <Badge variant="outline" className="border-blue-500/30 text-blue-400 pixel-corners font-mono text-[8px] h-4 py-0 uppercase bg-blue-500/5">MB</Badge>
                               )
                             )}
                           </div>
                         </div>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="flex justify-between items-end border-t border-white/5 pt-2 mt-1">
-                          <span className="text-xs text-secondary font-mono">HOURS:</span>
-                          <span className="text-xl text-primary pixel-font">{member.hoursApproved || 0}</span>
+
+                        {/* Hours Section (Right side) */}
+                        <div className="flex flex-col items-center justify-center pl-4 border-l border-white/5 min-w-[80px]">
+                          <span className="text-[10px] text-secondary font-mono mb-1">HOURS</span>
+                          <span className="text-xl sm:text-2xl text-primary pixel-font drop-shadow-[0_0_10px_rgba(157,0,255,0.3)]">
+                            {member.hoursApproved || 0}
+                          </span>
                         </div>
-                      </CardContent>
+                      </div>
                     </Card>
                   ))}
                 </div>

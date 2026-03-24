@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/s
 import { VisuallyHidden } from '@/components/ui/visually-hidden';
 import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import WelcomeScreen from '@/components/layout/WelcomeScreen';
 
 // Define the Dashboard Layout that wraps all dashboard sub-pages
 export default function DashboardLayout({
@@ -46,6 +47,7 @@ export default function DashboardLayout({
   return (
     // Main layout container: Full screen height, background color, hidden overflow
     <div className="flex h-screen overflow-hidden flex-col md:flex-row">
+      <WelcomeScreen />
       
       {/* Mobile/Tablet Header / Sidebar Trigger */}
       <div className="md:hidden p-4 border-b border-primary/20 flex items-center justify-between bg-card">

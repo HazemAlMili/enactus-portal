@@ -690,7 +690,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                             </span>
                         </div>
                     )}
-                    <CardTitle className="text-white pixel-font text-sm pt-2 truncate leading-tight">
+                    <CardTitle className="text-white pixel-font text-sm pt-2 break-words leading-tight">
                         {task.title || 'Department Task'}
                     </CardTitle>
                     
