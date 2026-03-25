@@ -27,6 +27,7 @@ interface User {
   role: string;
   position?: string;
   hoursApproved: number;
+  team?: string;
 }
 
 interface Task {
@@ -35,6 +36,8 @@ interface Task {
   description: string;
   status: 'Pending' | 'Submitted' | 'Completed' | 'Rejected';
   department?: string;
+  team?: string;
+  targetPosition?: string;
   deadline?: string;
   taskHours?: number;
   resourcesLink?: string;
@@ -55,6 +58,13 @@ export default function DepartmentsPage() {
   const [selectedDept, setSelectedDept] = useState<string>('All');
   const [user, setUser] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedTeam, setSelectedTeam] = useState<string>('All');
+
+  const SUB_TEAMS: Record<string, string[]> = {
+    'IT': ['Frontend', 'UI/UX'],
+    'Multi-Media': ['Graphics', 'Photography'],
+    'Presentation': ['Presentation', 'Script Writing'],
+  };
 
   // Edit task state
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -105,10 +115,15 @@ export default function DepartmentsPage() {
     fetchTasks();
   }, [router]);
 
+  useEffect(() => {
+    setSelectedTeam('All');
+  }, [selectedDept]);
+
   const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
   const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && !isTeamLeader;
-  const canManage = isHRCoordinator || isTeamLeader;
   const isHead = user && ['Head', 'Vice Head'].includes(user.role);
+  // canManage: Heads, Directos, and HR Coordinators/TLs can manage tasks
+  const canManage = (user?.role !== 'Member' && user?.role !== 'guest') || isHRCoordinator || isTeamLeader || isHead;
   const isLocked = isHead || isHRCoordinator;
   
   // Expanded Access: HR department members, Heads, Vices, and Board Directors
@@ -186,7 +201,7 @@ export default function DepartmentsPage() {
 
   // ⚡ MEMOIZED
   const groupedUsers = useMemo(() => {
-    return users
+    const groups = users
       .filter((u: User) => u.role === 'Member')
       .reduce((acc: Record<string, User[]>, u: User) => {
         const dept = u.department || 'Unassigned';
@@ -194,6 +209,13 @@ export default function DepartmentsPage() {
         acc[dept].push(u);
         return acc;
       }, {});
+
+    // Sort each department's members by hoursApproved descending
+    Object.keys(groups).forEach(dept => {
+      groups[dept].sort((a, b) => (b.hoursApproved || 0) - (a.hoursApproved || 0));
+    });
+
+    return groups;
   }, [users]);
 
   const groupedTasks = useMemo(() => {
@@ -258,13 +280,39 @@ export default function DepartmentsPage() {
     }
   }, [groupedTasks]);
 
-  const displayedUserGroups = selectedDept === 'All'
-    ? groupedUsers
-    : { [selectedDept]: groupedUsers[selectedDept] || [] };
+  const displayedUserGroups = useMemo(() => {
+    let baseGroups = selectedDept === 'All'
+      ? groupedUsers
+      : { [selectedDept]: groupedUsers[selectedDept] || [] };
 
-  const displayedTaskGroups = selectedDept === 'All'
-    ? groupedTasks
-    : { [selectedDept]: groupedTasks[selectedDept] || [] };
+    if (selectedTeam === 'All') return baseGroups;
+
+    const filtered: Record<string, User[]> = {};
+    Object.entries(baseGroups).forEach(([dept, members]) => {
+      filtered[dept] = members.filter(m => m.team === selectedTeam);
+    });
+    return filtered;
+  }, [selectedDept, groupedUsers, selectedTeam]);
+
+  const displayedTaskGroups = useMemo(() => {
+    let baseGroups = selectedDept === 'All'
+      ? groupedTasks
+      : { [selectedDept]: groupedTasks[selectedDept] || [] };
+
+    if (selectedTeam === 'All') return baseGroups;
+
+    const filtered: Record<string, Task[]> = {};
+    Object.entries(baseGroups).forEach(([dept, tasks]) => {
+        // Only include tasks for the selected team
+        filtered[dept] = tasks.filter(t => t.team === selectedTeam);
+    });
+    return filtered;
+  }, [selectedDept, groupedTasks, selectedTeam]);
+
+  // Total mission count for the CURRENTLY FILTERED view
+  const displayedMissionCount = useMemo(() => {
+    return Object.values(displayedTaskGroups).reduce((sum, deptTasks) => sum + (deptTasks?.length || 0), 0);
+  }, [displayedTaskGroups]);
 
   let allDepartments = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
   if (user?.role === 'Operation Director') {
@@ -320,6 +368,23 @@ export default function DepartmentsPage() {
             </Select>
           </div>
         )}
+
+        {/* Team Filter (Sub-teams) */}
+        {selectedDept !== 'All' && SUB_TEAMS[selectedDept] && (
+          <div className="w-full md:w-48 shrink-0">
+            <Select value={selectedTeam} onValueChange={setSelectedTeam}>
+              <SelectTrigger className="pixel-corners border-accent bg-background/50 text-xs pixel-font h-10 w-full">
+                <SelectValue placeholder="FILTER TEAM" />
+              </SelectTrigger>
+              <SelectContent className="pixel-corners bg-card border-accent">
+                <SelectItem value="All">ALL TEAMS</SelectItem>
+                {SUB_TEAMS[selectedDept].map(team => (
+                  <SelectItem key={team} value={team}>{team.toUpperCase()}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
 
       {/* Tab Switcher */}
@@ -332,7 +397,8 @@ export default function DepartmentsPage() {
           <Users className="h-4 w-4" />
           AGENTS
         </Button>
-        {!isHead && (
+        {/* Missions tab: Accessible to all who can manage (includes Heads) */}
+        {(user?.role !== 'Member' || isHRCoordinator || isTeamLeader) && (
           <Button
             onClick={() => setActiveTab('missions')}
             variant={activeTab === 'missions' ? 'default' : 'outline'}
@@ -340,9 +406,9 @@ export default function DepartmentsPage() {
           >
             <CheckSquare className="h-4 w-4" />
             MISSIONS
-            {tasks.length > 0 && (
+            {displayedMissionCount > 0 && (
               <span className="bg-accent/30 text-accent px-1.5 py-0.5 rounded text-[10px] font-bold ml-1">
-                {tasks.length}
+                {displayedMissionCount}
               </span>
             )}
           </Button>

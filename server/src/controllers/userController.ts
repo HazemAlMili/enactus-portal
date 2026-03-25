@@ -111,7 +111,6 @@ export const getUsers = async (req: Request, res: Response) => {
     let query = supabase
       .from('profiles')
       .select('*')
-      .eq('role', 'Member')
       .neq('role', 'super_admin');
 
     // Isolation: test users only see test users

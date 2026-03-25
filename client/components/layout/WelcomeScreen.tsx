@@ -24,7 +24,7 @@ const WelcomeScreen = ({ onComplete }: WelcomeScreenProps) => {
       setIsVisible(false);
       sessionStorage.setItem("hasShownWelcome", "true");
       if (onComplete) onComplete();
-    }, 3000); // Reduced to 3 seconds for a faster transition
+    }, 1700); // Reduced to 1 seconds for a faster transition
 
     return () => clearTimeout(timer);
   }, [onComplete]);

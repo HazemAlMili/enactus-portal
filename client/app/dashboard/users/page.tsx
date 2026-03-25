@@ -34,6 +34,13 @@ export default function UsersPage() {
   const [deptFilter, setDeptFilter] = useState('ALL');
   const [warningTarget, setWarningTarget] = useState<any>(null);
   const [warningReason, setWarningReason] = useState('');
+  const [teamFilter, setTeamFilter] = useState('ALL');
+
+  const SUB_TEAMS: Record<string, string[]> = {
+    'IT': ['Frontend', 'UI/UX'],
+    'Multi-Media': ['Graphics', 'Photography'],
+    'Presentation': ['Presentation', 'Script Writing'],
+  };
   
   // State for the new user form data
   const [formData, setFormData] = useState({
@@ -96,6 +103,11 @@ export default function UsersPage() {
     }).catch(console.error);
   }, [router]);
 
+  // Reset team filter when department changes
+  useEffect(() => {
+    setTeamFilter('ALL');
+  }, [deptFilter]);
+
   // Effect to reset form and set defaults when Modal opens
   useEffect(() => {
      if (isOpen) {
@@ -135,13 +147,20 @@ export default function UsersPage() {
   }, [isOpen, currentUser]);
 
   // ⚡ PERFORMANCE: Memoize filtered list to prevent unnecessary calculations on every re-render
+  const isTeamLeader = currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
+  const isDirector = currentUser?.role === 'Operation Director' || currentUser?.role === 'Creative Director';
+  const isHRCoordinator = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator');
+
   const filteredUsers = useMemo(() => {
-    return users.filter(u => {
-      const matchName = u.name.toLowerCase().includes(nameFilter.toLowerCase());
-      const matchDept = deptFilter === 'ALL' || u.department === deptFilter;
-      return matchName && matchDept;
-    });
-  }, [users, nameFilter, deptFilter]);
+    return users
+      .filter(u => {
+        const matchName = u.name.toLowerCase().includes(nameFilter.toLowerCase());
+        const matchDept = deptFilter === 'ALL' || u.department === deptFilter;
+        const matchTeam = teamFilter === 'ALL' || u.team === teamFilter;
+        return matchName && matchDept && matchTeam;
+      })
+      .sort((a, b) => (b.hoursApproved || 0) - (a.hoursApproved || 0));
+  }, [users, nameFilter, deptFilter, teamFilter]);
 
   const issueWarning = async () => {
       if (!warningTarget) return;
@@ -273,10 +292,11 @@ export default function UsersPage() {
         
         {/* Add Member Dialog (Modal) - ONLY HR can recruit */}
         {(() => {
-          const isHR = currentUser?.department === 'HR' && 
+          const isHR = (currentUser?.department === 'HR' || currentUser?.role === 'super_admin') && 
                       (currentUser?.role === 'Head' || 
                        currentUser?.role === 'Vice Head' || 
                        currentUser?.role === 'HR' ||
+                       currentUser?.role === 'super_admin' ||
                        (currentUser?.role === 'Member' && (currentUser?.title?.startsWith('HR Coordinator') || currentUser?.position === 'Team Leader')));
           
           if (!isHR) return null; // Directors and other roles cannot recruit
@@ -543,9 +563,7 @@ export default function UsersPage() {
               className="md:w-64 pixel-corners bg-background/50 border-primary/50"
           />
           {(() => {
-            const isTeamLeader = currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
-            const isDirector = currentUser?.role === 'Operation Director' || currentUser?.role === 'Creative Director';
-            const canFilter = currentUser && (['HR', 'General President', 'Vice President'].includes(currentUser.role) || isDirector || isTeamLeader);
+            const canFilter = currentUser && (['HR', 'General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(currentUser.role) || isDirector || isTeamLeader || isHRCoordinator);
             
             if (!canFilter) return null;
             
@@ -558,7 +576,17 @@ export default function UsersPage() {
               departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
             } else if (isTeamLeader && currentUser?.responsibleDepartments) {
               departments = currentUser.responsibleDepartments;
+            } else if (isHRCoordinator) {
+              const parts = currentUser.title ? currentUser.title.split(' - ') : [];
+              const dept = parts.length > 1 ? parts[1].trim() : null;
+              if (dept) departments = [dept];
+            } else if ((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head' || (currentUser?.role === 'HR' && currentUser?.department !== 'HR')) && currentUser?.department) {
+              // Direct Heads and department-specific HR Roles
+              departments = [currentUser?.department];
             }
+            
+            // Hide the department selector if they only have ONE department available
+            if (departments.length <= 1) return null;
             
             return (
               <Select onValueChange={setDeptFilter} defaultValue="ALL">
@@ -567,15 +595,51 @@ export default function UsersPage() {
                  </SelectTrigger>
                  <SelectContent className="pixel-corners bg-card border-primary">
                      {/* Only show "ALL DEPTS" for users who can see all departments */}
-                     {(currentUser?.role === 'HR' || currentUser?.role === 'General President' || currentUser?.role === 'Vice President') && (
+                     {(currentUser?.role === 'HR' || currentUser?.role === 'General President' || currentUser?.role === 'Vice President' || currentUser?.role === 'super_admin') && (
                        <SelectItem value="ALL">ALL DEPTS</SelectItem>
                      )}
                      {departments.map(d => (
                          <SelectItem key={d} value={d}>{d}</SelectItem>
                      ))}
                  </SelectContent>
-              </Select>
+               </Select>
             );
+          })()}
+
+          {/* TEAM FILTER (Sub-teams) */}
+          {(() => {
+            // Determine active department: Select filter OR default based on responsibilities
+            let activeDept = deptFilter !== 'ALL' ? deptFilter : null;
+            
+            if (deptFilter === 'ALL' && currentUser) {
+              if (isHRCoordinator) {
+                const parts = currentUser.title ? currentUser.title.split(' - ') : [];
+                activeDept = parts.length > 1 ? parts[1].trim() : null;
+              } else if (isTeamLeader && currentUser.responsibleDepartments?.length === 1) {
+                activeDept = currentUser.responsibleDepartments[0];
+              } else if (['Head', 'Vice Head', 'HR'].includes(currentUser.role) && currentUser.department && currentUser.department !== 'HR') {
+                activeDept = currentUser.department;
+              } else {
+                activeDept = currentUser.department || null;
+              }
+            }
+
+            if (activeDept && SUB_TEAMS[activeDept]) {
+              return (
+                <Select onValueChange={setTeamFilter} value={teamFilter}>
+                  <SelectTrigger className="md:w-48 pixel-corners bg-background/50 border-accent/50 text-accent">
+                    <SelectValue placeholder="FILTER TEAM" />
+                  </SelectTrigger>
+                  <SelectContent className="pixel-corners bg-card border-accent">
+                    <SelectItem value="ALL">ALL TEAMS</SelectItem>
+                    {SUB_TEAMS[activeDept].map(t => (
+                      <SelectItem key={t} value={t}>{t.toUpperCase()}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              );
+            }
+            return null;
           })()}
       </div>
 

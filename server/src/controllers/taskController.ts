@@ -104,7 +104,7 @@ export const getTasks = async (req: Request, res: Response) => {
     let query = supabase
       .from('tasks')
       .select(`
-        id, title, description, status, department, deadline,
+        id, title, description, status, department, team, target_position, deadline,
         score_value, task_hours, resources_link, submission_link, created_at, task_group_id,
         assigned_to ( id, name, email ),
         assigned_by ( id, name )
@@ -185,6 +185,8 @@ export const getTasks = async (req: Request, res: Response) => {
       description: t.description,
       status: t.status,
       department: t.department,
+      team: t.team,
+      targetPosition: t.target_position,
       deadline: t.deadline,
       scoreValue: t.score_value,
       taskHours: t.task_hours,
