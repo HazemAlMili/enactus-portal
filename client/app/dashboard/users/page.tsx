@@ -669,7 +669,15 @@ export default function UsersPage() {
 
                   <TableCell>
                     {u.department === 'HR' ? (
-                      u.position === 'Team Leader' ? (
+                      u.role === 'Head' ? (
+                        <Badge className="bg-red-500/10 text-red-400 border-red-500/50 pixel-corners font-mono text-[10px] uppercase">
+                          Head
+                        </Badge>
+                      ) : u.role === 'Vice Head' ? (
+                        <Badge className="bg-orange-500/10 text-orange-400 border-orange-500/50 pixel-corners font-mono text-[10px] uppercase">
+                          Vice Head
+                        </Badge>
+                      ) : u.position === 'Team Leader' ? (
                         <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/50 pixel-corners font-mono text-[10px] uppercase">
                           Team Leader
                         </Badge>

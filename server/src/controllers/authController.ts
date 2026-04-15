@@ -74,7 +74,6 @@ export function mapProfile(profile: any) {
     responsibleDepartments: profile.responsible_departments || [],
     hoursApproved: profile.hours_approved || 0,
     tasksCompleted: profile.tasks_completed || 0,
-    points: profile.points || 0,
     avatar: profile.avatar,
     warnings: profile.warnings || [],
     isTest: profile.is_test || false,

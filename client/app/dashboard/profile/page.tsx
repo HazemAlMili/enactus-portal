@@ -16,7 +16,6 @@ interface UserProfile {
   email: string;
   role: string;
   department: string;
-  points: number;
   position?: 'Member' | 'Team Leader';
   level: number;
   tasksCompleted: number;
@@ -187,18 +186,18 @@ export default function ProfilePage() {
   const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR', 'super_admin'].includes(profile.role);
 
   // Calculate Level Progress
-  // Members: Fast leveling (100 XP per level). Bosses: Maxed out.
-  const xpForNextLevel = 100;
-  const rawLevel = Math.floor(profile.points / xpForNextLevel) + 1;
+  // Members: Fast leveling (10 Hours per level). Bosses: Maxed out.
+  const hoursPerLevel = 10;
+  const rawLevel = Math.floor((profile.hoursApproved || 0) / hoursPerLevel) + 1;
   
   const displayLevel = isBoss ? "99+" : rawLevel;
-  const levelTitle = isBoss ? "BOSS LEVEL" : `CLEARANCE LEVEL ${displayLevel}`;
+  const levelTitle = isBoss ? "BOSS STATUS" : `CLEARANCE LEVEL ${displayLevel}`;
   
-  // Progress Bar: Bosses always 100%, Members calculated based on 100XP cycle
-  const currentLevelProgress = isBoss ? 100 : (profile.points % xpForNextLevel) / xpForNextLevel * 100;
+  // Progress Bar: Bosses always 100%, Members calculated based on 10 Hours cycle
+  const currentLevelProgress = isBoss ? 100 : ((profile.hoursApproved || 0) % hoursPerLevel) / hoursPerLevel * 100;
   
-  // XP Display: Bosses show 100, Members show actual
-  const displayXP = isBoss ? +100 : profile.points;
+  // Hours Display: Bosses show 100+, Members show actual
+  const displayHours = profile.hoursApproved;
   
   // Dynamic Role Colors
   const roleColor = ['Head', 'Vice Head', 'General President', 'Vice President'].includes(profile.role) ? 'text-yellow-500 border-yellow-500' : 
@@ -308,12 +307,12 @@ export default function ProfilePage() {
                         </div>
                      </div>
 
-                     {/* XP Progress Section */}
+                     {/* HOURS Progress Section */}
                      <div className="bg-black/20 p-4 pixel-corners border border-white/5 space-y-2">
                          <div className="flex justify-between items-end">
                               <span className="text-xs font-bold text-secondary pixel-font">{levelTitle}</span>
                               <span className="text-[10px] font-mono text-gray-400">
-                                {isBoss ? "MAX LEVEL ACQUIRED" : `${displayXP} / ${Math.ceil((displayXP + 1)/xpForNextLevel) * xpForNextLevel} XP`}
+                                {isBoss ? "MAX LEVEL ACQUIRED" : `${displayHours.toFixed(2)} / ${Math.ceil(((displayHours || 0) + 0.01)/hoursPerLevel) * hoursPerLevel} HRS`}
                               </span>
                          </div>
                          <div className="h-3 w-full bg-gray-900 border border-primary/20 rounded-full overflow-hidden relative">
@@ -325,7 +324,7 @@ export default function ProfilePage() {
                               </div>
                          </div>
                          <p className="text-[10px] text-gray-500 font-mono text-right">
-                            {isBoss ? "BOSS STATUS ACTIVE" : `${xpForNextLevel - (profile.points % xpForNextLevel)} XP UNTIL PROMOTION`}
+                            {isBoss ? "BOSS STATUS ACTIVE" : `${(hoursPerLevel - (displayHours % hoursPerLevel)).toFixed(2)} HOURS UNTIL PROMOTION`}
                          </p>
                      </div>
                 </div>

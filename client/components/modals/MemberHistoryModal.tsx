@@ -110,7 +110,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                         <p className="text-[8px] pixel-font text-primary/60 uppercase">Warning Count</p>
                       </CardHeader>
                       <CardContent className="p-3 pt-0">
-                        <p className="text-2xl pixel-font text-white">{data.profile.warnings?.length || 0}</p>
+                        <p className="text-lg pixel-font text-white">{data.profile.warnings?.length || 0}</p>
                       </CardContent>
                     </Card>
                     <Card className="bg-primary/5 border border-primary/20 pixel-corners">
@@ -118,7 +118,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                         <p className="text-[8px] pixel-font text-primary/60 uppercase">Points Lost</p>
                       </CardHeader>
                       <CardContent className="p-3 pt-0">
-                        <p className="text-2xl pixel-font text-white">{data.profile.warnings?.length * 50 || 0}</p>
+                        <p className="text-lg pixel-font text-white">{data.profile.warnings?.length * 50 || 0}</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -155,20 +155,20 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
               {activeTab === 'impact' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4 mb-6">
-                    <Card className="bg-accent/5 border border-accent/20 pixel-corners">
-                      <CardHeader className="p-3 pb-1">
-                        <p className="text-[8px] pixel-font text-accent/60 uppercase">Total Lifetime Hours</p>
-                      </CardHeader>
-                      <CardContent className="p-3 pt-0">
-                        <p className="text-2xl pixel-font text-white">{data.profile.hoursApproved || 0}/hrs</p>
-                      </CardContent>
-                    </Card>
+                      <Card className="bg-accent/5 border border-accent/20 pixel-corners">
+                        <CardHeader className="p-3 pb-1">
+                          <p className="text-[8px] pixel-font text-accent/60 uppercase">Total Lifetime Hours</p>
+                        </CardHeader>
+                        <CardContent className="p-3 pt-0">
+                          <p className="text-lg pixel-font text-white">{data.profile.hoursApproved || 0}/hrs</p>
+                        </CardContent>
+                      </Card>
                     <Card className="bg-accent/5 border border-accent/20 pixel-corners">
                       <CardHeader className="p-3 pb-1">
                         <p className="text-[8px] pixel-font text-accent/60 uppercase">Entries Found</p>
                       </CardHeader>
                       <CardContent className="p-3 pt-0">
-                        <p className="text-2xl pixel-font text-white">{data.logs?.length || 0}</p>
+                        <p className="text-lg pixel-font text-white">{data.logs?.length || 0}</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -229,17 +229,10 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                         <p className="text-[8px] pixel-font text-secondary/60 uppercase">Completed Missions</p>
                       </CardHeader>
                       <CardContent className="p-3 pt-0">
-                        <p className="text-2xl pixel-font text-white">{data.profile.tasksCompleted || 0}</p>
+                        <p className="text-lg pixel-font text-white">{data.profile.tasksCompleted || 0}</p>
                       </CardContent>
                     </Card>
-                    <Card className="bg-secondary/5 border border-secondary/20 pixel-corners">
-                      <CardHeader className="p-3 pb-1">
-                        <p className="text-[8px] pixel-font text-secondary/60 uppercase">Total XP Points</p>
-                      </CardHeader>
-                      <CardContent className="p-3 pt-0">
-                        <p className="text-2xl pixel-font text-white">{data.profile.points || 0}</p>
-                      </CardContent>
-                    </Card>
+
                   </div>
 
                   <h4 className="pixel-font text-[10px] text-secondary flex items-center gap-2">

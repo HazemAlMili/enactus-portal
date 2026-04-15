@@ -343,7 +343,7 @@ export default function TasksPage() {
              {canCreate ? 'COMMAND CENTER' : 'MISSION BOARD'}
            </h1>
            <p className="text-gray-400 font-mono text-sm mt-1">
-             {canCreate ? 'Assign and review department tasks.' : 'Complete missions to earn XP and Reputation.'}
+             {canCreate ? 'Assign and review department tasks.' : 'Complete missions to earn Hours and Reputation.'}
            </p>
         </div>
       </div>
@@ -664,7 +664,10 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                 {task.status}
                             </Badge>
                         )}
-                        <span className="text-secondary pixel-font text-xs">{task.scoreValue} XP</span>
+                        {/* Only show hours to privileged users (Heads, Directors, TLs, etc.) */}
+                        {(isHeadView ||user?.role === 'HR') && (
+                            <span className="text-accent pixel-font text-xs">{task.taskHours || 0} HOURS</span>
+                        )}
                         {task.department === 'HR' && task.targetPosition === 'Team Leader' && (
                             <Badge className="pixel-corners border-purple-500/50 text-purple-400 px-1.5 py-0 text-[8px] font-mono uppercase bg-purple-500/10">
                                 Team Leaders
@@ -701,8 +704,8 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                 <span className="text-yellow-500 pixel-font text-[10px] font-bold tracking-wider">SUBMITTED BY:</span>
                                 <span className="text-yellow-300 pixel-font text-[10px] font-bold">
                                   {task.individualTasks
-                                    ? task.individualTasks.filter((t: any) => t.status === 'Submitted').map((t: any) => t.assignedTo?.name).join(', ')
-                                    : task.assignedTo?.name}
+                                    ? task.individualTasks.filter((t: any) => t.status === 'Submitted').map((t: any) => t.assignedTo?.name || 'Unknown Agent').join(', ')
+                                    : (task.assignedTo?.name || 'Unknown Agent')}
                                 </span>
                             </div>
                         </div>
@@ -716,7 +719,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                 <span className="text-blue-300 pixel-font text-[10px] font-bold">
                                   {task.assignedToList && task.assignedToList.length > 1
                                     ? `ALL MEMBERS (${task.assignedToList.length})`
-                                    : task.assignedTo?.name}
+                                    : (task.assignedTo?.name || 'Unassigned')}
                                 </span>
                             </div>
                         </div>
@@ -769,7 +772,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                         <div className="absolute inset-0 bg-gradient-to-t from-card to-transparent pointer-events-none" />
                         {task.description}
                 </CardContent>
-                <CardFooter className="pl-6 pt-2 pb-4 text-[9px] text-primary/60 pixel-font flex justify-end items- center">
+                <CardFooter className="pl-6 pt-2 pb-4 text-[9px] text-primary/60 pixel-font flex justify-end items-center">
                         <span className="opacity-0 group-hover:opacity-100 transition-opacity text-accent">OPEN &gt;</span>
                 </CardFooter>
             </Card>
@@ -782,15 +785,14 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                             {task.status.toUpperCase()}
                         </Badge>
                     )}
-                    <div className="flex flex-col items-end">
-                        <span className="text-secondary pixel-font">{task.scoreValue} XP REWARD</span>
-                        {task.taskHours && task.taskHours > 0 && user?.role !== 'Member' && (
-                            <span className="text-yellow-400 pixel-font text-xs mt-1">💎 {task.taskHours} HOURS</span>
-                        )}
-                        {user?.role === 'super_admin' && (
-                            <span className="text-red-500 pixel-font text-[10px] mt-1">S-ADMIN OVERRIDE</span>
-                        )}
-                    </div>
+                    {(isHeadView || user?.role === 'HR') && (
+                        <div className="flex flex-col items-end">
+                            <span className="text-accent pixel-font">REWARD: {task.taskHours || 0} HOURS</span>
+                            {user?.role === 'super_admin' && (
+                                <span className="text-red-500 pixel-font text-[10px] mt-1">S-ADMIN OVERRIDE</span>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <DialogTitle className="text-2xl pixel-font text-accent mb-2">
                     {task.title || 'Mission Details'}
@@ -1284,7 +1286,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                             <span className="text-green-500 pixel-font text-xs flex items-center justify-center gap-2">
                                 <CheckCircle2 className="w-4 h-4" /> MISSION COMPLETED
                             </span>
-                            <p className="text-[10px] text-green-300 font-mono mt-1">XP AWARDED</p>
+                            <p className="text-[10px] text-green-300 font-mono mt-1">HOURS AWARDED</p>
                         </div>
                 )}
             </div>

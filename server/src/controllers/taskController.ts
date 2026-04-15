@@ -66,9 +66,6 @@ export const createTask = async (req: Request, res: Response) => {
       department: currentUser.department,
       team: team || null,
       target_position: targetPosition || 'Both',
-      score_value: 50,
-      resources_link: resourcesLink || [],
-      deadline: deadline || null,
       task_hours: taskHours || 0,
       task_group_id: taskGroupId,
       is_test: currentUser.is_test || false,
@@ -254,17 +251,14 @@ export const updateTask = async (req: Request, res: Response) => {
 
       // 📈 Case A: Pending/Rejected -> Completed (Increment Stats)
       if (newStatus === 'Completed' && oldStatus !== 'Completed') {
-        const { data: member } = await supabase.from('profiles').select('hours_approved, points, tasks_completed').eq('id', task.assigned_to).single();
+        const { data: member } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', task.assigned_to).single();
         if (member) {
           const hoursToReward = Number(task.task_hours) || 0;
-          const scoreValue = Number(task.score_value) || 0;
           
           const newHours = Math.max(0, Number(member.hours_approved || 0) + hoursToReward);
-          const newPoints = Math.max(0, Number(member.points || 0) + (hoursToReward * 10) + scoreValue);
 
           await supabase.from('profiles').update({ 
             hours_approved: newHours, 
-            points: newPoints, 
             tasks_completed: (member.tasks_completed || 0) + 1 
           }).eq('id', task.assigned_to);
 
@@ -283,17 +277,14 @@ export const updateTask = async (req: Request, res: Response) => {
       } 
       // 📉 Case B: Completed -> Pending/Rejected (Decrement Stats)
       else if (newStatus !== 'Completed' && oldStatus === 'Completed') {
-        const { data: member } = await supabase.from('profiles').select('hours_approved, points, tasks_completed').eq('id', task.assigned_to).single();
+        const { data: member } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', task.assigned_to).single();
         if (member) {
           const hoursToDeduct = Number(task.task_hours) || 0;
-          const scoreValue = Number(task.score_value) || 0;
 
           const newHours = Math.max(0, Number(member.hours_approved || 0) - hoursToDeduct);
-          const newPoints = Math.max(0, Number(member.points || 0) - (hoursToDeduct * 10) - scoreValue);
 
           await supabase.from('profiles').update({ 
             hours_approved: newHours, 
-            points: newPoints, 
             tasks_completed: Math.max(0, (member.tasks_completed || 0) - 1) 
           }).eq('id', task.assigned_to);
 
@@ -362,14 +353,13 @@ export const editTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'You are not authorized to edit this task.' });
     }
 
-    const { title, description, resourcesLink, deadline, taskHours, scoreValue, team, applyToAll = true } = req.body;
+    const { title, description, resourcesLink, deadline, taskHours, team, applyToAll = true } = req.body;
     const updateData: any = {};
     if (title !== undefined) updateData.title = title;
     if (description !== undefined) updateData.description = description;
     if (resourcesLink !== undefined) updateData.resources_link = resourcesLink;
     if (deadline !== undefined) updateData.deadline = deadline;
     if (taskHours !== undefined) updateData.task_hours = Number(taskHours);
-    if (scoreValue !== undefined) updateData.score_value = Number(scoreValue);
     if (team !== undefined) updateData.team = team;
 
     // Fetch all siblings if grouped and applyToAll is true
@@ -383,22 +373,17 @@ export const editTask = async (req: Request, res: Response) => {
 
     // Apply differences to already Completed tasks
     const newTaskHours = taskHours !== undefined ? Number(taskHours) : Number(task.task_hours || 0);
-    const newScoreValue = scoreValue !== undefined ? Number(scoreValue) : Number(task.score_value || 0);
-    
     const hourDiff = newTaskHours - Number(task.task_hours || 0);
-    const scoreDiff = newScoreValue - Number(task.score_value || 0);
 
-    if ((hourDiff !== 0 || scoreDiff !== 0 || title !== undefined) && siblings && siblings.length > 0) {
+    if ((hourDiff !== 0 || title !== undefined) && siblings && siblings.length > 0) {
       for (const sibling of siblings) {
         if (sibling.status === 'Completed' && sibling.assigned_to) {
-          const { data: member } = await supabase.from('profiles').select('hours_approved, points').eq('id', sibling.assigned_to).single();
+          const { data: member } = await supabase.from('profiles').select('hours_approved').eq('id', sibling.assigned_to).single();
           if (member) {
             const newHours = Math.max(0, Number(member.hours_approved || 0) + hourDiff);
-            const newPoints = Math.max(0, Number(member.points || 0) + (hourDiff * 10) + scoreDiff);
 
             await supabase.from('profiles').update({
               hours_approved: newHours,
-              points: newPoints
             }).eq('id', sibling.assigned_to);
 
             // Update hour logs if possible (match by OLD title)
@@ -504,17 +489,14 @@ export const deleteTask = async (req: Request, res: Response) => {
     if (siblings && siblings.length > 0) {
       for (const sibling of siblings) {
         if (sibling.status === 'Completed' && sibling.assigned_to) {
-          const { data: member } = await supabase.from('profiles').select('hours_approved, points, tasks_completed').eq('id', sibling.assigned_to).single();
+          const { data: member } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', sibling.assigned_to).single();
           if (member) {
             const taskHours = Number(sibling.task_hours) || 0;
-            const scoreValue = Number(sibling.score_value) || 0;
             
             const newHours = Math.max(0, Number(member.hours_approved || 0) - taskHours);
-            const newPoints = Math.max(0, Number(member.points || 0) - (taskHours * 10) - scoreValue);
 
             await supabase.from('profiles').update({
               hours_approved: newHours,
-              points: newPoints,
               tasks_completed: Math.max(0, Number(member.tasks_completed || 0) - 1)
             }).eq('id', sibling.assigned_to);
 
