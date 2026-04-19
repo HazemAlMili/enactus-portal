@@ -16,6 +16,7 @@ import { Users, CheckSquare } from 'lucide-react';
 import { useNotification } from '@/components/ui/notification';
 import MemberHistoryModal from '@/components/modals/MemberHistoryModal';
 import { cn } from '@/lib/utils';
+import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -470,7 +471,7 @@ export default function DepartmentsPage() {
                         <div className="flex flex-col items-center justify-center pl-4 border-l border-white/5 min-w-[80px]">
                           <span className="text-[10px] text-secondary font-mono mb-1">HOURS</span>
                           <span className="text-xl sm:text-2xl text-primary pixel-font drop-shadow-[0_0_10px_rgba(157,0,255,0.3)]">
-                            {member.hoursApproved || 0}
+                            {formatMinutesToPseudoDecimal(member.hoursApproved || 0)}
                           </span>
                         </div>
                       </div>

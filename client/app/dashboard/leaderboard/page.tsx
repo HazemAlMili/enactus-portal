@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Trophy } from 'lucide-react';
+import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ const LeaderboardRow = memo(({ user, index }: { user: any; index: number }) => (
     </TableCell>
     {/* Hours - Matches header width */}
     <TableCell className="text-right pixel-font text-secondary text-[10px] sm:text-xs font-bold w-[20%] sm:w-[15%] px-2 sm:px-4">
-      {user.hoursApproved || 0}
+      {formatMinutesToPseudoDecimal(user.hoursApproved || 0)}
     </TableCell>
   </TableRow>
 ));

@@ -4,6 +4,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
+import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 // Import UI Components from shadcn and lucide icons
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -732,7 +733,7 @@ export default function UsersPage() {
                     </TableCell>
                   )}
                   <TableCell><Badge variant="outline" className="pixel-corners border-accent text-accent">{u.department}</Badge></TableCell>
-                  <TableCell className="text-white pixel-font">{u.hoursApproved || 0} HRS</TableCell>
+                  <TableCell className="text-white pixel-font">{formatMinutesToPseudoDecimal(u.hoursApproved || 0)} HRS</TableCell>
                   <TableCell className="text-right flex items-center justify-end gap-2">
                     {/* Warning Button - HR department only */}
                     {/* HR Head/Vice Head: Can only warn HR members */}

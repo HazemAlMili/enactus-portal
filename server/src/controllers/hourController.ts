@@ -9,7 +9,7 @@ import getSupabaseAdmin from '../lib/supabaseAdmin';
  */
 export const submitHours = async (req: Request, res: Response) => {
   try {
-    const { amount, minutes, description, date, targetUserId } = req.body;
+    const { amount, description, date, targetUserId } = req.body;
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
@@ -18,8 +18,8 @@ export const submitHours = async (req: Request, res: Response) => {
     const isSuperAdmin = currentUser.role === 'super_admin';
     const canGiveHours = isSuperAdmin || ['HR', 'General President', 'Vice President'].includes(currentUser.role) || currentUser.department === 'HR' || isHRCoordinator || isTeamLeader;
 
-    // Convert minutes to fractional hours and add to amount
-    const finalAmount = Number(amount) + (Number(minutes || 0) / 60);
+    // Amount is total minutes (integer) — sent directly from frontend
+    const finalAmount = Math.round(Number(amount)) || 0;
 
     const logData: any = {
       amount: finalAmount,
@@ -65,7 +65,7 @@ export const submitHours = async (req: Request, res: Response) => {
       // Update target user stats (support deduction via negative amount, clamped to 0)
       if (targetUser) {
         const newHours = Math.max(0, Number(targetUser.hours_approved || 0) + finalAmount);
-        const newPoints = Math.max(0, Number(targetUser.points || 0) + (finalAmount * 10));
+        const newPoints = Math.max(0, Number(targetUser.points || 0) + Math.round((finalAmount / 60) * 10));
         
         await supabase.from('profiles').update({
           hours_approved: newHours,
@@ -81,7 +81,7 @@ export const submitHours = async (req: Request, res: Response) => {
         logData.approved_by = currentUser.id;
         
         const newHours = Math.max(0, Number(currentUser.hours_approved || 0) + finalAmount);
-        const newPoints = Math.max(0, Number(currentUser.points || 0) + (finalAmount * 10));
+        const newPoints = Math.max(0, Number(currentUser.points || 0) + Math.round((finalAmount / 60) * 10));
 
         // Update own stats (clamped to 0)
         await supabase.from('profiles').update({
@@ -253,7 +253,7 @@ export const updateHourStatus = async (req: Request, res: Response) => {
       const { data: profile } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
       if (profile) {
         const newHours = Math.max(0, Number(profile.hours_approved || 0) + Number(log.amount));
-        const newPoints = Math.max(0, Number(profile.points || 0) + (Number(log.amount) * 10));
+        const newPoints = Math.max(0, Number(profile.points || 0) + Math.round((Number(log.amount) / 60) * 10));
         
         await supabase.from('profiles').update({
           hours_approved: newHours,
@@ -264,7 +264,7 @@ export const updateHourStatus = async (req: Request, res: Response) => {
       const { data: profile } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
       if (profile) {
         const newHours = Math.max(0, Number(profile.hours_approved || 0) - Number(log.amount));
-        const newPoints = Math.max(0, Number(profile.points || 0) - (Number(log.amount) * 10));
+        const newPoints = Math.max(0, Number(profile.points || 0) - Math.round((Number(log.amount) / 60) * 10));
         
         await supabase.from('profiles').update({
           hours_approved: newHours,
@@ -317,7 +317,7 @@ export const deleteHourLog = async (req: Request, res: Response) => {
       if (profile) {
         await supabase.from('profiles').update({
           hours_approved: Math.max(0, Number(profile.hours_approved || 0) - Number(log.amount)),
-          points: Math.max(0, Number(profile.points || 0) - Number(log.amount) * 10),
+          points: Math.max(0, Number(profile.points || 0) - Math.round((Number(log.amount) / 60) * 10)),
         }).eq('id', log.user_id);
       }
     }
@@ -370,18 +370,18 @@ export const recalculateUserHours = async (req: Request, res: Response) => {
 
     if (tasksError) throw tasksError;
 
-    // 3. Sum hours from logs
-    const totalHours = (logs || []).reduce((sum, log) => sum + Number(log.amount || 0), 0);
+    // 3. Sum total minutes from logs (amount is stored in total minutes)
+    const totalMinutes = (logs || []).reduce((sum, log) => sum + Number(log.amount || 0), 0);
     
     // 4. Sum points from tasks + hour-based points
-    // Points = (hours * 10) + sum(task score values)
+    // Points = (totalMinutes / 60 * 10) + sum(task score values)
     const taskPoints = (tasks || []).reduce((sum, t) => sum + Number(t.score_value || 0), 0);
-    const totalPoints = (totalHours * 10) + taskPoints;
+    const totalPoints = Math.round((totalMinutes / 60) * 10) + taskPoints;
     const tasksCompleted = (tasks || []).length;
 
     // 5. Update the profile
     const { error: updateError } = await supabase.from('profiles').update({
-      hours_approved: Math.max(0, totalHours),
+      hours_approved: Math.max(0, totalMinutes),
       points: Math.max(0, totalPoints),
       tasks_completed: Math.max(0, tasksCompleted)
     }).eq('id', userId);
@@ -390,7 +390,7 @@ export const recalculateUserHours = async (req: Request, res: Response) => {
 
     res.json({ 
       message: 'User profile synchronized successfully', 
-      totalHours, 
+      totalHours: totalMinutes, 
       tasksCompleted, 
       totalPoints 
     });

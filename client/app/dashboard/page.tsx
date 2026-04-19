@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNotification } from '@/components/ui/notification';
 import { useTaskNotifications } from '@/hooks/useTaskNotifications';
+import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -133,9 +134,10 @@ export default function Dashboard() {
           {(() => {
              const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR', 'super_admin'].includes(user.role);
              const hoursPerLevel = 10;
-             const rawLevel = Math.floor((user.hoursApproved || 0) / hoursPerLevel) + 1;
+             const hoursEquivalent = Math.floor((user.hoursApproved || 0) / 60);
+             const rawLevel = Math.floor(hoursEquivalent / hoursPerLevel) + 1;
              const displayLevel = isBoss ? "99+" : rawLevel;
-             const progress = isBoss ? 100 : ((user.hoursApproved || 0) % hoursPerLevel) / hoursPerLevel * 100;
+             const progress = isBoss ? 100 : (hoursEquivalent % hoursPerLevel) / hoursPerLevel * 100;
 
              return (
                <>
@@ -143,10 +145,10 @@ export default function Dashboard() {
                      <div>
                         <h3 className="text-secondary pixel-font text-xl">{isBoss ? "BOSS STATUS" : `LEVEL ${displayLevel}`}</h3>
                         <p className="text-xs text-white/60 font-mono mt-1">
-                           {isBoss ? "MAXIMUM CLEARANCE" : `PROMOTION AT ${(Math.floor((user.hoursApproved || 0) / hoursPerLevel) + 1) * hoursPerLevel} HOURS`}
+                           {isBoss ? "MAXIMUM CLEARANCE" : `PROMOTION AT ${(Math.floor(hoursEquivalent / hoursPerLevel) + 1) * hoursPerLevel} HOURS`}
                         </p>
                      </div>
-                     <span className="text-white pixel-font text-sm">{isBoss ? 100 : (user.hoursApproved || 0).toFixed(1)} HRS</span>
+                     <span className="text-white pixel-font text-sm">{isBoss ? 100 : formatMinutesToPseudoDecimal(user.hoursApproved || 0)} HRS</span>
                   </div>
                   {/* Hours Bar */}
                   <div className="h-3 w-full bg-gray-900 border border-primary/20 rounded-full overflow-hidden relative">
@@ -185,7 +187,7 @@ export default function Dashboard() {
               <CardTitle className="text-primary pixel-font text-sm">TOTAL IMPACT</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-4xl font-bold text-white pixel-font">{(user.hoursApproved || 0).toFixed(1)}</p>
+              <p className="text-4xl font-bold text-white pixel-font">{formatMinutesToPseudoDecimal(user.hoursApproved || 0)}</p>
               <p className="text-xs text-white/50 mt-1">LIFETIME HOURS</p>
             </CardContent>
           </Card>

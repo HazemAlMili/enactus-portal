@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/componen
 import { Badge } from "@/components/ui/badge";
 import { User, Shield, Briefcase, Mail, Star, Clock, Trophy, Hash, Lock, KeyRound, CheckCircle, AlertCircle } from 'lucide-react';
 import api from '@/lib/api';
+import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -188,15 +189,16 @@ export default function ProfilePage() {
   // Calculate Level Progress
   // Members: Fast leveling (10 Hours per level). Bosses: Maxed out.
   const hoursPerLevel = 10;
-  const rawLevel = Math.floor((profile.hoursApproved || 0) / hoursPerLevel) + 1;
+  const hoursEquivalent = Math.floor((profile.hoursApproved || 0) / 60);
+  const rawLevel = Math.floor(hoursEquivalent / hoursPerLevel) + 1;
   
   const displayLevel = isBoss ? "99+" : rawLevel;
   const levelTitle = isBoss ? "BOSS STATUS" : `CLEARANCE LEVEL ${displayLevel}`;
   
   // Progress Bar: Bosses always 100%, Members calculated based on 10 Hours cycle
-  const currentLevelProgress = isBoss ? 100 : ((profile.hoursApproved || 0) % hoursPerLevel) / hoursPerLevel * 100;
+  const currentLevelProgress = isBoss ? 100 : (hoursEquivalent % hoursPerLevel) / hoursPerLevel * 100;
   
-  // Hours Display: Bosses show 100+, Members show actual
+  // Hours Display: Bosses show 100+, Members show pseudo-decimal
   const displayHours = profile.hoursApproved;
   
   // Dynamic Role Colors
@@ -312,7 +314,7 @@ export default function ProfilePage() {
                          <div className="flex justify-between items-end">
                               <span className="text-xs font-bold text-secondary pixel-font">{levelTitle}</span>
                               <span className="text-[10px] font-mono text-gray-400">
-                                {isBoss ? "MAX LEVEL ACQUIRED" : `${displayHours.toFixed(2)} / ${Math.ceil(((displayHours || 0) + 0.01)/hoursPerLevel) * hoursPerLevel} HRS`}
+                                {isBoss ? "MAX LEVEL ACQUIRED" : `${formatMinutesToPseudoDecimal(displayHours || 0)} / ${Math.ceil((hoursEquivalent + 0.01)/hoursPerLevel) * hoursPerLevel} HRS`}
                               </span>
                          </div>
                          <div className="h-3 w-full bg-gray-900 border border-primary/20 rounded-full overflow-hidden relative">
@@ -324,7 +326,7 @@ export default function ProfilePage() {
                               </div>
                          </div>
                          <p className="text-[10px] text-gray-500 font-mono text-right">
-                            {isBoss ? "BOSS STATUS ACTIVE" : `${(hoursPerLevel - (displayHours % hoursPerLevel)).toFixed(2)} HOURS UNTIL PROMOTION`}
+                            {isBoss ? "BOSS STATUS ACTIVE" : `${(hoursPerLevel - (hoursEquivalent % hoursPerLevel))} HOURS UNTIL PROMOTION`}
                          </p>
                      </div>
                 </div>

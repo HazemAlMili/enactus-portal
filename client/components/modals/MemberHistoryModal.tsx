@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Clock, CheckSquare, User as UserIcon, ShieldAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 
 interface MemberHistoryModalProps {
   memberId: string | null;
@@ -160,7 +161,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                           <p className="text-[8px] pixel-font text-accent/60 uppercase">Total Lifetime Hours</p>
                         </CardHeader>
                         <CardContent className="p-3 pt-0">
-                          <p className="text-lg pixel-font text-white">{data.profile.hoursApproved || 0}/hrs</p>
+                          <p className="text-lg pixel-font text-white">{formatMinutesToPseudoDecimal(data.profile.hoursApproved || 0)}/hrs</p>
                         </CardContent>
                       </Card>
                     <Card className="bg-accent/5 border border-accent/20 pixel-corners">
@@ -199,7 +200,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                                 {new Date(log.date).toLocaleDateString()}
                               </TableCell>
                               <TableCell className="text-[10px] font-bold text-white pixel-font">
-                                {log.amount}H
+                                {formatMinutesToPseudoDecimal(log.amount)}H
                               </TableCell>
                               <TableCell>
                                 <Badge variant="outline" className={cn(
