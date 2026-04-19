@@ -78,7 +78,7 @@ export const createUserSchema = credentialsSchema.extend({
 
 // ✅ Hour Log Validation
 export const createHourLogSchema = z.object({
-  amount: z.number().min(-999, "Maximum deduction is 999 hours").max(999, "Maximum 999 hours per entry").refine(v => v !== 0, "Amount cannot be zero"),
+  amount: z.number().min(-120000, "Maximum deduction is 2000 hours").max(120000, "Maximum allowed entry is 2000 hours").refine(v => v !== 0, "Amount cannot be zero"),
   minutes: z.number().int().min(0).max(59).optional().default(0),
   description: z.string().min(3, "Description must be at least 3 characters").max(500, "Description too long"),
 });

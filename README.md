@@ -114,7 +114,7 @@ The system employs a sophisticated **8-tier Permission Model** combined with **P
 - ⏰ **Precision Clocking:** Added support for Hours & Minutes (`HH:MM`) in time tracking.
 - ↩️ **Mission Recall:** Introduced "Unsubmit" functionality for active missions.
 - 🛡️ **Disciplinary Insights:** New HR-only dashboard for managing member warnings.
-- 🔓 **No Limits:** Removed the 24-hour daily logging limit (now supports up to 999h).
+- 🔓 **No Limits:** Removed the old constraints (now supports up to 200h per entry).
 - 🏆 **Universal Leaderboard:** Leaderboard access restored for all members and guests.
 - 🧬 **Member Black Box:** Comprehensive activity history (Warnings, Hours, Missions) for HR & Heads.
 - 🛡️ **Enforced RLS:** Tightened database security via Row Level Security for sensitive logs.
@@ -152,7 +152,7 @@ npm run dev
 - ✅ **HR Analytics:** New `Warnings Insights` page with aggregation logic for disciplinary logs.
 - ✅ **Member History:** In-depth activity tracking (Standing/Impact/Missions) for authorized personnel.
 - ✅ **Leaderboard:** Restored visibility for all user roles.
-- ✅ **Limits:** Increased logging cap from 24h to 999h.
+- ✅ **Limits:** Updated logging cap to 200h per entry.
 
 **🛠️ Technical Improvements:**
 - ✅ **Validation:** Updated Zod schemas for flexible hour/minute support.
