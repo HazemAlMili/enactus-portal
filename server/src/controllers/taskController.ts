@@ -5,6 +5,7 @@ import { Request, Response } from 'express';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { validate, createTaskSchema, submitTaskSchema, updateTaskSchema } from '../lib/validation';
 import { randomUUID } from 'crypto';
+import { parseHRInputToMinutes } from '../lib/timeUtils';
 
 /**
  * POST /api/tasks
@@ -253,7 +254,7 @@ export const updateTask = async (req: Request, res: Response) => {
       if (newStatus === 'Completed' && oldStatus !== 'Completed') {
         const { data: member } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', task.assigned_to).single();
         if (member) {
-          const hoursToReward = Number(task.task_hours) || 0;
+          const hoursToReward = parseHRInputToMinutes(task.task_hours);
           
           const newHours = Math.max(0, Number(member.hours_approved || 0) + hoursToReward);
 
@@ -279,7 +280,7 @@ export const updateTask = async (req: Request, res: Response) => {
       else if (newStatus !== 'Completed' && oldStatus === 'Completed') {
         const { data: member } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', task.assigned_to).single();
         if (member) {
-          const hoursToDeduct = Number(task.task_hours) || 0;
+          const hoursToDeduct = parseHRInputToMinutes(task.task_hours);
 
           const newHours = Math.max(0, Number(member.hours_approved || 0) - hoursToDeduct);
 
@@ -372,8 +373,8 @@ export const editTask = async (req: Request, res: Response) => {
     const { data: siblings } = await siblingsQuery;
 
     // Apply differences to already Completed tasks
-    const newTaskHours = taskHours !== undefined ? Number(taskHours) : Number(task.task_hours || 0);
-    const hourDiff = newTaskHours - Number(task.task_hours || 0);
+    const newTaskHoursMinutes = taskHours !== undefined ? parseHRInputToMinutes(taskHours) : parseHRInputToMinutes(task.task_hours);
+    const hourDiff = newTaskHoursMinutes - parseHRInputToMinutes(task.task_hours);
 
     if ((hourDiff !== 0 || title !== undefined) && siblings && siblings.length > 0) {
       for (const sibling of siblings) {
@@ -491,7 +492,7 @@ export const deleteTask = async (req: Request, res: Response) => {
         if (sibling.status === 'Completed' && sibling.assigned_to) {
           const { data: member } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', sibling.assigned_to).single();
           if (member) {
-            const taskHours = Number(sibling.task_hours) || 0;
+            const taskHours = parseHRInputToMinutes(sibling.task_hours);
             
             const newHours = Math.max(0, Number(member.hours_approved || 0) - taskHours);
 
