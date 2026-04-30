@@ -100,6 +100,7 @@ CREATE TABLE public.hour_logs (
   status       hour_status NOT NULL DEFAULT 'Pending',
   date         TIMESTAMPTZ DEFAULT NOW(),
   approved_by  UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  task_id      UUID REFERENCES public.tasks(id) ON DELETE SET NULL,
   is_test      BOOLEAN NOT NULL DEFAULT FALSE,
   created_at   TIMESTAMPTZ DEFAULT NOW(),
   updated_at   TIMESTAMPTZ DEFAULT NOW()
@@ -109,6 +110,7 @@ CREATE INDEX idx_hour_logs_user_status    ON public.hour_logs(user_id, status);
 CREATE INDEX idx_hour_logs_status_date    ON public.hour_logs(status, created_at DESC);
 CREATE INDEX idx_hour_logs_created_at     ON public.hour_logs(created_at DESC);
 CREATE INDEX idx_hour_logs_user_istest    ON public.hour_logs(user_id, is_test, status);
+CREATE INDEX idx_hour_logs_task_id        ON public.hour_logs(task_id);
 
 -- ========================
 -- RLS: profiles

@@ -272,6 +272,7 @@ export const updateTask = async (req: Request, res: Response) => {
               approved_by: currentUser.id,
               date: new Date().toISOString(),
               is_test: task.is_test || false,
+              task_id: task.id,
             });
           }
         }
@@ -289,11 +290,10 @@ export const updateTask = async (req: Request, res: Response) => {
             tasks_completed: Math.max(0, (member.tasks_completed || 0) - 1) 
           }).eq('id', task.assigned_to);
 
-          // Remove the auto-generated log
+          // Remove the auto-generated log (use task_id for reliable lookup)
           await supabase.from('hour_logs').delete()
-            .eq('user_id', task.assigned_to)
-            .eq('description', `${task.title} - Task completed`)
-            .eq('is_test', task.is_test || false);
+            .eq('task_id', task.id)
+            .eq('user_id', task.assigned_to);
         }
       }
     }
@@ -372,39 +372,52 @@ export const editTask = async (req: Request, res: Response) => {
     }
     const { data: siblings } = await siblingsQuery;
 
-    // Apply differences to already Completed tasks
-    const newTaskHoursMinutes = taskHours !== undefined ? parseHRInputToMinutes(taskHours) : parseHRInputToMinutes(task.task_hours);
-    const hourDiff = newTaskHoursMinutes - parseHRInputToMinutes(task.task_hours);
+    // ─── Robust retroactive hour sync for already Completed siblings ───
+    const oldMinutes = parseHRInputToMinutes(task.task_hours);
+    const newMinutes = taskHours !== undefined ? parseHRInputToMinutes(taskHours) : oldMinutes;
+    const minuteDifference = newMinutes - oldMinutes;
 
-    if ((hourDiff !== 0 || title !== undefined) && siblings && siblings.length > 0) {
+    if ((minuteDifference !== 0 || title !== undefined) && siblings && siblings.length > 0) {
       for (const sibling of siblings) {
         if (sibling.status === 'Completed' && sibling.assigned_to) {
-          const { data: member } = await supabase.from('profiles').select('hours_approved').eq('id', sibling.assigned_to).single();
-          if (member) {
-            const newHours = Math.max(0, Number(member.hours_approved || 0) + hourDiff);
 
-            await supabase.from('profiles').update({
-              hours_approved: newHours,
-            }).eq('id', sibling.assigned_to);
-
-            // Update hour logs if possible (match by OLD title)
-            const { data: log } = await supabase.from('hour_logs')
-              .select('*')
-              .eq('user_id', sibling.assigned_to)
-              .eq('description', `${sibling.title} - Task completed`)
-              .eq('is_test', sibling.is_test || false)
-              .single();
-
-            if (log) {
-              const logUpdate: any = {
-                amount: Math.max(0, Number(log.amount) + hourDiff)
-              };
-              // If title changed, update description to match new title
-              if (title !== undefined) {
-                logUpdate.description = `${title} - Task completed`;
-              }
-              await supabase.from('hour_logs').update(logUpdate).eq('id', log.id);
+          // 1. Sync profile aggregate (apply the delta)
+          if (minuteDifference !== 0) {
+            const { data: member } = await supabase.from('profiles').select('hours_approved').eq('id', sibling.assigned_to).single();
+            if (member) {
+              const newHours = Math.max(0, Number(member.hours_approved || 0) + minuteDifference);
+              await supabase.from('profiles').update({
+                hours_approved: newHours,
+              }).eq('id', sibling.assigned_to);
             }
+          }
+
+          // 2. Upsert the hour_log (fetch by task_id, NOT description)
+          const { data: existingLog } = await supabase.from('hour_logs')
+            .select('*')
+            .eq('task_id', sibling.id)
+            .eq('user_id', sibling.assigned_to)
+            .maybeSingle();
+
+          if (existingLog) {
+            // Log exists → update amount and (optionally) description
+            const logUpdate: any = { amount: Math.max(0, newMinutes) };
+            if (title !== undefined) {
+              logUpdate.description = `${title} - Task completed`;
+            }
+            await supabase.from('hour_logs').update(logUpdate).eq('id', existingLog.id);
+          } else if (newMinutes > 0) {
+            // Log missing (manually deleted) → re-create with correct task_id
+            await supabase.from('hour_logs').insert({
+              user_id: sibling.assigned_to,
+              amount: newMinutes,
+              description: `${title !== undefined ? title : sibling.title} - Task completed`,
+              status: 'Approved',
+              approved_by: sibling.assigned_by,
+              date: new Date().toISOString(),
+              is_test: sibling.is_test || false,
+              task_id: sibling.id,
+            });
           }
         }
       }
@@ -492,22 +505,19 @@ export const deleteTask = async (req: Request, res: Response) => {
         if (sibling.status === 'Completed' && sibling.assigned_to) {
           const { data: member } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', sibling.assigned_to).single();
           if (member) {
-            const taskHours = parseHRInputToMinutes(sibling.task_hours);
+            const taskHoursMinutes = parseHRInputToMinutes(sibling.task_hours);
             
-            const newHours = Math.max(0, Number(member.hours_approved || 0) - taskHours);
+            const newHours = Math.max(0, Number(member.hours_approved || 0) - taskHoursMinutes);
 
             await supabase.from('profiles').update({
               hours_approved: newHours,
               tasks_completed: Math.max(0, Number(member.tasks_completed || 0) - 1)
             }).eq('id', sibling.assigned_to);
 
-            // Delete the hour log for this task if it exists (only if hours > 0)
-            if (taskHours > 0) {
-              await supabase.from('hour_logs').delete()
-                .eq('user_id', sibling.assigned_to)
-                .eq('description', `${sibling.title} - Task completed`)
-                .eq('is_test', sibling.is_test || false);
-            }
+            // Delete the hour log by task_id (reliable, no description matching)
+            await supabase.from('hour_logs').delete()
+              .eq('task_id', sibling.id)
+              .eq('user_id', sibling.assigned_to);
           }
         }
       }

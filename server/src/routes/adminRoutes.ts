@@ -1,6 +1,6 @@
 import express from 'express';
 import { protect } from '../middleware/authMiddleware';
-import { getSystemStats, cleanupTestData, triggerBackup } from '../controllers/adminController';
+import { getSystemStats, cleanupTestData, triggerBackup, fixTaskApprovalLogs } from '../controllers/adminController';
 
 const router = express.Router();
 
@@ -31,5 +31,8 @@ router.post('/cleanup-test-data', protect, authorizeAdmin, cleanupTestData);
 
 // POST /api/admin/trigger-backup - Manually trigger backup
 router.post('/trigger-backup', protect, authorizeAdmin, triggerBackup);
+
+// POST /api/admin/fix-task-approval-logs - One-time data correction (dry-run by default)
+router.post('/fix-task-approval-logs', protect, authorizeAdmin, fixTaskApprovalLogs);
 
 export default router;
