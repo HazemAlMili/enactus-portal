@@ -61,8 +61,7 @@ export const getLeaderboard = async (req: Request, res: Response) => {
       .neq('role', 'super_admin')
       .eq('is_highboard', false)
       .not('department', 'is', null)
-      .order('hours_approved', { ascending: false })
-      .limit(10);
+      .order('hours_approved', { ascending: false });
 
     if (isTest) {
       query = query.eq('is_test', true);
