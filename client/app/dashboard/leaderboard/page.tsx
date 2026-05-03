@@ -48,6 +48,7 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const router = useRouter();
   // Detect mobile on mount only — one-time check, no listener needed
   const [isMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
@@ -58,6 +59,7 @@ export default function LeaderboardPage() {
        router.push('/');
        return;
     }
+    setCurrentUser(JSON.parse(userStr));
 
     let mounted = true;
     
@@ -149,7 +151,11 @@ export default function LeaderboardPage() {
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center w-full">
           <h2 className="text-xl sm:text-2xl md:text-3xl pixel-font text-white">LEADERBOARD</h2>
-          <div className="sm:ml-auto text-s sm:text-sm text-white/60 pixel-font mt-0.5 sm:mt-0">TOP {users.length}</div>
+          <div className="sm:ml-auto text-s sm:text-sm text-white/60 pixel-font mt-0.5 sm:mt-0">
+            {currentUser && users.findIndex(u => u.id === currentUser.id) !== -1 
+              ? `YOUR RANK: ${users.findIndex(u => u.id === currentUser.id) + 1}` 
+              : `TOP ${users.length}`}
+          </div>
         </div>
       </div>
 
