@@ -83,13 +83,21 @@ export const getLeaderboard = async (req: Request, res: Response) => {
       hoursApproved: u.hours_approved
     }));
 
+    const rankIndex = mappedUsers.findIndex(u => u.id === currentUser.id);
+    const currentUserRank = rankIndex !== -1 ? rankIndex + 1 : null;
+
+    const responseData = {
+      topUsers: mappedUsers.slice(0, 5),
+      currentUserRank
+    };
+
     if (!skipCache) {
-      leaderboardCache = { data: mappedUsers, timestamp: Date.now() };
+      leaderboardCache = { data: responseData as any, timestamp: Date.now() };
     }
     console.log(`✅ Leaderboard fetched in ${Date.now() - startTime}ms`);
 
     res.set('X-Cache', 'MISS');
-    res.json(mappedUsers);
+    res.json(responseData);
   } catch (error) {
     console.error('❌ Leaderboard error:', error);
     res.status(500).json({ message: 'Server Error', error: String(error) });

@@ -47,8 +47,8 @@ export default function LeaderboardPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [userRank, setUserRank] = useState<number | null>(null);
   const router = useRouter();
   // Detect mobile on mount only — one-time check, no listener needed
   const [isMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
@@ -68,7 +68,13 @@ export default function LeaderboardPage() {
         const { data } = await api.get(`/users/leaderboard`);
         
         if (mounted) {
-          setUsers(data);
+          // Backward compatibility check in case old cache is returned
+          if (Array.isArray(data)) {
+            setUsers(data);
+          } else {
+            setUsers(data.topUsers || []);
+            setUserRank(data.currentUserRank);
+          }
           setError(null);
         }
       } catch (error: any) {
@@ -152,9 +158,9 @@ export default function LeaderboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center w-full">
           <h2 className="text-xl sm:text-2xl md:text-3xl pixel-font text-white">LEADERBOARD</h2>
           <div className="sm:ml-auto text-s sm:text-sm text-white/60 pixel-font mt-0.5 sm:mt-0">
-            {currentUser && users.findIndex(u => u.id === currentUser.id) !== -1 
-              ? `YOUR RANK: ${users.findIndex(u => u.id === currentUser.id) + 1}` 
-              : `TOP ${users.length}`}
+            {userRank !== null
+              ? `YOUR RANK: ${userRank}` 
+              : `TOP 5`}
           </div>
         </div>
       </div>
@@ -175,8 +181,7 @@ export default function LeaderboardPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {/* Mobile: Show 10, Desktop: Show all */}
-                {(isMobile && !showAll ? users.slice(0, 10) : users).map((user, index) => (
+                {users.map((user, index) => (
                   <LeaderboardRow key={user.id || index} user={user} index={index} />
                 ))}
               </TableBody>
@@ -184,18 +189,6 @@ export default function LeaderboardPage() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Show More Button - Mobile Only */}
-      {isMobile && !showAll && users.length > 10 && (
-        <div className="text-center">
-          <button
-            onClick={() => setShowAll(true)}
-            className="pixel-corners bg-secondary hover:bg-secondary/80 text-white px-6 py-3 pixel-font text-xs transition-all"
-          >
-            SHOW MORE ({users.length - 10} HIDDEN)
-          </button>
-        </div>
-      )}
     </div>
   );
 }

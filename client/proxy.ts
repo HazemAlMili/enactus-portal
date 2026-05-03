@@ -28,7 +28,9 @@ export default async function proxy(request: NextRequest) {
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
           response = NextResponse.next({
-            request,
+            request: {
+              headers: request.headers,
+            },
           })
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
@@ -39,7 +41,20 @@ export default async function proxy(request: NextRequest) {
   );
 
   // Refresh the session token if expired (keeps user logged in)
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user }, error } = await supabase.auth.getUser();
+
+  // ⚡ Fix for "Invalid Refresh Token" spam: manually clear dead cookies
+  if (error && error.message.includes('Refresh Token')) {
+    const supabaseCookies = request.cookies.getAll().filter(c => c.name.startsWith('sb-'));
+    supabaseCookies.forEach(cookie => {
+      response.cookies.set({
+        name: cookie.name,
+        value: '',
+        maxAge: -1,
+        path: '/'
+      });
+    });
+  }
 
   const isDashboard = request.nextUrl.pathname.startsWith('/dashboard');
 
