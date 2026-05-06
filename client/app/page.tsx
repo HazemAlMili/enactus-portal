@@ -4,10 +4,14 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 // Import the LoginForm component to display on the landing page
 import LoginForm from '@/components/auth/LoginForm';
+import UnderDevelopment from '@/components/layout/UnderDevelopment';
 
 // Define the Home page component (the root route '/')
 export default function Home() {
   const router = useRouter();
+  
+  // Set to false to hide the maintenance screen and show the login form
+  const UNDER_DEVELOPMENT = true;
   
   useEffect(() => {
     // 🧹 DEEP CLEAN: Clear ALL existing session or demo data when on login page
@@ -18,20 +22,15 @@ export default function Home() {
     console.log('🧹 Browser storage deep-cleaned for fresh login');
   }, []);
   
+  if (UNDER_DEVELOPMENT) {
+    return <UnderDevelopment />;
+  }
+
   return (
     // Render the main content area
-    <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-4">
-      <div className="max-w-md w-full text-center space-y-8 bg-white dark:bg-gray-800 p-10 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700">
-        <div>
-          <h2 className="mt-6 text-3xl font-extrabold text-gray-900 dark:text-white flex items-center justify-center gap-3">
-            <span role="img" aria-label="construction" className="text-4xl">🚧</span>
-            Under Development
-          </h2>
-          <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
-            The Enactus Portal is currently under construction and temporarily unavailable. Please check back later.
-          </p>
-        </div>
-      </div>
+    <main>
+      {/* Display the Login Form */}
+      <LoginForm />
     </main>
   );
 }
