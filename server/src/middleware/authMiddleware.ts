@@ -11,6 +11,8 @@ import getSupabaseAdmin from '../lib/supabaseAdmin';
  * Attaches the full profile to req.user if valid.
  */
 export const protect = async (req: Request, res: Response, next: NextFunction) => {
+  // Let preflight requests pass through without auth checks
+  if (req.method === 'OPTIONS') return next();
   let token: string | undefined;
 
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
