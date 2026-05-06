@@ -8,23 +8,27 @@ export default function DevBanner() {
   const [dismissed, setDismissed] = useState<boolean>(false);
 
   useEffect(() => {
-    // Temporarily forcing the banner to display for testing
-    // try {
-    //   if (typeof window !== "undefined" && window.localStorage) {
-    //     const v = window.localStorage.getItem(STORAGE_KEY);
-    //     setDismissed(v === "true");
-    //   }
-    // } catch (e) {
-    //   // ignore
-    // }
+    const initBanner = () => {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          const v = window.localStorage.getItem(STORAGE_KEY);
+          setDismissed(v === "true");
+        }
+      } catch {
+        // ignore
+      }
+    };
+    initBanner();
   }, []);
 
   if (dismissed) return null;
 
   const handleClose = () => {
     try {
-      localStorage.setItem(STORAGE_KEY, "true");
-    } catch (e) {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(STORAGE_KEY, "true");
+      }
+    } catch {
       // ignore
     }
     setDismissed(true);
