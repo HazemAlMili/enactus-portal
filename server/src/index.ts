@@ -1,9 +1,9 @@
 // server/src/index.ts
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import express from "express";
+import cors from "cors";
+import dotenv from "dotenv";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 
 dotenv.config();
 
@@ -13,63 +13,109 @@ const PORT = process.env.PORT || 5000;
 app.use(helmet());
 
 const allowedOrigins = [
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:3001',
-  'https://enactus-portal.vercel.app',
-  process.env.FRONTEND_URL
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:3001",
+  "https://enactus-portal.vercel.app",
+  process.env.FRONTEND_URL,
 ].filter(Boolean);
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1) {
-      callback(null, true);
-    } else {
-      console.warn(`⚠️ CORS blocked origin: ${origin}`);
-      callback(null, true);
-    }
-  },
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Cache-Control', 'Pragma', 'Expires'],
-  exposedHeaders: ['Cache-Control', 'Pragma', 'Expires', 'X-Cache'],
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.indexOf(origin) !== -1) {
+        callback(null, true);
+      } else {
+        console.warn(`⚠️ CORS blocked origin: ${origin}`);
+        callback(null, true);
+      }
+    },
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Cache-Control",
+      "Pragma",
+      "Expires",
+      "X-Requested-With",
+      "Accept",
+      "Accept-Version",
+      "Content-Length",
+      "Content-MD5",
+      "Date",
+      "X-Api-Version",
+      "X-CSRF-Token",
+    ],
+    exposedHeaders: ["Cache-Control", "Pragma", "Expires", "X-Cache"],
+    credentials: true,
+    preflightContinue: false,
+    optionsSuccessStatus: 204,
+  }),
+);
+
+app.options("*", cors());
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PUT, DELETE, OPTIONS, PATCH",
+    );
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Authorization, Cache-Control, Pragma, Expires, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Date, X-Api-Version, X-CSRF-Token",
+    );
+  }
+  next();
+});
 
 // Cache Busting
 app.use((req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  res.setHeader('Surrogate-Control', 'no-store');
+  res.setHeader(
+    "Cache-Control",
+    "no-store, no-cache, must-revalidate, proxy-revalidate",
+  );
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  res.setHeader("Surrogate-Control", "no-store");
   next();
 });
 
 // Rate Limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'production' ? 100 : 1000,
-  message: 'Too many requests from this IP, please try again after 15 minutes',
+  max: process.env.NODE_ENV === "production" ? 100 : 1000,
+  message: "Too many requests from this IP, please try again after 15 minutes",
   standardHeaders: true,
   legacyHeaders: false,
 });
-app.use('/api', limiter);
+app.use("/api", limiter);
 
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 // Simple sanitization (NoSQL injection no longer relevant, keeping XSS guard)
 app.use((req, res, next) => {
   try {
     const sanitize = (obj: any): any => {
-      if (!obj || typeof obj !== 'object') return obj;
-      if (Array.isArray(obj)) { obj.forEach((item: any) => sanitize(item)); return obj; }
+      if (!obj || typeof obj !== "object") return obj;
+      if (Array.isArray(obj)) {
+        obj.forEach((item: any) => sanitize(item));
+        return obj;
+      }
       for (const key in obj) {
         if (!Object.prototype.hasOwnProperty.call(obj, key)) continue;
-        if (typeof obj[key] === 'string') {
-          obj[key] = obj[key].replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-        } else if (typeof obj[key] === 'object' && obj[key] !== null) {
+        if (typeof obj[key] === "string") {
+          obj[key] = obj[key].replace(
+            /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+            "",
+          );
+        } else if (typeof obj[key] === "object" && obj[key] !== null) {
           sanitize(obj[key]);
         }
       }
@@ -77,44 +123,51 @@ app.use((req, res, next) => {
     };
     if (req.body) sanitize(req.body);
   } catch (error) {
-    console.error('Sanitization error:', error);
+    console.error("Sanitization error:", error);
   }
   next();
 });
 
 // Route Handlers
-import authRoutes from './routes/authRoutes';
-import taskRoutes from './routes/taskRoutes';
-import hourRoutes from './routes/hourRoutes';
-import userRoutes from './routes/userRoutes';
-import healthRoutes from './routes/health';
-import adminRoutes from './routes/adminRoutes';
+import authRoutes from "./routes/authRoutes";
+import taskRoutes from "./routes/taskRoutes";
+import hourRoutes from "./routes/hourRoutes";
+import userRoutes from "./routes/userRoutes";
+import healthRoutes from "./routes/health";
+import adminRoutes from "./routes/adminRoutes";
 
-app.use('/api/auth', authRoutes);
-app.use('/api/tasks', taskRoutes);
-app.use('/api/hours', hourRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/health', healthRoutes);
-app.use('/api/admin', adminRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/tasks", taskRoutes);
+app.use("/api/hours", hourRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/health", healthRoutes);
+app.use("/api/admin", adminRoutes);
 
-app.get('/', (req, res) => {
-  res.send('Enactus Portal API Running (Supabase)');
+app.get("/", (req, res) => {
+  res.send("Enactus Portal API Running (Supabase)");
 });
 
 // Global Error Handler
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  console.error('Global error handler caught:', err);
-  res.status(500).json({
-    message: 'Internal server error',
-    error: process.env.NODE_ENV === 'development' ? err.message : undefined
-  });
-});
+app.use(
+  (
+    err: any,
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
+    console.error("Global error handler caught:", err);
+    res.status(500).json({
+      message: "Internal server error",
+      error: process.env.NODE_ENV === "development" ? err.message : undefined,
+    });
+  },
+);
 
 export default app;
 
 // Server Startup
-if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
-  console.log('🚀 Starting Enactus Portal Server (Supabase)...');
+if (!process.env.VERCEL && process.env.NODE_ENV !== "test") {
+  console.log("🚀 Starting Enactus Portal Server (Supabase)...");
   app.listen(PORT, () => {
     console.log(`✅ Server running on port ${PORT}`);
     console.log(`🌐 API available at http://localhost:${PORT}`);
