@@ -62,6 +62,14 @@
     text-transform: uppercase;
     line-height: 1.5;
   }
+
+  /* 📱 Responsive pixel font sizing for better mobile readability */
+  @media (max-width: 640px) {
+    .pixel-font {
+      line-height: 1.6;
+      letter-spacing: -0.02em;
+    }
+  }
 }
 
 @keyframes floatRight {

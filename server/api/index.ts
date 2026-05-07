@@ -1,7 +1,8 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 import app from "../src/index";
 
 // Vercel serverless handler
-export default async (req: any, res: any) => {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Set CORS headers BEFORE any processing
   const origin = req.headers.origin;
   const allowedOrigins = [
@@ -10,8 +11,9 @@ export default async (req: any, res: any) => {
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3001",
     "https://enactus-portal.vercel.app",
+    "https://enactus-portal-server.vercel.app",
     process.env.FRONTEND_URL,
-  ].filter(Boolean);
+  ].filter(Boolean) as string[];
 
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
@@ -32,6 +34,14 @@ export default async (req: any, res: any) => {
     return;
   }
 
-  // Pass to Express app
-  return app(req, res);
-};
+  try {
+    // Pass to Express app
+    return app(req, res);
+  } catch (error) {
+    console.error("Serverless function error:", error);
+    return res.status(500).json({
+      error: "Internal server error",
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+}

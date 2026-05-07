@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Press_Start_2P } from "next/font/google";
 import "./globals.css";
-
 import CloudBackground from "@/components/layout/CloudBackground";
 import { NotificationProvider } from "@/components/ui/notification";
-import DevBanner from "@/components/layout/DevBanner";
 
 // Optimize font loading with proper display strategy
 const inter = Inter({
@@ -39,7 +37,6 @@ export default function RootLayout({
         className={`${inter.variable} ${pressStart2P.variable} ${inter.className}`}
       >
         <NotificationProvider>
-          <DevBanner />
           <CloudBackground />
           <main className="relative z-10">{children}</main>
         </NotificationProvider>

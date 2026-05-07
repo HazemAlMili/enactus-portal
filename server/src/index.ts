@@ -18,21 +18,22 @@ const allowedOrigins = [
   "http://127.0.0.1:3000",
   "http://127.0.0.1:3001",
   "https://enactus-portal.vercel.app",
+  "https://enactus-portal-server.vercel.app",
   process.env.FRONTEND_URL,
 ].filter(Boolean);
 
 app.use(
   cors({
     origin: (origin, callback) => {
-        // Allow server-to-server or tools with no origin
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.indexOf(origin) !== -1) {
-          callback(null, true);
-        } else {
-          console.warn(`⚠️ CORS blocked origin: ${origin}`);
-          // Deny unknown origins
-          return callback(new Error('Not allowed by CORS'));
-        }
+      // Allow server-to-server or tools with no origin
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.indexOf(origin) !== -1) {
+        callback(null, true);
+      } else {
+        console.warn(`⚠️ CORS blocked origin: ${origin}`);
+        // Deny unknown origins
+        return callback(new Error("Not allowed by CORS"));
+      }
     },
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allowedHeaders: [
@@ -57,7 +58,13 @@ app.use(
   }),
 );
 
-app.options("*", cors());
+// Handle preflight requests for all routes
+app.use((req, res, next) => {
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
+  next();
+});
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
