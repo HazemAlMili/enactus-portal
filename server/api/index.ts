@@ -1,10 +1,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import app from "../src/index";
 
-// Vercel serverless handler
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // Set CORS headers BEFORE any processing
-  const origin = req.headers.origin;
+// Helper function to set CORS headers
+function setCorsHeaders(res: VercelResponse, origin: string | undefined) {
   const allowedOrigins = [
     "http://localhost:3000",
     "http://localhost:3001",
@@ -20,15 +18,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader(
       "Access-Control-Allow-Methods",
-      "GET, POST, PUT, DELETE, OPTIONS, PATCH",
+      "GET, POST, PUT, DELETE, PATCH, OPTIONS",
     );
     res.setHeader(
       "Access-Control-Allow-Headers",
-      "Content-Type, Authorization, Cache-Control, Pragma, Expires, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Date, X-Api-Version, X-CSRF-Token",
+      "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, Cache-Control, Pragma, Expires",
     );
   }
+}
 
-  // Handle OPTIONS preflight immediately
+// Vercel serverless handler
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const origin = req.headers.origin;
+
+  // Set CORS headers BEFORE any processing
+  setCorsHeaders(res, origin);
+
+  // Handle OPTIONS preflight immediately - CRITICAL for CORS
   if (req.method === "OPTIONS") {
     res.status(204).end();
     return;
@@ -39,6 +45,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return app(req, res);
   } catch (error) {
     console.error("Serverless function error:", error);
+
+    // CRITICAL: Re-apply CORS headers on error responses
+    // This prevents 500 errors from being masked as CORS errors
+    setCorsHeaders(res, origin);
+
     return res.status(500).json({
       error: "Internal server error",
       message: error instanceof Error ? error.message : "Unknown error",

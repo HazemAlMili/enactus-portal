@@ -156,7 +156,7 @@ app.get("/", (req, res) => {
   res.send("Enactus Portal API Running (Supabase)");
 });
 
-// Global Error Handler
+// Global Error Handler - CRITICAL: Preserve CORS headers on errors
 app.use(
   (
     err: any,
@@ -165,6 +165,23 @@ app.use(
     next: express.NextFunction,
   ) => {
     console.error("Global error handler caught:", err);
+
+    // Re-apply CORS headers to error responses
+    // This prevents 500 errors from being masked as CORS errors
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader(
+        "Access-Control-Allow-Methods",
+        "GET, POST, PUT, DELETE, PATCH, OPTIONS",
+      );
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, Cache-Control, Pragma, Expires",
+      );
+    }
+
     res.status(500).json({
       message: "Internal server error",
       error: process.env.NODE_ENV === "development" ? err.message : undefined,
