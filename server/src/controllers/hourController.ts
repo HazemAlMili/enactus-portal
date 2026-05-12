@@ -49,12 +49,12 @@ export const submitHours = async (req: Request, res: Response) => {
       // HR Coordinator dept restriction
       if (isHRCoordinator) {
         const coordDept = currentUser.title.split(' - ')[1];
-        if (coordDept && targetUser && targetUser.department !== coordDept) {
+        if (coordDept && targetUser && targetUser.department !== coordDept && targetUser.id !== currentUser.id) {
           return res.status(403).json({ message: `You are authorized to add hours only for the ${coordDept} department.` });
         }
       }
       // Team Leader dept restriction
-      if (isTeamLeader && targetUser && !currentUser.responsible_departments.includes(targetUser.department)) {
+      if (isTeamLeader && targetUser && !currentUser.responsible_departments.includes(targetUser.department) && targetUser.id !== currentUser.id) {
         return res.status(403).json({ message: `You are authorized to add hours only for members in: ${currentUser.responsible_departments.join(', ')}` });
       }
 
@@ -75,8 +75,8 @@ export const submitHours = async (req: Request, res: Response) => {
     } else {
       logData.user_id = currentUser.id;
 
-      // Auto-approve for HR/Board logging own hours
-      if (['HR', 'General President', 'Vice President'].includes(currentUser.role)) {
+      // Auto-approve for HR/Board and HR Team Leaders/Coordinators logging own hours
+      if (['HR', 'General President', 'Vice President'].includes(currentUser.role) || isTeamLeader || isHRCoordinator) {
         logData.status = 'Approved';
         logData.approved_by = currentUser.id;
         
@@ -133,10 +133,12 @@ export const getHours = async (req: Request, res: Response) => {
 
     if (role === 'Member' && dept === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0) {
       userIds = await getProfileIds({ department: currentUser.responsible_departments });
+      if (!userIds.includes(currentUser.id)) userIds.push(currentUser.id);
     } else if (dept === 'HR' && role === 'Member') {
       if (currentUser.title?.startsWith('HR Coordinator')) {
         const coordDept = currentUser.title.split(' - ')[1];
         userIds = coordDept ? await getProfileIds({ department: coordDept }) : [currentUser.id];
+        if (!userIds.includes(currentUser.id)) userIds.push(currentUser.id);
       } else {
         userIds = [currentUser.id];
       }
@@ -233,12 +235,12 @@ export const updateHourStatus = async (req: Request, res: Response) => {
     if (isHRMember && currentUser.title?.startsWith('HR Coordinator')) {
       const { data: targetUser } = await supabase.from('profiles').select('department').eq('id', log.user_id).single();
       const coordDept = currentUser.title.split(' - ')[1];
-      if (targetUser && targetUser.department !== coordDept && coordDept !== 'HR') {
+      if (targetUser && targetUser.department !== coordDept && coordDept !== 'HR' && log.user_id !== currentUser.id) {
         return res.status(403).json({ message: `You can only approve hours for ${coordDept} department.` });
       }
     } else if (isHRMember && currentUser.position === 'Team Leader' && currentUser.responsible_departments) {
       const { data: targetUser } = await supabase.from('profiles').select('department').eq('id', log.user_id).single();
-      if (targetUser && !currentUser.responsible_departments.includes(targetUser.department)) {
+      if (targetUser && !currentUser.responsible_departments.includes(targetUser.department) && log.user_id !== currentUser.id) {
         return res.status(403).json({ message: `You can only approve hours for your responsible departments: ${currentUser.responsible_departments.join(', ')}` });
       }
     } else if (currentUser.role === 'Member') {

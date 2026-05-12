@@ -15,39 +15,13 @@ const CACHE_TTL = 15000; // 15 seconds (reduced for faster updates)
 export const getLeaderboard = async (req: Request, res: Response) => {
   const startTime = Date.now();
 
-  // Global cache handled inside the function logic to support per-role filtering
-  // Previously: if (leaderboardCache && (Date.now() - leaderboardCache.timestamp) < CACHE_TTL) ...
-
   try {
     const currentUser = (req as any).user;
-    const role = currentUser?.role;
-    const dept = currentUser?.department;
     const isTest = currentUser?.is_test === true;
 
-    // Determine restriction scope
-    let restrictedDepts: string[] | null = null;
-    if (role === 'HR') {
-      const email = currentUser.email || '';
-      const hrMatch = email.match(/^hr-(.+)@/);
-      if (hrMatch) {
-        const targetDept = hrMatch[1].toUpperCase().replace('MULTIMEDIA', 'Multi-Media');
-        const validDepts = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
-        const deptName = validDepts.find(d => d.replace(/[^a-zA-Z]/g, '').toLowerCase() === targetDept.replace(/[^a-zA-Z]/g, '').toLowerCase()) || targetDept;
-        restrictedDepts = [deptName];
-      }
-    } else if (role === 'Member' && dept === 'HR') {
-      if (currentUser?.position === 'Team Leader' && currentUser?.responsible_departments?.length > 0) {
-        restrictedDepts = currentUser.responsible_departments;
-      } else if (currentUser?.title?.startsWith('HR Coordinator')) {
-        const coordDept = currentUser.title.split(' - ')[1];
-        if (coordDept) restrictedDepts = [coordDept];
-      }
-    }
-
-    // Skip global cache if restricted OR if test mode
-    const skipCache = restrictedDepts !== null || isTest;
-
-    if (!skipCache && leaderboardCache && (Date.now() - leaderboardCache.timestamp) < CACHE_TTL) {
+    // Universal leaderboard: same ranking for ALL roles (no department filtering)
+    // Only skip cache for test-mode users (they have isolated data)
+    if (!isTest && leaderboardCache && (Date.now() - leaderboardCache.timestamp) < CACHE_TTL) {
       res.set('X-Cache', 'HIT');
       return res.json(leaderboardCache.data);
     }
@@ -69,9 +43,7 @@ export const getLeaderboard = async (req: Request, res: Response) => {
       query = query.neq('is_test', true);
     }
 
-    if (restrictedDepts) {
-      query = query.in('department', restrictedDepts);
-    }
+    // No department filtering — leaderboard is uniform across all accounts
 
     const { data: users, error } = await query;
     if (error) throw error;
@@ -91,7 +63,7 @@ export const getLeaderboard = async (req: Request, res: Response) => {
       currentUserRank
     };
 
-    if (!skipCache) {
+    if (!isTest) {
       leaderboardCache = { data: responseData as any, timestamp: Date.now() };
     }
     console.log(`✅ Leaderboard fetched in ${Date.now() - startTime}ms`);
@@ -153,10 +125,15 @@ export const getUsers = async (req: Request, res: Response) => {
       currentUser?.position === 'Team Leader' &&
       currentUser?.responsible_departments?.length > 0
     ) {
-      query = query.in('department', currentUser.responsible_departments);
+      const depts = currentUser.responsible_departments.map((d: string) => `"${d}"`).join(',');
+      query = query.or(`department.in.(${depts}),id.eq.${currentUser.id}`);
     } else if (role === 'Member' && dept === 'HR' && currentUser?.title?.startsWith('HR Coordinator')) {
       const coordDept = currentUser.title.split(' - ')[1];
-      query = query.eq('department', coordDept || 'HR');
+      if (coordDept) {
+        query = query.or(`department.eq."${coordDept}",id.eq.${currentUser.id}`);
+      } else {
+        query = query.eq('id', currentUser.id);
+      }
     } else if (role === 'Member') {
       // Regular member — only see themselves
       query = query.eq('id', currentUser.id);
