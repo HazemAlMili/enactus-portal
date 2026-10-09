@@ -1,5 +1,7 @@
 # 🔌 Enactus Portal — API Connections Map
 
+> Current source-verified contracts and authorization (2026-10-09): [API_REFERENCE](docs/API_REFERENCE.md), [ROLE_PERMISSION_MATRIX](docs/ROLE_PERMISSION_MATRIX.md), and [CODEBASE_MAP](docs/CODEBASE_MAP.md). This earlier map is preserved context; verify current source before relying on its scope/security descriptions.
+
 ## Architecture Overview
 
 ```mermaid

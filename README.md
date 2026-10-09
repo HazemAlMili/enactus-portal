@@ -1,5 +1,7 @@
 # 🚀 ENACTUS PORTAL - Complete System Documentation
 
+> Current source-verified project intelligence (2026-10-09): start with [docs/README.md](docs/README.md), [AGENTS.md](AGENTS.md), and [docs/CODEBASE_MAP.md](docs/CODEBASE_MAP.md). This README is preserved release/history context; architecture, demo, and permission claims below may differ from current code. See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
+
 **Full-Stack Task & Member Management System with Role-Based Access Control**
 
 [![Version](https://img.shields.io/badge/version-7.1.0-blue.svg)](https://github.com/HazemAlMili/enactus-portal)
