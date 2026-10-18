@@ -9,7 +9,11 @@ import { getSupabaseAdmin } from '../lib/supabaseAdmin';
 
 async function main() {
   const email = 'admin@enactus.com';
-  const password = 'itadmin';
+  const password = process.env.ENACTUS_BOOTSTRAP_PASSWORD;
+  if (!password || password.length < 6) {
+    console.error('Missing or invalid ENACTUS_BOOTSTRAP_PASSWORD; supply an operator-held password of at least 6 characters.');
+    process.exit(1);
+  }
   const name = 'Enactus Super Admin';
   const role = 'super_admin';
 
@@ -93,7 +97,7 @@ async function main() {
   }
 
   console.log('🏁 SUPER ADMIN READY! Role:', profile.role);
-  console.log('🔐 PORTAL LOGIN: admin@enactus.com / itadmin');
+  console.log('🔐 Use the operator-supplied bootstrap password. No password is logged.');
   process.exit(0);
 }
 

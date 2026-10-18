@@ -140,7 +140,15 @@ export default function LeaderboardPage() {
                 setLoading(true);
                 api
                   .get("/users/leaderboard")
-                  .then((res) => setUsers(res.data))
+                  .then(({ data }) => {
+                    if (Array.isArray(data)) {
+                      setUsers(data);
+                      setUserRank(null);
+                    } else {
+                      setUsers(data.topUsers || []);
+                      setUserRank(data.currentUserRank);
+                    }
+                  })
                   .catch((err) => {
                     const error = err as Error;
                     setError(error.message);

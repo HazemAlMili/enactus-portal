@@ -14,22 +14,12 @@ export const getSystemStats = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
     const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
-    if (!isAdmin) return res.status(403).json({ message: 'Access denied. Admin only.' });
+    if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const supabase = getSupabaseAdmin();
 
     // Count records
-    const [
-      { count: totalProfiles },
-      { count: testProfiles },
-      { count: totalTasks },
-      { count: pendingTasks },
-      { count: completedTasks },
-      { count: testTasks },
-      { count: totalLogs },
-      { count: pendingLogs },
-      { count: testLogs },
-    ] = await Promise.all([
+    const counts = await Promise.all([
       supabase.from('profiles').select('*', { count: 'exact', head: true }).neq('is_test', true),
       supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('is_test', true),
       supabase.from('tasks').select('*', { count: 'exact', head: true }).neq('is_test', true),
@@ -40,6 +30,13 @@ export const getSystemStats = async (req: Request, res: Response) => {
       supabase.from('hour_logs').select('*', { count: 'exact', head: true }).eq('status', 'Pending').neq('is_test', true),
       supabase.from('hour_logs').select('*', { count: 'exact', head: true }).eq('is_test', true),
     ]);
+    const countError = counts.find(result => result.error)?.error;
+    if (countError) throw countError;
+    const [
+      { count: totalProfiles }, { count: testProfiles },
+      { count: totalTasks }, { count: pendingTasks }, { count: completedTasks }, { count: testTasks },
+      { count: totalLogs }, { count: pendingLogs }, { count: testLogs },
+    ] = counts;
 
     const dataStats = {
       users: { total: totalProfiles || 0, test: testProfiles || 0 },
@@ -116,30 +113,38 @@ export const cleanupTestData = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
     const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
-    if (!isAdmin) return res.status(403).json({ message: 'Access denied. Admin only.' });
+    if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const supabase = getSupabaseAdmin();
 
     // Count before
-    const [{ count: testUsers }, { count: testTasks }, { count: testLogs }] = await Promise.all([
+    const counts = await Promise.all([
       supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('is_test', true),
       supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('is_test', true),
       supabase.from('hour_logs').select('*', { count: 'exact', head: true }).eq('is_test', true),
     ]);
+    const countError = counts.find(result => result.error)?.error;
+    if (countError) throw countError;
+    const [{ count: testUsers }, { count: testTasks }, { count: testLogs }] = counts;
 
     // Get test user IDs for auth deletion
-    const { data: testProfiles } = await supabase.from('profiles').select('id').eq('is_test', true);
+    const { data: testProfiles, error: profilesError } = await supabase.from('profiles').select('id').eq('is_test', true);
+    if (profilesError) throw profilesError;
 
     // Delete test users from Auth (cascades to profiles via FK)
     if (testProfiles && testProfiles.length > 0) {
-      await Promise.all(testProfiles.map((p: any) => supabase.auth.admin.deleteUser(p.id)));
+      const authDeletes = await Promise.all(testProfiles.map((p: any) => supabase.auth.admin.deleteUser(p.id)));
+      const authError = authDeletes.find(result => result.error)?.error;
+      if (authError) throw authError;
     }
 
     // other test data already cascaded or can be cleaned directly
-    await Promise.all([
+    const dataDeletes = await Promise.all([
       supabase.from('tasks').delete().eq('is_test', true),
       supabase.from('hour_logs').delete().eq('is_test', true),
     ]);
+    const dataError = dataDeletes.find(result => result.error)?.error;
+    if (dataError) throw dataError;
 
     const totalDeleted = (testUsers || 0) + (testTasks || 0) + (testLogs || 0);
     console.log(`🗑️ Admin cleanup: Deleted ${totalDeleted} test records`);
@@ -163,7 +168,7 @@ export const triggerBackup = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
     const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
-    if (!isAdmin) return res.status(403).json({ message: 'Access denied. Admin only.' });
+    if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     res.json({
       success: true,
@@ -191,7 +196,7 @@ export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
     const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
-    if (!isAdmin) return res.status(403).json({ message: 'Access denied. Admin only.' });
+    if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const isLive = req.query.dryRun === 'false';
     const supabase = getSupabaseAdmin();

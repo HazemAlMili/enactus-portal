@@ -60,17 +60,15 @@ export default function LoginForm() {
     setError("");
 
     const cleanEmail = email.trim().toLowerCase();
-    const cleanPassword = password.trim();
+    const cleanPassword = password;
 
-    const isSuperAdmin = cleanEmail === "admin@enactus.com";
+
     const isEmailValid = validateEmail(cleanEmail);
-    const isPasswordValid = isSuperAdmin
-      ? true
-      : validatePassword(cleanPassword);
+    const isPasswordValid = validatePassword(cleanPassword);
 
-    if (!isEmailValid || (!isSuperAdmin && !isPasswordValid)) return;
+    if (!isEmailValid || !isPasswordValid) return;
 
-    const finalPassword = isSuperAdmin ? "itadmin" : cleanPassword;
+
 
     playClick();
     setIsLoading(true);
@@ -81,7 +79,7 @@ export default function LoginForm() {
       // Sign in with Supabase Auth
       const { error: authError } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
-        password: finalPassword,
+        password: cleanPassword,
       });
 
       if (authError) throw authError;
@@ -224,8 +222,8 @@ export default function LoginForm() {
                       )}
                     </div>
 
-                    {/* Password Input (Hidden for Super Admin) */}
-                    {email.trim().toLowerCase() !== "admin@enactus.com" ? (
+                    {/* Password Input */}
+                    {(
                       <div className="space-y-2">
                         <Label
                           htmlFor="password"
@@ -278,12 +276,6 @@ export default function LoginForm() {
                             {passwordError}
                           </motion.p>
                         )}
-                      </div>
-                    ) : (
-                      <div className="bg-primary/10 border border-primary/30 p-3 pixel-corners animate-pulse">
-                        <p className="text-secondary text-[10px] pixel-font text-center">
-                          🔐 SUPER USER RECOGNIZED: PASSWORD BYPASSED
-                        </p>
                       </div>
                     )}
 

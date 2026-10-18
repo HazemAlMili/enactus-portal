@@ -11,6 +11,7 @@ import { VisuallyHidden } from '@/components/ui/visually-hidden';
 import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import WelcomeScreen from '@/components/layout/WelcomeScreen';
+import api from '@/lib/api';
 
 // Define the Dashboard Layout that wraps all dashboard sub-pages
 export default function DashboardLayout({
@@ -27,22 +28,36 @@ export default function DashboardLayout({
 
   // Effect to check authentication status on component mount
   useEffect(() => {
-    // specific logic: retrive user from session storage
-    const storedUser = sessionStorage.getItem('user');
-    
-    // If no user is found, redirect to login page (Root '/')
-    if (!storedUser) {
-      router.push('/');
-    } else {
-      // If user exists, parse and set user state
-      setUser(JSON.parse(storedUser));
-    }
-    // Set loading to false once check is complete
-    setLoading(false);
+    let active = true;
+    const loadUser = async () => {
+      const storedUser = sessionStorage.getItem('user');
+      if (storedUser) {
+        try {
+          const cachedUser = JSON.parse(storedUser);
+          if (cachedUser?.id) {
+            if (active) { setUser(cachedUser); setLoading(false); }
+            return;
+          }
+        } catch { /* Rebuild an invalid cache from the authenticated API. */ }
+      }
+      try {
+        const { data } = await api.get('/auth/me');
+        if (active) {
+          sessionStorage.setItem('user', JSON.stringify(data));
+          setUser(data);
+        }
+      } catch {
+        if (active) router.push('/');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadUser();
+    return () => { active = false; };
   }, [router]);
 
   // If still loading, render nothing (or a loading spinner could be added here)
-  if (loading) return null;
+  if (loading || !user) return null;
 
   return (
     // Main layout container: Full screen height, background color, hidden overflow

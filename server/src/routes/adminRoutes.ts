@@ -8,14 +8,14 @@ const router = express.Router();
  * Admin Routes - System Monitoring & Management
  * 
  * SECURITY: All routes protected by JWT auth + Admin role check
- * Only General President can access
+ * Real-profile super_admin or IT Head only; test profiles cannot use global maintenance.
  */
 
-// Middleware to check admin role (General President OR IT Head)
+// Check stored admin role and the real/test boundary before global operations.
 const authorizeAdmin = (req: any, res: any, next: any) => {
   const isAdmin = (req.user?.role === 'Head' && req.user?.department === 'IT') || req.user?.role === 'super_admin';
   
-  if (!isAdmin) {
+  if (!isAdmin || req.user?.is_test === true) {
     return res.status(403).json({ 
       message: 'Access denied. This endpoint is restricted to administrators only.' 
     });

@@ -68,6 +68,8 @@ No client automated test script; no functional role/reward/state/RLS tests were 
 | server/src/scripts/verify-admin.ts | Privileged read of Auth/profile account state; may print identity details |
 | server/scripts/*.sql | Manual schema/policy/trigger/backfill scripts; no applied migration log/order verified |
 
+`auth:sync` now requires the operator-held `ENACTUS_BOOTSTRAP_PASSWORD` (minimum 6 characters) in the process environment and never prints it. Inject it privately; do not place a secret in commands, logs, commits or reports. This remains a real administrative mutation, not a test command; the Ticket 3 tests extract its main function with mocked dependencies and never execute the live CLI.
+
 No CI workflow, deployment command, automated documentation maintenance service or scheduled jobs were added. Existing Vercel config: [server/vercel.json](../server/vercel.json), [server/api/index.ts](../server/api/index.ts), [client/next.config.ts](../client/next.config.ts), [client/proxy.ts](../client/proxy.ts). Vercel project linking/deployed settings/regions are external and N. Proxy region setting is source config, not proof of deployed location; comments about DB/network regions are not measured facts.
 
 ## Debugging by boundary

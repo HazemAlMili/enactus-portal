@@ -41,7 +41,7 @@ interface Task {
   targetPosition?: string;
   deadline?: string;
   taskHours?: number;
-  resourcesLink?: string;
+  resourcesLink?: string[];
   assignedTo?: { id: string; name: string; email: string };
   assignedBy?: { id: string; name: string };
   assignedToList?: any[];
@@ -101,7 +101,7 @@ export default function DepartmentsPage() {
         if (['Head', 'Vice Head'].includes(u.role) && u.department) {
             setSelectedDept(u.department);
         } else if (isHRCoordinator) {
-            const coordDept = u.title?.split(' - ')[1];
+            const coordDept = u.title?.split(' - ')[1] || u.responsibleDepartments?.[0];
             if (coordDept) setSelectedDept(coordDept);
         } else if (u.role === 'Operation Director') {
             setSelectedDept('PR');
@@ -121,11 +121,13 @@ export default function DepartmentsPage() {
   }, [selectedDept]);
 
   const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
-  const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && !isTeamLeader;
+  const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator');
   const isHead = user && ['Head', 'Vice Head'].includes(user.role);
-  // canManage: Heads, Directos, and HR Coordinators/TLs can manage tasks
-  const canManage = (user?.role !== 'Member' && user?.role !== 'guest') || isHRCoordinator || isTeamLeader || isHead;
-  const isLocked = isHead || isHRCoordinator;
+  const headDepartments = isHead ? [user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])] : [];
+  const coordinatorDepartments = isHRCoordinator ? (user?.title?.split(' - ')[1] ? [user.title.split(' - ')[1]] : user?.responsibleDepartments || []) : [];
+  const missionViewOnly = ['General President', 'Vice President'].includes(user?.role) || isHRCoordinator;
+  const canManage = !!user && !missionViewOnly && ((user.role !== 'Member' && user.role !== 'guest') || isTeamLeader);
+  const isLocked = (isHead && headDepartments.length === 1) || (isHRCoordinator && coordinatorDepartments.length <= 1);
   
   // Expanded Access: HR department members, Heads, Vices, and Board Directors
   const canViewHistory = user && (
@@ -162,7 +164,7 @@ export default function DepartmentsPage() {
       if (specificTask) {
          updates = { taskHours: specificTask.taskHours, applyToAll: specificTask.applyToAll };
       } else {
-         updates = { title: editTitle, description: editDescription, resourcesLink: editResources, applyToAll: true };
+         updates = { title: editTitle, description: editDescription, resourcesLink: editResources.split(/\r?\n/).map(link => link.trim()).filter(Boolean), applyToAll: true };
          if (editDeadline) updates.deadline = editDeadline;
          if (editHours) updates.taskHours = parseFloat(editHours);
       }
@@ -196,7 +198,7 @@ export default function DepartmentsPage() {
     setEditDescription(task.description);
     setEditDeadline(task.deadline ? new Date(task.deadline).toISOString().split('T')[0] : '');
     setEditHours(task.taskHours?.toString() || '');
-    setEditResources(task.resourcesLink || '');
+    setEditResources(Array.isArray(task.resourcesLink) ? task.resourcesLink.join('\n') : task.resourcesLink || '');
     setIsEditOpen(true);
   };
 
@@ -358,7 +360,7 @@ export default function DepartmentsPage() {
                 {(user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
                   <SelectItem value="All">ALL GUILDS</SelectItem>
                 )}
-                {allDepartments.map(dept => {
+                {allDepartments.filter(dept => isHead ? headDepartments.includes(dept) : isHRCoordinator ? coordinatorDepartments.includes(dept) : true).map(dept => {
                   const shortName = ({
                     'Organization': 'ORG', 'Marketing': 'MKT',
                     'Multi-Media': 'MM', 'Presentation': 'PRES', 'Logistics': 'LOG'
@@ -648,11 +650,11 @@ export default function DepartmentsPage() {
             </div>
             <div className="space-y-2">
               <Label className="pixel-font text-xs text-blue-400">INTELLIGENCE / RESOURCES LINK</Label>
-              <Input
+              <Textarea
                 value={editResources}
                 onChange={e => setEditResources(e.target.value)}
                 className="bg-background pixel-corners font-mono text-sm border-blue-500/50"
-                placeholder="https://drive.google.com/..."
+                placeholder="One resource link per line"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">

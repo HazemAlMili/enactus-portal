@@ -39,7 +39,8 @@ router.get('/warm', async (req, res) => {
   const startTime = Date.now();
   try {
     const supabase = getSupabaseAdmin();
-    await supabase.from('profiles').select('id').limit(1);
+    const { error } = await supabase.from('profiles').select('id').limit(1);
+    if (error) throw error;
     res.json({ status: 'warmed', duration: `${Date.now() - startTime}ms`, provider: 'Supabase PostgreSQL' });
   } catch (error) {
     res.status(500).json({ status: 'failed', error: error instanceof Error ? error.message : String(error) });

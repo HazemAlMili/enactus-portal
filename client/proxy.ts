@@ -60,7 +60,9 @@ export default async function proxy(request: NextRequest) {
 
   // Redirect unauthenticated users trying to access dashboard
   if (isDashboard && !user) {
-    return NextResponse.redirect(new URL('/', request.url));
+    const redirect = NextResponse.redirect(new URL('/', request.url));
+    response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
+    return redirect;
   }
 
   // We no longer forcefully redirect authenticated users away from the login page.

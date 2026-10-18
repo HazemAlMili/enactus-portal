@@ -1,0 +1,128 @@
+jest.mock('../lib/supabaseAdmin', () => ({ __esModule: true, default: jest.fn() }));
+import getSupabaseAdmin from '../lib/supabaseAdmin';
+import { createTask, getTasks, updateTask, editTask, deleteTask } from '../controllers/taskController';
+import { invoke, mockSupabase, profile } from './helpers/mockSupabase';
+
+const mission = (extra: any = {}) => ({ id: 'mission', title: 'Mission', description: 'Policy fixture', assigned_to: 'member', assigned_by: 'creator', department: 'IT', status: 'Submitted', task_hours: 1.30, is_test: false, ...extra });
+const coordinator = { role: 'Member', department: 'HR', title: 'HR Coordinator - IT', responsible_departments: ['IT'] };
+const readonlyProfiles = [{ role: 'General President', department: 'PM' }, { role: 'Vice President', department: 'PM' }, coordinator];
+const createBody = { title: 'Mission', description: 'A complete policy fixture description' };
+function setup(tasks = [mission()]) {
+  const db = mockSupabase({ tasks, profiles: [profile('member', { role: 'Member', department: 'IT', hours_approved: 0, tasks_completed: 0, points: 0 })], hour_logs: [] });
+  (getSupabaseAdmin as jest.Mock).mockReturnValue(db);
+  return db;
+}
+beforeEach(() => jest.clearAllMocks());
+
+describe.each(readonlyProfiles)('Owner-approved view-only Missions: $role $title', actor => {
+  test('cannot create even if the controller is reached through a middleware exception', async () => {
+    const db = setup();
+    expect((await invoke(createTask, profile('caller', actor), createBody)).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+  test.each(['Completed', 'Rejected', 'Pending', 'Submitted'])('cannot set %s even as assignee/creator', async status => {
+    const db = setup([mission({ assigned_to: 'caller', assigned_by: 'caller' })]);
+    expect((await invoke(updateTask, profile('caller', actor), { status }, { id: 'mission' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+  test.each([['edit', editTask], ['delete', deleteTask]] as const)('cannot %s even as creator', async (_name, handler) => {
+    const db = setup([mission({ assigned_by: 'caller' })]);
+    expect((await invoke(handler, profile('caller', actor), { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+});
+
+describe('Member execution, not administrative review', () => {
+  test.each([
+    { role: 'Member', department: 'IT' },
+    { role: 'Member', department: 'HR', position: 'Team Leader', responsible_departments: ['IT'] },
+  ])('position alone grants no review exception: %j', async actor => {
+    for (const status of ['Completed', 'Rejected', 'Pending']) {
+      const db = setup([mission({ status: 'Completed', assigned_to: 'caller' })]);
+      expect((await invoke(updateTask, profile('caller', actor), { status }, { id: 'mission' })).statusCode).toBe(403);
+      expect(db.writes).toEqual([]);
+    }
+  });
+  test.each(['Pending', 'Rejected'])('assignee can submit %s and withdraw personally', async status => {
+    const db = setup([mission({ status, assigned_to: 'caller' })]);
+    const actor = profile('caller', { role: 'Member', department: 'IT' });
+    expect((await invoke(updateTask, actor, { status: 'Submitted', submissionLink: ['https://example.com/work'] }, { id: 'mission' })).statusCode).toBe(200);
+    expect((await invoke(updateTask, actor, { status: 'Pending' }, { id: 'mission' })).statusCode).toBe(200);
+    expect(db.tables.tasks[0]).toMatchObject({ status: 'Pending', submission_link: [] });
+  });
+});
+
+describe.each(['Head', 'Vice Head'])('%s department authority', role => {
+  test('can issue to own department', async () => {
+    setup();
+    expect((await invoke(createTask, profile('caller', { role, department: 'IT' }), createBody)).statusCode).toBe(201);
+  });
+  test.each(['Completed', 'Rejected'])('can review %s in own department without new self-review rule', async status => {
+    const db = setup([mission({ assigned_to: 'caller' })]);
+    db.tables.profiles.push(profile('caller', { role, department: 'IT' }));
+    expect((await invoke(updateTask, profile('caller', { role, department: 'IT' }), { status }, { id: 'mission' })).statusCode).toBe(200);
+  });
+  test('cannot review unrelated department even as creator', async () => {
+    const db = setup([mission({ assigned_by: 'caller' })]);
+    expect((await invoke(updateTask, profile('caller', { role, department: 'PR' }), { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+  test.each([['edit', editTask], ['delete', deleteTask]] as const)('%s validates every sibling scope before writes', async (_name, handler) => {
+    const db = setup([mission({ task_group_id: 'group', assigned_by: 'caller' }), mission({ id: 'other', department: 'PR', task_group_id: 'group', assigned_by: 'caller' })]);
+    expect((await invoke(handler, profile('caller', { role, department: 'IT' }), { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+  test('explicit responsibility supports existing review/read path', async () => {
+    setup();
+    const actor = profile('caller', { role, department: 'PR', responsible_departments: ['IT'] });
+    expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(200);
+    const list = await invoke(getTasks, actor);
+    expect(list.body.map((t: any) => t.id)).toEqual(['mission']);
+  });
+});
+
+test('HR Head remains within HR despite an additional responsibility value', async () => {
+  const db = setup();
+  const actor = profile('caller', { role: 'Head', department: 'HR', responsible_departments: ['IT'] });
+  expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(403);
+  expect((await invoke(getTasks, actor)).body).toEqual([]);
+  expect(db.writes).toEqual([]);
+});
+test('HR Head can review HR Missions', async () => {
+  setup([mission({ department: 'HR' })]);
+  expect((await invoke(updateTask, profile('caller', { role: 'Head', department: 'HR' }), { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(200);
+});
+test('Coordinator sees only responsible department, including on main listing', async () => {
+  setup([mission(), mission({ id: 'outside', department: 'PR', assigned_to: 'caller' }), mission({ id: 'hr', department: 'HR', assigned_to: 'caller' })]);
+  expect((await invoke(getTasks, profile('caller', coordinator))).body.map((t: any) => t.id)).toEqual(['mission']);
+});
+test('Coordinator title fallback and absent scope do not grant global access', async () => {
+  setup();
+  expect((await invoke(getTasks, profile('caller', { ...coordinator, responsible_departments: [] }))).body).toHaveLength(1);
+  expect((await invoke(getTasks, profile('caller', { ...coordinator, title: 'HR Coordinator', responsible_departments: [] }))).body).toEqual([]);
+});
+test('owner-approved coordinator scope keeps title precedence and responsibility fallback', async () => {
+  setup([mission(), mission({ id: 'pr', department: 'PR' })]);
+  const conflicting = profile('caller', { ...coordinator, responsible_departments: ['PR'] });
+  expect((await invoke(getTasks, conflicting)).body.map((t: any) => t.id)).toEqual(['mission']);
+  expect((await invoke(getTasks, { ...conflicting, title: 'HR Coordinator' })).body.map((t: any) => t.id)).toEqual(['pr']);
+});
+test('non-coordinator HR Member retains personal/default and historical responsible-view reads', async () => {
+  setup([mission(), mission({ id: 'own', department: 'HR', assigned_to: 'caller' })]);
+  const actor = profile('caller', { role: 'Member', department: 'HR', position: 'Member', title: 'Officer - IT' });
+  expect((await invoke(getTasks, actor)).body.map((t: any) => t.id)).toEqual(['own']);
+  const res: any = { statusCode: 200, status(code: number) { this.statusCode = code; return this; }, json(body: any) { this.body = body; return this; } };
+  await getTasks({ user: actor, query: { view: 'responsible' } } as any, res);
+  expect(res.statusCode).toBe(200); expect(res.body.map((t: any) => t.id)).toEqual(['mission']);
+});
+test.each(['General President', 'Vice President'])('%s retains existing PM viewing', async role => {
+  setup([mission({ department: 'PM' }), mission({ id: 'outside' })]);
+  expect((await invoke(getTasks, profile('caller', { role, department: null }))).body.map((t: any) => t.id)).toEqual(['mission']);
+});
+test('super_admin keeps trusted edit/review; no new global delete entitlement', async () => {
+  setup();
+  const actor = profile('caller', { role: 'super_admin', department: 'IT' });
+  expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(200);
+  expect((await invoke(editTask, actor, { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(200);
+  expect((await invoke(deleteTask, actor, {}, { id: 'mission' })).statusCode).toBe(403);
+});

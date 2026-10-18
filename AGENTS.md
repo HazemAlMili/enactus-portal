@@ -46,3 +46,39 @@ Reuse established evidence; inspect additional material when those answers justi
 ## Selective maintenance
 
 Update only materially affected knowledge: features/moves → CODEBASE_MAP/FEATURE_MAP; roles/permissions → matrix/security (check every relevant layer); contracts → API reference; schema → database doc; UI/server → frontend/backend; major architecture/business concepts → architecture/PROJECT_MEMORY. Keep maps, memory and permissions synchronized without rewriting all docs for a small change. Update AGENTS.md only for project instructions; use real repository-relative paths and useful symbols.
+
+## PERMANENT ENGINEERING POLICY — BUSINESS LOGIC PRESERVATION
+
+### A. Preserve Intended Behavior
+
+Enactus Portal's documented and owner-approved business rules are the authoritative behavioral baseline. Source code is evidence of current implementation; known bugs and unauthorized actions are not automatically intended features. Technical improvements may change implementation while preserving established business meaning and legitimate workflows. Never change organizational policy merely to simplify implementation. This distinction qualifies the opening statement that source is authoritative: source proves implementation, not approval of its business policy.
+
+### B. Autonomous Ordinary Bug Fixing
+
+For non-security technical defects: consult relevant documentation, inspect the implementation, establish expected behavior, reproduce the defect, fix its root cause with minimal scope, add focused regression tests, verify legitimate workflows, and continue without unnecessary owner questions. Do not repeatedly request decisions that the code and documentation can resolve.
+
+### C. Security-Sensitive Approval
+
+Login/account identity, sessions/tokens, roles/positions, access restrictions, departmental scopes, Mission approval/rejection, recruitment privileges, administrative operations, RLS/grants, cross-user access and privilege escalation are security-sensitive. Investigate independently and consult relevant documents. Before changing an authentication or authorization boundary, obtain explicit owner approval unless that exact modification was already approved. Never invent permissions, silently remove legitimate permissions, or classify accidental insecure behavior as intended business logic. Continue independent safe work while a specific approval is pending.
+
+### D. Better Implementation Is Allowed
+
+Refactoring or internal restructuring is allowed only when justified, scoped and behaviorally compatible. Avoid unnecessary architecture redesign, frameworks and abstractions. Prefer the smallest maintainable solution to the confirmed problem.
+
+### E. Documentation-First Decisions
+
+Use relevant sections of AGENTS.md, PROJECT_MEMORY, CODEBASE_MAP, README, permission/feature documentation, located onboarding/project-plan files, existing tests and actual implementation. Do not assume a document exists. Explicit current owner decisions override conflicting historical notes. If an actual authorization or business-policy conflict remains, ask one specific evidence-supported question. Documentation establishes intended behavior where approved; source remains the reference for what is implemented.
+
+### F. Behavior-Preservation Testing
+
+For every meaningful correction, verify the defect is resolved, legitimate operations still succeed, intended business rules remain intact, unauthorized behavior is not silently reclassified as authorized, and API/frontend compatibility is preserved. A passing build alone does not prove behavioral equivalence.
+
+### G. No Unnecessary Repeated Work
+
+Reuse verified tests, findings and established documentation. Avoid repeated full audits, unnecessary test reruns, and large regenerated reports when a concise execution result suffices. New changes, failures or evidence may justify focused verification.
+
+### H. Production Safety
+
+Production data, schema, credentials, database security controls and deployment settings retain their own applicable authorization boundaries. Never repeat a completed reset or mutate production data merely for testing. Never claim production readiness with a confirmed critical security issue unresolved. A broad engineering or release approval does not replace approval of a specific pending authentication/authorization change.
+
+**Permanent principle: Improve the engineering, preserve the intended business logic, obtain approval for sensitive permission changes.**

@@ -32,6 +32,9 @@ export const changePassword = async (req: Request, res: Response) => {
     if (!newPassword) {
       return res.status(400).json({ message: 'New password is required' });
     }
+    if (typeof newPassword !== 'string') {
+      return res.status(400).json({ message: 'New password must be a string' });
+    }
     if (newPassword.length < 6) {
       return res.status(400).json({ message: 'New password must be at least 6 characters' });
     }

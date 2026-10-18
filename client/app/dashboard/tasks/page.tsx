@@ -210,14 +210,13 @@ export default function TasksPage() {
   const boardRoles = ['General President', 'Vice President', 'super_admin'];
   const directorRoles = ['Operation Director', 'Creative Director'];
   
-  // Any Member in HR dept who isn't a Team Leader is treated as HR Coordinator
   const isTeamLeader = user && user.department === 'HR' && user.role === 'Member' && user.position === 'Team Leader';
-  const isHRCoordinator = user && user.role === 'Member' && user.department === 'HR' && !isTeamLeader;
+  const isHRCoordinator = user && user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator');
   
   // canManage: all HR dept Members (Coordinators + Team Leaders)
   const canManage = isTeamLeader || isHRCoordinator;
   
-  const canCreate = user && (['Head', 'Vice Head', 'HR', 'super_admin'].includes(user.role) || boardRoles.includes(user.role));
+  const canCreate = user && ['Head', 'Vice Head', 'HR', 'super_admin'].includes(user.role);
   const isHeadView = user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role) || directorRoles.includes(user.role));
   const isMember = user && ['Member', 'HR'].includes(user.role); 
   const isStrictMember = user && user.role === 'Member';
@@ -242,7 +241,7 @@ export default function TasksPage() {
       // Only show tasks that belong to THEIR OWN department (HR).
       // Their responsible dept tasks are in the Departments → MISSIONS tab.
       let filteredTasks = tasks;
-      if (canManage) {
+      if (user.role === 'Member' && user.department === 'HR' && !isHRCoordinator) {
         filteredTasks = tasks.filter(t => t.department === user.department);
       }
 
@@ -308,7 +307,7 @@ export default function TasksPage() {
               return priority[a.status] - priority[b.status];
           })
       ];
-  }, [tasks, user, isHeadView, canManage]);
+  }, [tasks, user, isHeadView, isHRCoordinator]);
 
   // Helper to check overdue
   const isOverdue = (t: any) => t.deadline && new Date() > new Date(t.deadline) && ['Pending', 'Rejected'].includes(t.status);
@@ -602,6 +601,8 @@ export default function TasksPage() {
 // Extracted Component to avoid code duplication errors and maintain structure
 // ⚡ PERFORMANCE: Memoized to prevent re-renders when list updates
 const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember, getStatusColor, user, updateStatus, handleEditTask, handleDeleteTask }: any) => {
+    const viewOnly = ['General President', 'Vice President'].includes(user?.role) ||
+        (user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator'));
     const [open, setOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -611,6 +612,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
     const [editHours, setEditHours] = useState('');
     const [editResources, setEditResources] = useState('');
     const isOverdue = task.deadline && new Date() > new Date(task.deadline) && task.status === 'Pending';
+    const taskResourceLinks: string[] = Array.isArray(task.resourcesLink) ? task.resourcesLink : task.resourcesLink ? [task.resourcesLink] : [];
     
     // Local Submission State
     const [localSubmissionLinks, setLocalSubmissionLinks] = useState<string[]>(['']);
@@ -800,16 +802,14 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                 {/* ADMIN CONTROLS: Edit & Delete */}
                 {(() => {
                     const isCreator = String(task.assignedBy?.id || task.assignedBy) === String(user?.id);
-                    const isHeadOfDept = ['Head', 'Vice Head'].includes(user?.role) && user?.department === task.department;
-                    
-                    const coordDept = user?.title?.split(' - ')[1];
-                    const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator');
+                    const isHead = ['Head', 'Vice Head'].includes(user?.role);
+                    const headDepartments = [user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])];
+                    const isHeadOfDept = isHead && headDepartments.includes(task.department);
                     const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
                     
-                    const managesThisTask = (isHRCoordinator && coordDept === task.department) || 
-                                            (isTeamLeader && user?.responsibleDepartments?.includes(task.department));
+                    const managesThisTask = isTeamLeader && user?.responsibleDepartments?.includes(task.department);
 
-                    const canEditDelete = ((canCreate && isCreator) || managesThisTask || isHeadOfDept) && !isEditMode;
+                    const canEditDelete = !viewOnly && (isHead ? isHeadOfDept : (canCreate && isCreator) || managesThisTask) && !isEditMode;
 
                     if (!canEditDelete) return null;
 
@@ -821,7 +821,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                     setEditDescription(task.description);
                                     setEditDeadline(task.deadline ? new Date(task.deadline).toISOString().split('T')[0] : '');
                                     setEditHours(task.taskHours?.toString() || '');
-                                    setEditResources(task.resourcesLink || '');
+                                    setEditResources(taskResourceLinks.join('\n'));
                                     setIsEditMode(true);
                                 }}
                                 variant="outline"
@@ -874,11 +874,11 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                         {/* Resources Link */}
                         <div className="space-y-2">
                             <Label className="pixel-font text-xs text-blue-400">INTELLIGENCE / RESOURCES LINK</Label>
-                            <Input
+                            <Textarea
                                 value={editResources}
                                 onChange={(e) => setEditResources(e.target.value)}
                                 className="bg-background pixel-corners font-mono text-sm border-blue-500/50"
-                                placeholder="https://drive.google.com/..."
+                                placeholder="One resource link per line"
                             />
                         </div>
 
@@ -917,7 +917,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                         const updates: any = {
                                             title: editTitle,
                                             description: editDescription,
-                                            resourcesLink: editResources,
+                                            resourcesLink: editResources.split(/\r?\n/).map(link => link.trim()).filter(Boolean),
                                         };
                                         if (editDeadline) updates.deadline = editDeadline;
                                         if (editHours) updates.taskHours = parseFloat(editHours);
@@ -1019,22 +1019,22 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                     </div>
                 </div>
 
-                {task.resourcesLink && (
+                {taskResourceLinks.length > 0 && (
                     <div className="space-y-2">
                         <Label className="pixel-font text-primary text-xs">INTELLIGENCE / RESOURCES</Label>
                         <div className="max-h-24 overflow-y-auto">
-                          <a href={task.resourcesLink} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-secondary/10 border border-secondary/30 pixel-corners hover:bg-secondary/20 transition-colors group">
+                          {taskResourceLinks.map((link, index) => <a key={index} href={link} target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3 bg-secondary/10 border border-secondary/30 pixel-corners hover:bg-secondary/20 transition-colors group">
                               <LinkIcon className="w-4 h-4 text-secondary" />
                               <span className="text-sm text-secondary truncate underline decoration-secondary/50 group-hover:decoration-secondary">
-                                  {task.resourcesLink}
+                                  {link}
                               </span>
-                          </a>
+                          </a>)}
                         </div>
                     </div>
                 )}
 
                 {/* Submission Form */}
-                {['Pending', 'Rejected'].includes(task.status) && (task.assignedTo?.id === user.id || task.assignedTo === user.id) && (
+                {!viewOnly && ['Pending', 'Rejected'].includes(task.status) && (task.assignedTo?.id === user.id || task.assignedTo === user.id) && (
                     <>
                         {!isOverdue ? (
                             <div className="space-y-3 pt-4 border-t border-white/10">
@@ -1096,7 +1096,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                 )}
 
                 {/* Unsubmit Button (for Assigned Member) */}
-                {task.status === 'Submitted' && (task.assignedTo?.id === user.id || task.assignedTo === user.id) && (
+                {!viewOnly && task.status === 'Submitted' && (task.assignedTo?.id === user.id || task.assignedTo === user.id) && (
                     <div className="space-y-3 pt-4 border-t border-white/10">
                         <Label className="pixel-font text-yellow-500 text-xs">MISSION TRANSMITTED</Label>
                         <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 pixel-corners">

@@ -2,6 +2,8 @@
 
 Source-verified **2026-10-09** (`18b9ec5`). Express 5.2.1 + TypeScript + Supabase JS 2.98.0 + Zod 4.2.1 are established by [manifest](../server/package.json)/lockfile. No separate backend repository, model directory, controller service tier or ORM implementation was found.
 
+Local source corrections verified 2026-10-14; deployment remains unverified. See [gap remediation](../operations/gap-remediation/2026-10-14/REPORT.md).
+
 ## Initialization and middleware
 
 [src/index.ts](../server/src/index.ts) configures dotenv, creates app, then installs:
@@ -26,9 +28,15 @@ Local listen uses PORT or5000 unless VERCEL is set or NODE_ENV test. Importing a
 | [hourRoutes](../server/src/routes/hourRoutes.ts) / [hourController](../server/src/controllers/hourController.ts) | submitHours, getHours, updateHourStatus, deleteHourLog, recalculateUserHours | Hour router validation, role/department predicates; profiles/hour_logs/tasks; totals/deductions |
 | [userRoutes](../server/src/routes/userRoutes.ts) / [userController](../server/src/controllers/userController.ts) | getLeaderboard, getUsers, createUser, deleteUser, updateAvatar, addWarning, deleteWarning, getWarningsInsights, getMemberHistory | Auth admin, profile mapping; recruitment/task copies; JSONB warnings; in-process leaderboard cache |
 | [adminRoutes](../server/src/routes/adminRoutes.ts) / [adminController](../server/src/controllers/adminController.ts) | authorizeAdmin; getSystemStats, cleanupTestData, triggerBackup, fixTaskApprovalLogs | Repeated IT Head/super_admin predicate; profiles/tasks/logs, Auth deletes, fs/path backup metadata, reward parser |
-| [health router](../server/src/routes/health.ts) | Anonymous health and warm checks | Admin client profile ping |
+| [health router](../server/src/routes/health.ts) | Anonymous health and warm checks | Admin client profile ping; resolved query errors checked |
 
 All endpoint inputs, responses, errors, consumers and effective scopes are in [API_REFERENCE](API_REFERENCE.md). Use [CODEBASE_MAP](CODEBASE_MAP.md) for feature-to-symbol navigation.
+
+Local Ticket 3 corrections (2026-10-15): cleanup checks count, enumeration, Auth-delete and table-delete SDK errors before claiming success; hour status changes stop if their profile read or reward update fails. These flows remain nontransactional and can still partially fail later. Manual bootstrap now requires `ENACTUS_BOOTSTRAP_PASSWORD` and does not print it. See [tests](../server/src/tests/security-readiness.test.ts) and [limits](../operations/security-readiness/2026-10-15/REPORT.md).
+
+Post-reset correction (2026-10-19): `submitHours` also stops before inserting an approved log if the target profile read or the target/own balance update returns an SDK error. Successful response shapes, minute/point calculations and authorization predicates are unchanged. A later log-insert failure can still leave an earlier balance update; this is not a transaction fix.
+
+Further focused GAP-32 correction (2026-10-19): Mission status/reward edits/deletion and Approved Hour Log deletion now stop on failed prerequisite profile or log SDK results rather than claiming success or making the final task/log mutation. Existing arithmetic and successful response shapes remain. Earlier writes can still persist after a later failure; this does not provide rollback or safe automatic retry. See `bookkeeping-errors.test.ts` for16 reproduced failures and successful adjacent flows. Mission permission changes are separately owner-approved and described in ROLE_PERMISSION_MATRIX.
 
 ## Authentication/authorization and validation
 
@@ -42,7 +50,7 @@ The server type augmentation [index.d.ts](../server/src/types/index.d.ts) refere
 
 [supabaseAdmin](../server/src/lib/supabaseAdmin.ts) validates required env at module import, creates one admin client on first use, disables autoRefreshToken/persistSession, and bypasses RLS. All business SQL is SDK table operations; no active RPC or transaction wrapper. Multi-write failures can leave partial Auth/profile/task/log changes, and some intermediate SDK errors are ignored. Optional SQL trigger changes aggregate outcomes; [DATABASE_SUPABASE](DATABASE_SUPABASE.md) distinguishes source/live state.
 
-The only business cache is leaderboardCache in user controller (TTL15000ms); it caches currentUserRank together with uniform ranking data, across real callers. Process memory is instance-local and temporary under serverless hosting. Most endpoints send no-store HTTP headers; this does not disable the controller cache.
+The only business cache is leaderboardCache in user controller (TTL15000ms); it caches the real ranking rows, computes currentUserRank per caller, and bypasses cache for test users. Process memory is instance-local and temporary under serverless hosting. Most endpoints send no-store HTTP headers; this does not disable the controller cache.
 
 Controllers use console.log/warn/error; mostly JSON500, with extra raw error details in selected routes. Missing `.single()` targets frequently map all query errors to404. No typed centralized domain-error model, persistent audit trail, monitoring SDK or scheduled worker was found.
 

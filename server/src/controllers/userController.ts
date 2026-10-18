@@ -23,7 +23,8 @@ export const getLeaderboard = async (req: Request, res: Response) => {
     // Only skip cache for test-mode users (they have isolated data)
     if (!isTest && leaderboardCache && (Date.now() - leaderboardCache.timestamp) < CACHE_TTL) {
       res.set('X-Cache', 'HIT');
-      return res.json(leaderboardCache.data);
+      const rankIndex = leaderboardCache.data.findIndex(user => user.id === currentUser.id);
+      return res.json({ topUsers: leaderboardCache.data.slice(0, 5), currentUserRank: rankIndex === -1 ? null : rankIndex + 1 });
     }
 
     const supabase = getSupabaseAdmin();
@@ -64,7 +65,7 @@ export const getLeaderboard = async (req: Request, res: Response) => {
     };
 
     if (!isTest) {
-      leaderboardCache = { data: responseData as any, timestamp: Date.now() };
+      leaderboardCache = { data: mappedUsers, timestamp: Date.now() };
     }
     console.log(`✅ Leaderboard fetched in ${Date.now() - startTime}ms`);
 
@@ -245,15 +246,20 @@ export const createUser = async (req: Request, res: Response) => {
       let tasksQuery = supabase
         .from('tasks')
         .select('*')
-        .eq('department', department)
-        .neq('is_test', true);
+        .eq('department', department);
 
-      const { data: deptTasks } = await tasksQuery;
+      tasksQuery = currentUser.is_test
+        ? tasksQuery.eq('is_test', true)
+        : tasksQuery.neq('is_test', true);
+
+      const { data: deptTasks, error: tasksError } = await tasksQuery;
+      if (tasksError) throw tasksError;
 
       if (deptTasks && deptTasks.length > 0) {
         const uniqueMissions = new Map<string, any>();
         deptTasks.forEach((t: any) => {
-          if (t.team && team && t.team !== team) return;
+          if (t.team && t.team !== team) return;
+          if (t.target_position && t.target_position !== 'Both' && t.target_position !== profile.position) return;
           const key = `${t.title?.trim()}-${t.description?.trim()}`;
           if (!uniqueMissions.has(key)) uniqueMissions.set(key, t);
         });
@@ -267,12 +273,15 @@ export const createUser = async (req: Request, res: Response) => {
             department: template.department,
             team: template.team || null,
             score_value: template.score_value,
+            task_hours: template.task_hours,
+            target_position: template.target_position || 'Both',
             resources_link: template.resources_link || [],
             status: 'Pending',
             is_test: profile.is_test,
           }));
 
-          await supabase.from('tasks').insert(tasksToCreate);
+          const { error: copyError } = await supabase.from('tasks').insert(tasksToCreate);
+          if (copyError) throw copyError;
         }
       }
     }
@@ -405,7 +414,7 @@ export const addWarning = async (req: Request, res: Response) => {
 
     if (fetchError || !targetUser) return res.status(404).json({ message: 'User not found' });
     if (targetUser.role !== 'Member') return res.status(400).json({ message: 'Warnings can only be issued to Members.' });
-    if (currentUser?.is_test && !targetUser.is_test) return res.status(403).json({ message: 'Test accounts can only warn other test accounts.' });
+    if (currentUser.is_test !== targetUser.is_test) return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
 
     if (isHRCoordinator) {
       const coordDept = currentUser.title.split(' - ')[1];
@@ -446,7 +455,7 @@ export const addWarning = async (req: Request, res: Response) => {
 export const deleteWarning = async (req: Request, res: Response) => {
   try {
     const targetUserId = req.params.id;
-    const warningIndex = parseInt(req.params.index);
+    const warningIndex = Number(req.params.index);
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
@@ -469,7 +478,7 @@ export const deleteWarning = async (req: Request, res: Response) => {
       .single();
 
     if (fetchError || !targetUser) return res.status(404).json({ message: 'User not found' });
-    if (currentUser?.is_test && !targetUser.is_test) return res.status(403).json({ message: 'Test accounts can only manage other test accounts.' });
+    if (currentUser.is_test !== targetUser.is_test) return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
 
     if (isHRCoordinator) {
       const coordDept = currentUser.title.split(' - ')[1];
@@ -485,7 +494,7 @@ export const deleteWarning = async (req: Request, res: Response) => {
 
     // Remove from warnings array
     const currentWarnings: any[] = targetUser.warnings || [];
-    if (warningIndex < 0 || warningIndex >= currentWarnings.length) {
+    if (!/^\d+$/.test(String(req.params.index)) || !Number.isSafeInteger(warningIndex) || warningIndex < 0 || warningIndex >= currentWarnings.length) {
       return res.status(400).json({ message: 'Invalid warning index.' });
     }
     

@@ -1,5 +1,7 @@
 # Database and Supabase
 
+Read-only revalidation **2026-10-14**: current production policies match the earlier operational catalog. Fifteen transaction-local authenticated SELECT simulations (Member, super_admin profile, test HR; five public tables) all returned **42P17** from recursive profile policies. See [RLS evidence](../operations/gap-remediation/2026-10-14/rls-results.json). Express service-role queries bypass these policies; direct authenticated business-table access fails in the tested contexts. No policies, grants, functions, triggers, structures or production data were modified. Other database definitions below remain repository evidence unless separately verified; live numeric precision was not inspected.
+
 **Repository SQL/source verified 2026-10-09 (`18b9ec5`); live schema, grants, policies, triggers, data and script application order are unverified.** No database queries, migrations or data repairs were executed for this documentation audit.
 
 ## Evidence and client boundaries
