@@ -15,7 +15,7 @@ const api = axios.create({
 });
 
 // 🚀 REQUEST INTERCEPTOR
-api.interceptors.request.use(async (config: any) => {
+api.interceptors.request.use(async (config) => {
   // Retrieve the Supabase session access token
   let token: string | null = null;
   if (typeof window !== 'undefined') {

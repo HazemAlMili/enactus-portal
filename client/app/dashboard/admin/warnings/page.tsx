@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import api from '@/lib/api';
+import type { User } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, User as UserIcon, ShieldAlert } from 'lucide-react';
 
 export default function WarningsInsightsPage() {
-  const [insights, setInsights] = useState<any[]>([]);
+  const [insights, setInsights] = useState<(User & { warningCount: number })[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {

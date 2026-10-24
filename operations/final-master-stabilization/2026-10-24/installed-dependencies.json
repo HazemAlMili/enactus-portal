@@ -1,0 +1,164 @@
+{
+  "at": "2026-10-23T23:57:05.127Z",
+  "localOnly": true,
+  "productionInstalled": false,
+  "functions": [
+    {
+      "name": "apply_task_delete_atomic",
+      "signature": "p_task_id uuid, p_expected_tasks jsonb, p_group boolean",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "owner": "postgres",
+      "definition_md5": "225f582fd93ee7ae8cbf065e4bd08c2f",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "apply_task_edit_atomic",
+      "signature": "p_task_id uuid, p_expected_tasks jsonb, p_group boolean, p_changes jsonb, p_new_minutes numeric",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "owner": "postgres",
+      "definition_md5": "070f3ffec6eede343e0fd7830c0c7522",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "apply_task_status_atomic",
+      "signature": "p_task_id uuid, p_expected_task jsonb, p_actor_id uuid, p_status text, p_set_submission_links boolean, p_submission_links jsonb",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "owner": "postgres",
+      "definition_md5": "349598d08b06bd0b7c8a6f3cd22249db",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "finalize_recruitment_operation",
+      "signature": "p_operation uuid, p_lease uuid, p_auth_user uuid",
+      "security_definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "owner": "postgres",
+      "definition_md5": "6b042f58e98b24a1c8b71329c802e181",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "mutate_hour_log_atomic",
+      "signature": "p_operation text, p_log jsonb, p_expected jsonb",
+      "security_definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "owner": "postgres",
+      "definition_md5": "00c0f35654875c253c679c994fdec82d",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "recalculate_hours_atomic",
+      "signature": "p_user_id uuid",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ],
+      "owner": "postgres",
+      "definition_md5": "effd77d6d4f3d6b4220d698ad027df2d",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "repair_task_hour_logs_atomic",
+      "signature": "p_repairs jsonb",
+      "security_definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "owner": "postgres",
+      "definition_md5": "346b9a374cfaaf56923299262e296f8b",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "reserve_recruitment_operation",
+      "signature": "p_actor uuid, p_key uuid, p_digest text, p_profile jsonb, p_templates jsonb, p_test boolean, p_lease uuid",
+      "security_definer": false,
+      "config": [
+        "search_path=public, pg_temp"
+      ],
+      "owner": "postgres",
+      "definition_md5": "f0da11f820f630e0c25178f26130a16e",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    },
+    {
+      "name": "sync_single_user_aggregates",
+      "signature": "p_user_id uuid",
+      "security_definer": true,
+      "config": [
+        "search_path=public"
+      ],
+      "owner": "postgres",
+      "definition_md5": "7b9405f903d4f3aad705d66fae039748",
+      "anon_execute": false,
+      "authenticated_execute": false,
+      "service_execute": true
+    }
+  ],
+  "sqlPackage": [
+    {
+      "file": "operations/gap32-stabilization/2026-10-19/atomic-task-status.proposal.sql",
+      "sha256": "8c428d0f9844b1e639353412896a510a76cd29ca52d58f7bac8343d6d3586d64"
+    },
+    {
+      "file": "operations/gap32-final/2026-10-19/mission-group-atomic.proposal.sql",
+      "sha256": "810973bf8e652cf2d97656802295016ff3018c869f235a68ba4c66ed37a9cf3b"
+    },
+    {
+      "file": "operations/gap32-final/2026-10-19/aggregate-locking.proposal.sql",
+      "sha256": "4c26ee88f68a67ce7503f77755e0431eea2b36131ada7b1ac19c47499e9ffd24"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/hours-atomic.proposal.sql",
+      "sha256": "cc31f7b156fdb0648d0c7bf6d7f4600fd773b0e60838c410dc901b0ecfa7f52d"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/recruitment-saga.proposal.sql",
+      "sha256": "ae744fd7edfa7abc21ec7852701eb69215ec5ad259783abd7480dc7037a7ac88"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/admin-repair-atomic.proposal.sql",
+      "sha256": "63a8bdbce9849438202ae7e1ceb02393b0dd81387ec51e36d5e295ef96c6c89b"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/direct-access.proposal.sql",
+      "sha256": "0fbf664de496eb602c0bd50ac0908ed069bba728b939fef33c355f4f55101564"
+    },
+    {
+      "file": "operations/final-master-stabilization/2026-10-24/recalculate-hours.proposal.sql",
+      "sha256": "33878e8f99a5256d220e8ecaf00ecbf1a300a0b3f400e8609d922fba771db3b8"
+    },
+    {
+      "file": "operations/final-master-stabilization/2026-10-24/api-only-security.proposal.sql",
+      "sha256": "c43631c89bda97fc33d2e6a0cf3eb80dace9e09c78feeb6ecdb8161536027feb"
+    }
+  ],
+  "allListedBrowserExecuteDenied": true,
+  "allListedServiceExecute": true
+}

@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { apiError } from '@/lib/apiError';
 import api from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import type { Task, User, TaskUpdates } from '@/types';
+type GroupedTask = Task & { assignedToList: Task['assignedTo'][]; individualTasks: Task[]; statusCounts: Record<string, number> };
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, XCircle, Clock, AlertCircle, Link as LinkIcon, Upload } from 'lucide-react';
@@ -18,8 +21,8 @@ import { useNotification } from '@/components/ui/notification';
 export const dynamic = 'force-dynamic';
 
 export default function TasksPage() {
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [user, setUser] = useState<any>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   
   // Get notification refresh function
@@ -37,17 +40,7 @@ export default function TasksPage() {
   const [targetPosition, setTargetPosition] = useState<'Member' | 'Team Leader' | 'Both'>('Both'); // Selective assignment
   const [isCreating, setIsCreating] = useState(false);
 
-  // Selected Task for Details
-  const [selectedTask, setSelectedTask] = useState<any>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  
-  useEffect(() => {
-    const u = JSON.parse(sessionStorage.getItem('user') || '{}');
-    setUser(u);
-    fetchTasks();
-  }, []);
-
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async () => {
     setIsLoading(true);
     try {
       const { data } = await api.get('/tasks');
@@ -57,7 +50,12 @@ export default function TasksPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    setUser(JSON.parse(sessionStorage.getItem('user') || '{}'));
+    void fetchTasks();
+  }, [fetchTasks]);
 
   const handleCreateTask = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +64,7 @@ export default function TasksPage() {
       // Filter out empty links
       const filteredLinks = resourceLinks.filter(link => link.trim() !== '');
       
-      const taskData: any = {
+      const taskData: TaskUpdates & { team?: string; targetPosition?: Task['targetPosition'] } = {
         description,
       };
       
@@ -89,7 +87,8 @@ export default function TasksPage() {
       setTargetPosition('Both'); // Reset target position
       // Refresh list
       fetchTasks();
-    } catch (err: any) { 
+    } catch (caught) {
+      const err = apiError(caught);
         console.error('Task creation error:', err);
         console.error('Error response:', err.response?.data);
 
@@ -97,7 +96,7 @@ export default function TasksPage() {
         const errors = err.response?.data?.errors;
         if (errors) {
           console.error('Validation errors:', errors);
-          const errorMsg = errors.map((e: any) => `${e.field}: ${e.message}`).join(', ');
+          const errorMsg = errors.map((e) => `${e.field}: ${e.message}`).join(', ');
           showNotification(`❌ VALIDATION ERROR: ${errorMsg}`, 'error');
         } else {
           showNotification(`❌ MISSION FAILED: ${msg}`, 'error');
@@ -105,12 +104,9 @@ export default function TasksPage() {
     } finally {
         setIsCreating(false);
     }
-  }, [description, title, resourceLinks, deadline, taskHours, team, targetPosition, showNotification]);
+  }, [description, title, resourceLinks, deadline, taskHours, team, targetPosition, showNotification, fetchTasks]);
 
   // Helper functions for managing resource links
-  const addResourceLink = () => {
-    setResourceLinks([...resourceLinks, '']);
-  };
 
   const removeResourceLink = (index: number) => {
     if (resourceLinks.length > 1) {
@@ -156,7 +152,6 @@ export default function TasksPage() {
 
       }
       
-      setIsDialogOpen(false); // Close dialog on success
       await fetchTasks(); // Wait for fetch to complete before resolving
       showNotification(status === 'Submitted' ? 'TRANSMISSION SENT' : `STATUS UPDATED: ${status}`, 'success');
       
@@ -165,13 +160,14 @@ export default function TasksPage() {
         console.log('🔔 Task submitted! Refreshing notification badge...');
         await refreshNotifications();
       }
-    } catch (err: any) { 
+    } catch (caught) {
+      const err = apiError(caught);
         console.error('Task update error:', err);
 
         const msg = err.response?.data?.message || 'Failed to update task status.';
         const errors = err.response?.data?.errors;
         if (errors) {
-          const errorMsg = errors.map((e: any) => `${e.field}: ${e.message}`).join(', ');
+          const errorMsg = errors.map((e) => `${e.field}: ${e.message}`).join(', ');
           showNotification(`❌ ERROR: ${errorMsg}`, 'error');
         } else {
           showNotification(`❌ ERROR: ${msg}`, 'error');
@@ -180,7 +176,7 @@ export default function TasksPage() {
   }, [fetchTasks, refreshNotifications, showNotification]);
 
   // ✏️ EDIT TASK
-  const handleEditTask = useCallback(async (taskId: string, updates: any) => {
+  const handleEditTask = useCallback(async (taskId: string, updates: TaskUpdates) => {
     try {
       await api.put(`/tasks/${taskId}/edit`, updates);
 
@@ -218,7 +214,6 @@ export default function TasksPage() {
   
   const canCreate = user && ['Head', 'Vice Head', 'HR', 'super_admin'].includes(user.role);
   const isHeadView = user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role) || directorRoles.includes(user.role));
-  const isMember = user && ['Member', 'HR'].includes(user.role); 
   const isStrictMember = user && user.role === 'Member';
   
   // ⚡ MEMOIZED - Prevents recreation on every render
@@ -247,7 +242,7 @@ export default function TasksPage() {
 
       // For Heads/Directors: Group by taskGroupId AND status
       if (isHeadView) {
-        const grouped = new Map();
+        const grouped = new Map<string, GroupedTask>();
         
         filteredTasks.forEach(task => {
           const groupId = task.taskGroupId || task.id;
@@ -268,7 +263,7 @@ export default function TasksPage() {
               }
             });
           } else {
-            const existing = grouped.get(groupKey);
+            const existing = grouped.get(groupKey)!;
             existing.assignedToList.push(task.assignedTo);
             existing.individualTasks.push(task);
             if (existing.statusCounts[task.status] !== undefined) {
@@ -291,26 +286,26 @@ export default function TasksPage() {
         });
         
         return Array.from(grouped.values()).sort((a, b) => {
-          const priority: any = { Submitted: 1, Pending: 2, Rejected: 3, Completed: 4 };
+          const priority: Record<Task['status'], number> = { Submitted: 1, Pending: 2, Rejected: 3, Completed: 4 };
           return priority[a.status] - priority[b.status];
         });
       }
 
       // For Members: Show individual tasks
-      const myWork = filteredTasks.filter(t => t.assignedTo?.id === user.id || t.assignedTo === user.id);
-      const othersWork = filteredTasks.filter(t => t.assignedTo?.id !== user.id && t.assignedTo !== user.id);
+      const myWork = filteredTasks.filter(t => t.assignedTo?.id === user.id || t.assignedTo?.id === user.id);
+      const othersWork = filteredTasks.filter(t => t.assignedTo?.id !== user.id && t.assignedTo?.id !== user.id);
 
       return [
           ...myWork,
           ...othersWork.sort((a, b) => {
-              const priority: any = { Submitted: 1, Pending: 2, Rejected: 3, Completed: 4 };
+              const priority: Record<Task['status'], number> = { Submitted: 1, Pending: 2, Rejected: 3, Completed: 4 };
               return priority[a.status] - priority[b.status];
           })
       ];
   }, [tasks, user, isHeadView, isHRCoordinator]);
 
   // Helper to check overdue
-  const isOverdue = (t: any) => t.deadline && new Date() > new Date(t.deadline) && ['Pending', 'Rejected'].includes(t.status);
+  const isOverdue = (t: Task) => t.deadline && new Date() > new Date(t.deadline) && ['Pending', 'Rejected'].includes(t.status);
 
   // Split logic for Heads/Managers (including Team Leaders)
   const incomingSubmissions = useMemo(() => isHeadView ? processedTasks.filter(t => t.status === 'Submitted') : [], [isHeadView, processedTasks]);
@@ -500,7 +495,7 @@ export default function TasksPage() {
                           <select
                             id="targetPosition"
                             value={targetPosition}
-                            onChange={e => setTargetPosition(e.target.value as any)}
+                            onChange={e => setTargetPosition(e.target.value as NonNullable<Task['targetPosition']>)}
                             className="w-full bg-black/40 border border-primary/30 focus:border-primary hover:border-primary/50 pixel-corners font-mono text-xs h-9 text-white px-2 cursor-pointer transition-colors outline-none [&>option]:bg-card [&>option]:text-white"
                           >
                             <option value="Both">Everyone</option>
@@ -600,8 +595,16 @@ export default function TasksPage() {
 
 // Extracted Component to avoid code duplication errors and maintain structure
 // ⚡ PERFORMANCE: Memoized to prevent re-renders when list updates
-const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember, getStatusColor, user, updateStatus, handleEditTask, handleDeleteTask }: any) => {
-    const viewOnly = ['General President', 'Vice President'].includes(user?.role) ||
+interface TaskItemProps {
+  task: Task; canCreate: boolean | null; canManage: boolean | null | undefined;
+  isHeadView: boolean | null; isStrictMember: boolean | null; user: User | null;
+  getStatusColor: (status: string) => string;
+  updateStatus: (id: string, status: string, links?: string[]) => Promise<void>;
+  handleEditTask: (id: string, updates: TaskUpdates) => Promise<void>;
+  handleDeleteTask: (id: string) => Promise<void>;
+}
+const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictMember, getStatusColor, user, updateStatus, handleEditTask, handleDeleteTask }: TaskItemProps) {
+    const viewOnly = ['General President', 'Vice President'].includes(user?.role || '') ||
         (user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator'));
     const [open, setOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
@@ -617,9 +620,6 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
     // Local Submission State
     const [localSubmissionLinks, setLocalSubmissionLinks] = useState<string[]>(['']);
 
-    const addLocalSubmissionLink = () => {
-        setLocalSubmissionLinks([...localSubmissionLinks, '']);
-    };
 
     const removeLocalSubmissionLink = (index: number) => {
         if (localSubmissionLinks.length > 1) {
@@ -643,6 +643,12 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
         }
     };
 
+    if (!user) return null;
+    const canReview = user.role === 'super_admin' || (['Head', 'Vice Head'].includes(user.role) &&
+      (user.department === 'HR' ? task.department === 'HR' : [user.department, ...(user.responsibleDepartments || [])].includes(task.department)));
+    const canEditReward = !viewOnly && (user.role === 'super_admin' || (['Head', 'Vice Head'].includes(user.role)
+      ? [user.department, ...(user.role === 'Head' && user.department === 'HR' ? [] : user.responsibleDepartments || [])].includes(task.department)
+      : canCreate && task.assignedBy?.id === user.id));
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
@@ -706,7 +712,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                 <span className="text-yellow-500 pixel-font text-[10px] font-bold tracking-wider">SUBMITTED BY:</span>
                                 <span className="text-yellow-300 pixel-font text-[10px] font-bold">
                                   {task.individualTasks
-                                    ? task.individualTasks.filter((t: any) => t.status === 'Submitted').map((t: any) => t.assignedTo?.name || 'Unknown Agent').join(', ')
+                                    ? task.individualTasks.filter((t) => t.status === 'Submitted').map((t) => t.assignedTo?.name || 'Unknown Agent').join(', ')
                                     : (task.assignedTo?.name || 'Unknown Agent')}
                                 </span>
                             </div>
@@ -747,8 +753,8 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                 <span className="text-red-300 pixel-font text-[10px] font-bold">
                                   {task.individualTasks 
                                     ? task.individualTasks
-                                        .filter((t: any) => t.status === 'Rejected')
-                                        .map((t: any) => t.assignedTo?.name)
+                                        .filter((t) => t.status === 'Rejected')
+                                        .map((t) => t.assignedTo?.name)
                                         .join(', ')
                                     : task.assignedTo?.name}
                                 </span>
@@ -763,7 +769,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                 <span className="text-green-500 pixel-font text-[10px] font-bold tracking-wider">COMPLETED BY:</span>
                                 <span className="text-green-300 pixel-font text-[10px] font-bold">
                                   {task.individualTasks
-                                    ? task.individualTasks.filter((t: any) => t.status === 'Completed').map((t: any) => t.assignedTo?.name).join(', ')
+                                    ? task.individualTasks.filter((t) => t.status === 'Completed').map((t) => t.assignedTo?.name).join(', ')
                                     : task.assignedTo?.name}
                                 </span>
                             </div>
@@ -799,10 +805,11 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                 <DialogTitle className="text-2xl pixel-font text-accent mb-2">
                     {task.title || 'Mission Details'}
                 </DialogTitle>
+                <DialogDescription className="sr-only">{task.description}</DialogDescription>
                 {/* ADMIN CONTROLS: Edit & Delete */}
                 {(() => {
                     const isCreator = String(task.assignedBy?.id || task.assignedBy) === String(user?.id);
-                    const isHead = ['Head', 'Vice Head'].includes(user?.role);
+                    const isHead = ['Head', 'Vice Head'].includes(user?.role || '');
                     const headDepartments = [user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])];
                     const isHeadOfDept = isHead && headDepartments.includes(task.department);
                     const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
@@ -817,7 +824,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                         <div className="flex gap-2 mb-4 mt-2">
                             <Button
                                 onClick={() => {
-                                    setEditTitle(task.title);
+                                    setEditTitle(task.title || '');
                                     setEditDescription(task.description);
                                     setEditDeadline(task.deadline ? new Date(task.deadline).toISOString().split('T')[0] : '');
                                     setEditHours(task.taskHours?.toString() || '');
@@ -914,7 +921,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                             <Button
                                 onClick={() => {
                                     if (editTitle.trim() && editDescription.trim()) {
-                                        const updates: any = {
+                                        const updates: TaskUpdates = {
                                             title: editTitle,
                                             description: editDescription,
                                             resourcesLink: editResources.split(/\r?\n/).map(link => link.trim()).filter(Boolean),
@@ -1034,7 +1041,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                 )}
 
                 {/* Submission Form */}
-                {!viewOnly && ['Pending', 'Rejected'].includes(task.status) && (task.assignedTo?.id === user.id || task.assignedTo === user.id) && (
+                {!viewOnly && ['Pending', 'Rejected'].includes(task.status) && (task.assignedTo?.id === user.id || task.assignedTo?.id === user.id) && (
                     <>
                         {!isOverdue ? (
                             <div className="space-y-3 pt-4 border-t border-white/10">
@@ -1096,7 +1103,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                 )}
 
                 {/* Unsubmit Button (for Assigned Member) */}
-                {!viewOnly && task.status === 'Submitted' && (task.assignedTo?.id === user.id || task.assignedTo === user.id) && (
+                {!viewOnly && task.status === 'Submitted' && (task.assignedTo?.id === user.id || task.assignedTo?.id === user.id) && (
                     <div className="space-y-3 pt-4 border-t border-white/10">
                         <Label className="pixel-font text-yellow-500 text-xs">MISSION TRANSMITTED</Label>
                         <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 pixel-corners">
@@ -1118,7 +1125,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                 )}
 
                 {/* Review Actions - show while any individual task is still Submitted */}
-                {canCreate && (task.status === 'Submitted' || task.individualTasks?.some((t: any) => t.status === 'Submitted')) && task.individualTasks?.some((t: any) => t.status === 'Submitted') && (
+                {(task.status === 'Submitted' || task.individualTasks?.some((t) => t.status === 'Submitted')) && (
                     <div className="space-y-3 pt-4 border-t border-white/10">
                         <Label className="pixel-font text-yellow-500 text-xs text-glow">PENDING APPROVAL</Label>
                         
@@ -1126,8 +1133,8 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                         {task.individualTasks ? (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {task.individualTasks
-                            .filter((t: any) => t.status === 'Submitted')
-                            .map((individualTask: any) => (
+                            .filter((t) => t.status === 'Submitted')
+                            .map((individualTask) => (
                               <div key={individualTask.id} className="p-3 bg-yellow-500/5 border border-yellow-500/20 pixel-corners">
                                 <div className="flex justify-between items-center mb-2">
                                   <span className="text-yellow-400 pixel-font text-xs">{individualTask.assignedTo?.name}</span>
@@ -1146,7 +1153,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                     <span className="text-xs text-gray-500">No links provided</span>
                                   )}
                                 </div>
-                                <div className="space-y-2">
+                                {canReview && <div className="space-y-2">
                                   <div className="flex items-center gap-2 flex-wrap border-t border-yellow-500/20 pt-2 mb-2">
                                     <Label className="pixel-font text-[10px] text-yellow-400">REWARD HOURS:</Label>
                                     <Input 
@@ -1183,7 +1190,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                     <XCircle className="w-3 h-3 mr-1" />
                                     REJECT
                                   </Button>
-                                </div>
+                                </div>}
                               </div>
                             ))}
                           </div>
@@ -1201,12 +1208,12 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                   ))}
                                 </div>
                               ) : (
-                                <a href={task.submissionLink} target="_blank" className="text-sm text-blue-400 hover:underline break-all">
+                                <a href={task.submissionLink?.[0]} target="_blank" className="text-sm text-blue-400 hover:underline break-all">
                                   {task.submissionLink}
                                 </a>
                               )}
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            {canReview && <div className="grid grid-cols-2 gap-4">
                               <Button 
                                 onClick={() => updateStatus(task.id, 'Rejected')}
                                 variant="destructive"
@@ -1222,21 +1229,21 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                 <CheckCircle2 className="w-4 h-4 mr-2" />
                                 APPROVE
                               </Button>
-                            </div>
+                            </div>}
                           </>
                         )}
                     </div>
                 )}
                 
                 {/* Show Completed Work for Heads — show as soon as ANY individual member is approved */}
-                {canCreate && task.individualTasks && task.individualTasks.some((t: any) => t.status === 'Completed') && (
+                {(isHeadView || canCreate) && task.individualTasks && task.individualTasks.some((t) => t.status === 'Completed') && (
                     <div className="space-y-3 pt-4 border-t border-white/10">
                         <Label className="pixel-font text-green-500 text-xs text-glow">COMPLETED WORK</Label>
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {task.individualTasks
-                            .filter((t: any) => t.status === 'Completed')
-                            .map((individualTask: any) => (
+                            .filter((t) => t.status === 'Completed')
+                            .map((individualTask) => (
                               <div key={individualTask.id} className="p-3 bg-green-500/5 border border-green-500/20 pixel-corners">
                                 <div className="flex justify-between items-center mb-2">
                                   <span className="text-green-400 pixel-font text-xs">{individualTask.assignedTo?.name}</span>
@@ -1255,7 +1262,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                     <span className="text-xs text-gray-500">No links provided</span>
                                   )}
                                 </div>
-                                <div className="mt-3 border-t border-green-500/20 pt-2 flex items-center gap-2 flex-wrap">
+                                {canEditReward && <div className="mt-3 border-t border-green-500/20 pt-2 flex items-center gap-2 flex-wrap">
                                   <Label className="pixel-font text-[10px] text-yellow-400 whitespace-nowrap">REWARD HOURS:</Label>
                                   <Input 
                                     type="number" step="0.5" min="0" 
@@ -1274,7 +1281,7 @@ const TaskItem = memo(({ task, canCreate, canManage, isHeadView, isStrictMember,
                                   >
                                     SAVE
                                   </Button>
-                                </div>
+                                </div>}
                               </div>
                             ))}
                         </div>

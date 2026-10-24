@@ -1,0 +1,31 @@
+{
+  "startedAt": "2026-10-24T17:47:00.383Z",
+  "mode": "AUTHORIZED TEMPORARY PRODUCTION GATE",
+  "testerAddressSha256": "a19cb097567010971b9561826d0ae803ff5ed77e193c8931e875c0a84221ce43",
+  "projects": [
+    {
+      "name": "enactus-portal",
+      "id": "prj_Qpn577qReVwQI0tR2m5p1xq7UpnD",
+      "version": 1,
+      "ruleId": "rule_release_acceptance_2026_10_24_MpfGId",
+      "active": true,
+      "productionOnly": true,
+      "otherAddressesDenied": true,
+      "systemBypassCreated": false,
+      "projectResumed": false
+    },
+    {
+      "name": "enactus-portal-server",
+      "id": "prj_al9H51WMrNq8XBEc8pM5jX9pgNu7",
+      "version": 1,
+      "ruleId": "rule_release_acceptance_2026_10_24_r8Tchd",
+      "active": true,
+      "productionOnly": true,
+      "otherAddressesDenied": true,
+      "systemBypassCreated": false,
+      "projectResumed": false
+    }
+  ],
+  "pass": true,
+  "completedAt": "2026-10-24T17:47:26.691Z"
+}

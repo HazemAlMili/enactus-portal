@@ -8,39 +8,14 @@ const actor = () => profile('head', { role: 'Head', department: 'IT' });
 const task = (status: string) => ({ id: 'task', title: 'Mission', description: 'Fixture', status, department: 'IT', is_test: false, assigned_to: 'member', assigned_by: 'head', task_hours: 1.30 });
 function setup(status: string, existingLog = false) {
   const completed = status === 'Completed';
-  const db = mockSupabase({ tasks: [task(status)], profiles: [profile('member', { role: 'Member', department: 'IT', hours_approved: completed ? 90 : 0, points: completed ? 15 : 0, tasks_completed: completed ? 1 : 0 })], hour_logs: existingLog ? [{ id: 'log', user_id: 'member', task_id: 'task', amount: 90, status: 'Approved', is_test: false }] : [] });
+  const db = mockSupabase({ tasks: [task(status)], profiles: [profile('member', { role: 'Member', department: 'IT', hours_approved: completed ? 90 : 0, points: completed ? 15 : 0, tasks_completed: completed ? 1 : 0 })], hour_logs: existingLog ? [{ id: 'log', user_id: 'member', task_id: 'task', amount: 90, status: completed ? 'Approved' : 'Pending', is_test: false }] : [] });
   (getSupabaseAdmin as jest.Mock).mockReturnValue(db);
   return db;
 }
 beforeEach(() => jest.clearAllMocks());
 
-describe.each([
-  ['complete/profile read', updateTask, 'Submitted', { status: 'Completed' }, 'profiles', 'select', false],
-  ['complete/profile write', updateTask, 'Submitted', { status: 'Completed' }, 'profiles', 'update', false],
-  ['complete/log lookup', updateTask, 'Submitted', { status: 'Completed' }, 'hour_logs', 'select', false],
-  ['complete/log insert', updateTask, 'Submitted', { status: 'Completed' }, 'hour_logs', 'insert', false],
-  ['complete/log update', updateTask, 'Submitted', { status: 'Completed' }, 'hour_logs', 'update', true],
-  ['reject/profile read', updateTask, 'Completed', { status: 'Rejected' }, 'profiles', 'select', true],
-  ['reject/profile write', updateTask, 'Completed', { status: 'Rejected' }, 'profiles', 'update', true],
-  ['reject/log delete', updateTask, 'Completed', { status: 'Rejected' }, 'hour_logs', 'delete', true],
-  ['edit/profile read', editTask, 'Completed', { taskHours: 2 }, 'profiles', 'select', true],
-  ['edit/profile write', editTask, 'Completed', { taskHours: 2 }, 'profiles', 'update', true],
-  ['edit/log lookup', editTask, 'Completed', { taskHours: 2 }, 'hour_logs', 'select', true],
-  ['delete/profile read', deleteTask, 'Completed', {}, 'profiles', 'select', true],
-  ['delete/profile write', deleteTask, 'Completed', {}, 'profiles', 'update', true],
-  ['delete/log delete', deleteTask, 'Completed', {}, 'hour_logs', 'delete', true],
-] as const)('Stop on prerequisite SDK error: %s', (_label, handler, status, body, table, operation, existing) => {
-  test('returns500 without final Mission write or false success', async () => {
-    const db = setup(status, existing);
-    db.failNext(table, operation);
-    const result = await invoke(handler, actor(), body, { id: 'task' });
-    expect(result.statusCode).toBe(500);
-    expect(db.writes.filter(w => w.table === 'tasks')).toEqual([]);
-    expect(db.tables.tasks[0]).toMatchObject({ status, task_hours: 1.30 });
-    if (table === 'profiles') expect(db.writes).toEqual([]);
-    if (operation === 'select' && table === 'hour_logs') expect(db.writes.filter(w => w.table === 'hour_logs')).toEqual([]);
-  });
-});
+// Mission write stages now live in one RPC. Its errors/fail-closed contract are
+// covered in task-group-atomic.test.ts; actual stage rollback is PostgreSQL-tested.
 
 test.each(['select', 'update'] as const)('Approved Hour Log deletion stops on profile %s failure', async operation => {
   const db = setup('Completed', true); db.failNext('profiles', operation);

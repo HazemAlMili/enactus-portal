@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { apiError } from '@/lib/apiError';
 import api from '@/lib/api';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import type { MemberHistory } from '@/types';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Clock, CheckSquare, User as UserIcon, ShieldAlert } from 'lucide-react';
@@ -19,29 +21,29 @@ interface MemberHistoryModalProps {
 
 export default function MemberHistoryModal({ memberId, isOpen, onClose }: MemberHistoryModalProps) {
   const [activeTab, setActiveTab] = useState<'standing' | 'impact' | 'missions'>('standing');
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<MemberHistory | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen && memberId) {
-      setErrorMsg(null);
-      fetchHistory();
-    }
-  }, [isOpen, memberId]);
-
-  const fetchHistory = async () => {
+  const fetchHistory = useCallback(async () => {
+    if (!memberId) return;
+    setErrorMsg(null);
     setLoading(true);
     try {
       const { data: history } = await api.get(`/users/${memberId}/history`);
       setData(history);
-    } catch (error: any) {
+    } catch (caught) {
+      const error = apiError(caught);
       console.error('Failed to fetch member history:', error);
       setErrorMsg(error.response?.data?.message || error.message || 'Failed to connect to the server.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [memberId]);
+
+  useEffect(() => {
+    if (isOpen) void fetchHistory();
+  }, [isOpen, fetchHistory]);
 
   if (!isOpen) return null;
 
@@ -55,21 +57,21 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
           </DialogTitle>
           {!loading && data?.profile && (
             <DialogDescription className="text-[10px] font-mono text-gray-400 mt-1 uppercase tracking-widest">
-              ROLE: {data.profile.role} // DEPT: {data.profile.department} // STANDING: {data.profile.warnings?.length >= 3 ? 'CRITICAL' : 'ACTIVE'}
+              ROLE: {data.profile.role} {'//'} DEPT: {data.profile.department} {'//'} STANDING: {(data.profile.warnings?.length || 0) >= 3 ? 'CRITICAL' : 'ACTIVE'}
             </DialogDescription>
           )}
         </div>
 
         {/* Custom Tab Switcher */}
         <div className="flex bg-black/40 border-b border-primary/20 shrink-0">
-          {[
+          {([
             { id: 'standing', label: 'STANDING', icon: ShieldAlert },
             { id: 'impact', label: 'IMPACT', icon: Clock },
             { id: 'missions', label: 'MISSIONS', icon: CheckSquare }
-          ].map((tab) => (
+          ] as const).map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id)}
               className={cn(
                 "flex-1 flex items-center justify-center gap-2 py-3 px-2 border-r last:border-r-0 border-primary/20 transition-all text-[10px] pixel-font",
                 activeTab === tab.id 
@@ -119,7 +121,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                         <p className="text-[8px] pixel-font text-primary/60 uppercase">Points Lost</p>
                       </CardHeader>
                       <CardContent className="p-3 pt-0">
-                        <p className="text-lg pixel-font text-white">{data.profile.warnings?.length * 50 || 0}</p>
+                        <p className="text-lg pixel-font text-white">{(data.profile.warnings?.length || 0) * 50}</p>
                       </CardContent>
                     </Card>
                   </div>
@@ -135,10 +137,10 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {data.profile.warnings.map((w: any, i: number) => (
+                      {data.profile.warnings.map((w, i: number) => (
                         <div key={i} className="bg-red-500/5 border border-red-500/20 p-3 pixel-corners">
                           <div className="flex justify-between items-start mb-2">
-                            <span className="text-[10px] text-red-400 font-bold uppercase tracking-tighter">FLAG #{data.profile.warnings.length - i}</span>
+                            <span className="text-[10px] text-red-400 font-bold uppercase tracking-tighter">FLAG #{(data.profile.warnings?.length || 0) - i}</span>
                             <span className="text-[9px] text-gray-500 font-mono">
                               {new Date(w.date).toLocaleDateString()}
                             </span>
@@ -194,7 +196,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                             <TableCell colSpan={3} className="text-center py-8 opacity-30 font-mono text-[10px]">NO LOGS RECORDED</TableCell>
                           </TableRow>
                         ) : (
-                          data.logs.map((log: any) => (
+                          data.logs.map((log) => (
                             <TableRow key={log.id} className="border-accent/10 hover:bg-accent/5">
                               <TableCell className="text-[10px] font-mono text-gray-400">
                                 {new Date(log.date).toLocaleDateString()}
@@ -247,7 +249,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
                         <p className="font-mono text-xs text-gray-500 uppercase tracking-widest">VACANT: NO MISSIONS ASSIGNED</p>
                       </div>
                     ) : (
-                      data.tasks.map((task: any) => (
+                      data.tasks.map((task) => (
                         <div key={task.id} className="bg-secondary/5 border border-secondary/20 p-3 pixel-corners flex justify-between items-center group hover:border-secondary transition-colors">
                           <div className="min-w-0 flex-1">
                             <h5 className="text-[11px] text-white pixel-font truncate">{task.title}</h5>

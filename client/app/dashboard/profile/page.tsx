@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { apiError } from '@/lib/apiError';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User, Shield, Briefcase, Mail, Star, Clock, Trophy, Hash, Lock, KeyRound, CheckCircle, AlertCircle } from 'lucide-react';
+import { User, Shield, Briefcase, Mail, Trophy, Lock, KeyRound, CheckCircle, AlertCircle } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import Image from 'next/image';
 import api from '@/lib/api';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 
@@ -46,7 +49,8 @@ export default function ProfilePage() {
         const res = await api.get('/auth/me');
         setProfile(res.data);
         setError(null);
-      } catch (err: any) {
+      } catch (caught) {
+      const err = apiError(caught);
         console.error("❌ Failed to fetch profile:", err);
         const errorMessage = err.response?.data?.message || err.message || 'Failed to load profile';
         setError(errorMessage);
@@ -59,7 +63,7 @@ export default function ProfilePage() {
       }
     };
     fetchProfile();
-  }, []);
+  }, [router]);
 
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,7 +94,8 @@ export default function ProfilePage() {
         sessionStorage.setItem('user', JSON.stringify(storedUser));
         
         showMessage('success', 'Avatar updated successfully!');
-      } catch (err: any) {
+      } catch (caught) {
+      const err = apiError(caught);
         console.error("❌ Upload failed:", err);
         console.error("Error response:", err.response?.data);
         
@@ -125,7 +130,8 @@ export default function ProfilePage() {
      sessionStorage.setItem('user', JSON.stringify(storedUser));
       
       showMessage('success', 'Avatar deleted successfully!');
-    } catch (err: any) {
+    } catch (caught) {
+      const err = apiError(caught);
       console.error("❌ Delete failed:", err);
       const errorMsg = err.response?.data?.message || err.message || 'Delete failed';
       showMessage('error', `Delete failed: ${errorMsg}`);
@@ -234,7 +240,7 @@ export default function ProfilePage() {
                      
                      <div className={`w-32 h-32 bg-black/50 pixel-corners flex items-center justify-center border-2 ${roleColor} relative overflow-hidden`}>
                           {profile.avatar ? (
-                              <img src={profile.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                              <Image unoptimized width={128} height={128} src={profile.avatar} alt="Avatar" className="w-full h-full object-cover" />
                           ) : (
                               <User className={`w-16 h-16 ${roleColor.split(' ')[0]}`} />
                           )}
@@ -291,7 +297,7 @@ export default function ProfilePage() {
                         {/* Department Quote */}
                         <div className="mt-4 pt-4 border-t border-white/10">
                            <p className="text-secondary/80 font-mono text-xs italic">
-                              "{
+                              &quot;{
                                  {
                                     'IT': "Building the future, pixel by pixel.",
                                     'HR': "Human potential, unlocked.",
@@ -304,7 +310,7 @@ export default function ProfilePage() {
                                     'Multi-Media': "Reality, reimagined.",
                                     'Presentation': "Impact through expression."
                                  }[profile.department] || "We make change happen."
-                              }"
+                              }&quot;
                            </p>
                         </div>
                      </div>
@@ -354,7 +360,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs sm:text-sm pixel-font text-white">PASSWORD</p>
-                  <p className="text-[10px] sm:text-xs text-gray-400 font-mono truncate">Last changed: Never</p>
+                  <p className="text-[10px] sm:text-xs text-gray-400 font-mono truncate">Last changed: Not available</p>
                 </div>
               </div>
               <button
@@ -484,7 +490,7 @@ export default function ProfilePage() {
   );
 }
 
-function StatCard({ icon: Icon, label, value, color, bg, border }: { icon: any, label: string, value: string | number, color: string, bg: string, border: string }) {
+function StatCard({ icon: Icon, label, value, color, bg, border }: { icon: LucideIcon, label: string, value: string | number, color: string, bg: string, border: string }) {
     return (
         <Card className={`border ${border} ${bg} pixel-corners transition-all hover:scale-[1.02] cursor-default`}>
             <CardContent className="p-4 flex flex-col items-center text-center gap-2">

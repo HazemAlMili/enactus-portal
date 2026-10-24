@@ -3,7 +3,7 @@
 
 import { Request, Response } from 'express';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
-import { validate, createTaskSchema, submitTaskSchema, updateTaskSchema } from '../lib/validation';
+import { validate, createTaskSchema, updateTaskSchema } from '../lib/validation';
 import { randomUUID } from 'crypto';
 import { parseHRInputToMinutes } from '../lib/timeUtils';
 
@@ -16,6 +16,8 @@ const missionHeadDepartments = (user: any): string[] => [...new Set<string>([
   // The HR Head's Mission authority is explicitly limited to HR.
   ...(user.role === 'Head' && user.department === 'HR' ? [] : user.responsible_departments || []),
 ])];
+const missionReviewDepartments = (user: any): string[] => user.department === 'HR'
+  ? ['HR'] : missionHeadDepartments(user);
 
 /**
  * POST /api/tasks
@@ -40,6 +42,11 @@ export const createTask = async (req: Request, res: Response) => {
 
     if (isMissionViewOnly(currentUser)) {
       return res.status(403).json({ message: 'Your Mission access is view-only.' });
+    }
+
+    if (currentUser.role === 'Head' && currentUser.department === 'HR' &&
+      req.body.department !== undefined && req.body.department !== 'HR') {
+      return res.status(403).json({ message: 'HR Head can create Missions only within HR.' });
     }
 
     if (!currentUser.department) {
@@ -132,7 +139,7 @@ export const getTasks = async (req: Request, res: Response) => {
     const isHRTeamLeader = isHRMember && currentUser.position === 'Team Leader' && (currentUser.responsible_departments?.length > 0);
     const isHRCoordinator = isMissionCoordinator(currentUser);
 
-    if (userRole === 'super_admin') {
+    if (userRole === 'super_admin' || (userRole === 'Head' && userDept === 'HR')) {
       // Super Admin sees everything - no filter
     } else if (isHRCoordinator) {
       const coordDept = currentUser.title?.split(' - ')[1];
@@ -205,7 +212,8 @@ export const getTasks = async (req: Request, res: Response) => {
       submissionLink: t.submission_link,
       createdAt: t.created_at,
       taskGroupId: t.task_group_id,
-      assignedTo: t.assigned_to,
+      assignedTo: userRole === 'Head' && userDept === 'HR' && t.department !== 'HR' && t.assigned_to
+        ? { id: t.assigned_to.id, name: t.assigned_to.name } : t.assigned_to,
       assignedBy: t.assigned_by
     }));
 
@@ -251,9 +259,12 @@ export const updateTask = async (req: Request, res: Response) => {
       });
     }
 
-    const updateData: any = {};
-
     const newStatus = validationResult.data.status;
+    // Review is independent from creation, observation and legacy Reopen.
+    if (['Completed', 'Rejected'].includes(newStatus || '') && currentUser.role !== 'super_admin' &&
+      (!isMissionHead(currentUser) || !missionReviewDepartments(currentUser).includes(task.department))) {
+      return res.status(403).json({ message: 'You are not authorized to review this task.' });
+    }
     const personalWithdrawal = newStatus === 'Pending' && task.status === 'Submitted' && task.assigned_to === currentUser.id;
     const administrativeStatus = newStatus !== undefined && newStatus !== 'Submitted' && !personalWithdrawal;
     if (administrativeStatus && (currentUser.role === 'Member' ||
@@ -265,109 +276,20 @@ export const updateTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Only the task owner can change this submission.' });
     }
 
-    if (req.body.status) {
-      const newStatus = req.body.status;
-      const oldStatus = task.status;
-
-      // 🛑 Authorization for Unsubmit (Pending): only the assignee can unsubmit their own task
-      if (newStatus === 'Pending' && oldStatus === 'Submitted') {
-        if (task.assigned_to !== currentUser.id) {
-          return res.status(403).json({ message: 'Only the task owner can unsubmit this task.' });
-        }
-        updateData.submission_link = []; // Clear links on unsubmit
-      }
-
-      updateData.status = newStatus;
-
-      // 📈 Case A: Pending/Rejected -> Completed (Increment Stats — Idempotent)
-      if (newStatus === 'Completed' && oldStatus !== 'Completed') {
-        const { data: member, error: memberError } = await supabase.from('profiles').select('hours_approved, tasks_completed, points').eq('id', task.assigned_to).single();
-        if (memberError) throw memberError;
-        if (member) {
-          const hoursToReward = parseHRInputToMinutes(task.task_hours);
-          const pointsToReward = Math.round((hoursToReward / 60) * 10);
-          
-          const newHours = Math.max(0, Number(member.hours_approved || 0) + hoursToReward);
-          const newPoints = Math.max(0, Number(member.points || 0) + pointsToReward);
-
-          const { error: profileError } = await supabase.from('profiles').update({
-            hours_approved: newHours, 
-            tasks_completed: (member.tasks_completed || 0) + 1,
-            points: newPoints,
-          }).eq('id', task.assigned_to);
-          if (profileError) throw profileError;
-
-          // Idempotent log upsert: prevent duplicate logs on yo-yo transitions
-          // (Pending → Completed → Rejected → Completed)
-          if (hoursToReward > 0) {
-            const { data: existingLog, error: logFetchError } = await supabase.from('hour_logs')
-              .select('id')
-              .eq('task_id', task.id)
-              .eq('user_id', task.assigned_to)
-              .maybeSingle();
-            if (logFetchError) throw logFetchError;
-
-            if (existingLog) {
-              // Log survived from a previous completion — update it
-              const { error: logError } = await supabase.from('hour_logs').update({
-                amount: hoursToReward,
-                status: 'Approved',
-                approved_by: currentUser.id,
-              }).eq('id', existingLog.id);
-              if (logError) throw logError;
-            } else {
-              // No existing log — create a fresh one
-              const { error: logError } = await supabase.from('hour_logs').insert({
-                user_id: task.assigned_to,
-                amount: hoursToReward,
-                description: `${task.title} - Task completed`,
-                status: 'Approved',
-                approved_by: currentUser.id,
-                date: new Date().toISOString(),
-                is_test: task.is_test || false,
-                task_id: task.id,
-              });
-              if (logError) throw logError;
-            }
-          }
-        }
-      } 
-      // 📉 Case B: Completed -> Pending/Rejected (Decrement Stats)
-      else if (newStatus !== 'Completed' && oldStatus === 'Completed') {
-        const { data: member, error: memberError } = await supabase.from('profiles').select('hours_approved, tasks_completed, points').eq('id', task.assigned_to).single();
-        if (memberError) throw memberError;
-        if (member) {
-          const hoursToDeduct = parseHRInputToMinutes(task.task_hours);
-          const pointsToDeduct = Math.round((hoursToDeduct / 60) * 10);
-
-          const newHours = Math.max(0, Number(member.hours_approved || 0) - hoursToDeduct);
-          const newPoints = Math.max(0, Number(member.points || 0) - pointsToDeduct);
-
-          const { error: profileError } = await supabase.from('profiles').update({
-            hours_approved: newHours, 
-            tasks_completed: Math.max(0, (member.tasks_completed || 0) - 1),
-            points: newPoints,
-          }).eq('id', task.assigned_to);
-          if (profileError) throw profileError;
-
-          // Remove the auto-generated log (use task_id for reliable lookup)
-          const { error: logError } = await supabase.from('hour_logs').delete()
-            .eq('task_id', task.id)
-            .eq('user_id', task.assigned_to);
-          if (logError) throw logError;
-        }
-      }
+    if (newStatus === 'Pending' && task.status === 'Submitted' && task.assigned_to !== currentUser.id) {
+      return res.status(403).json({ message: 'Only the task owner can unsubmit this task.' });
     }
 
-    if (req.body.submissionLink) updateData.submission_link = req.body.submissionLink;
-
-    const { data: updated, error: updateError } = await supabase
-      .from('tasks')
-      .update(updateData)
-      .eq('id', req.params.id)
-      .select()
-      .single();
-
+    // One database transaction includes rewards, logs, aggregate triggers and task state.
+    // Fail closed if the RPC is absent; never fall back to the old multi-request writes.
+    const { data: updated, error: updateError } = await supabase.rpc('apply_task_status_atomic', {
+      p_task_id: task.id,
+      p_expected_task: task,
+      p_actor_id: currentUser.id,
+      p_status: newStatus ?? null,
+      p_set_submission_links: validationResult.data.submissionLink !== undefined,
+      p_submission_links: validationResult.data.submissionLink ?? null,
+    });
     if (updateError) throw updateError;
     res.json(updated);
   } catch (error) {
@@ -379,9 +301,8 @@ export const updateTask = async (req: Request, res: Response) => {
  * PUT /api/tasks/:id/edit
  * 
  * Handles both bulk (applyToAll) and single-member task edits.
- * When taskHours change on a Completed task, retroactively syncs:
- *   1. The hour_log record (upsert) ← fires DB trigger for squad/dept aggregation
- *   2. The profile hours_approved/points (belt-and-suspenders with trigger)
+ * A single database transaction synchronizes checked siblings, existing rewards,
+ * hour logs and the trigger-calculated profile/squad/department aggregates.
  * 
  * Squad/Department aggregation is handled by the on_hour_log_change DB trigger.
  */
@@ -457,142 +378,15 @@ export const editTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'You are not authorized to edit every task in this group.' });
     }
 
-    // ─── 5. Retroactive hour sync for Completed siblings ───
-    const oldMinutes = parseHRInputToMinutes(task.task_hours);
-    const newMinutes = taskHours !== undefined ? parseHRInputToMinutes(taskHours) : oldMinutes;
-    const minuteDifference = newMinutes - oldMinutes;
-
-    console.log(`📝 editTask [${task.id}]: applyToAll=${!isSingleEdit}, oldMin=${oldMinutes}, newMin=${newMinutes}, delta=${minuteDifference}, siblings=${siblings?.length || 0}`);
-
-    if ((taskHours !== undefined || title !== undefined) && siblings && siblings.length > 0) {
-      for (const sibling of siblings) {
-        const oldSiblingMinutes = parseHRInputToMinutes(sibling.task_hours);
-        const newMinutes = taskHours !== undefined ? parseHRInputToMinutes(taskHours) : oldSiblingMinutes;
-        const minuteDifference = newMinutes - oldSiblingMinutes;
-        if (sibling.status === 'Completed' && sibling.assigned_to && (minuteDifference !== 0 || title !== undefined)) {
-          console.log(`  🔄 Syncing sibling [${sibling.id}] for user [${sibling.assigned_to}]`);
-
-          // 5a. Belt-and-suspenders: manually update profile hours/points delta
-          //     (The DB trigger on hour_logs will also recalculate, ensuring consistency)
-          if (minuteDifference !== 0) {
-            const { data: member, error: memberError } = await supabase
-              .from('profiles')
-              .select('hours_approved, points')
-              .eq('id', sibling.assigned_to)
-              .single();
-
-            if (memberError) {
-              console.error(`  ❌ Profile fetch failed for user [${sibling.assigned_to}]:`, memberError.message);
-              throw memberError;
-            } else if (member) {
-              const newHours = Math.max(0, Number(member.hours_approved || 0) + minuteDifference);
-              const pointsDelta = Math.round((minuteDifference / 60) * 10);
-              const newPoints = Math.max(0, Number(member.points || 0) + pointsDelta);
-
-              const { error: profileUpdateError } = await supabase
-                .from('profiles')
-                .update({ hours_approved: newHours, points: newPoints })
-                .eq('id', sibling.assigned_to);
-
-              if (profileUpdateError) {
-                console.error(`  ❌ Profile update failed for user [${sibling.assigned_to}]:`, profileUpdateError.message);
-                throw profileUpdateError;
-              } else {
-                console.log(`  ✅ Profile updated: hours ${member.hours_approved} → ${newHours}, points ${member.points} → ${newPoints}`);
-              }
-            }
-          }
-
-          // 5b. Upsert the hour_log (this fires the DB trigger for squad/dept sync)
-          const { data: existingLog, error: logFetchError } = await supabase
-            .from('hour_logs')
-            .select('*')
-            .eq('task_id', sibling.id)
-            .eq('user_id', sibling.assigned_to)
-            .maybeSingle();
-
-          if (logFetchError) {
-            console.error(`  ❌ Hour log fetch failed for task [${sibling.id}]:`, logFetchError.message);
-            throw logFetchError;
-          }
-
-          if (existingLog) {
-            // Log exists → update amount and (optionally) description
-            const logUpdate: any = { amount: Math.max(0, newMinutes) };
-            if (title !== undefined) {
-              logUpdate.description = `${title} - Task completed`;
-            }
-
-            const { error: logUpdateError } = await supabase
-              .from('hour_logs')
-              .update(logUpdate)
-              .eq('id', existingLog.id);
-
-            if (logUpdateError) {
-              console.error(`  ❌ Hour log UPDATE failed [${existingLog.id}]:`, logUpdateError.message);
-              // This is critical — surface it in the response
-              return res.status(500).json({
-                message: 'Failed to update hour log. Profile may be out of sync.',
-                error: logUpdateError.message,
-              });
-            }
-            console.log(`  ✅ Hour log updated [${existingLog.id}]: amount → ${logUpdate.amount}`);
-
-          } else if (newMinutes > 0) {
-            // Log missing (manually deleted) → re-create with correct task_id
-            const { error: logInsertError } = await supabase
-              .from('hour_logs')
-              .insert({
-                user_id: sibling.assigned_to,
-                amount: newMinutes,
-                description: `${title !== undefined ? title : sibling.title} - Task completed`,
-                status: 'Approved',
-                approved_by: sibling.assigned_by,
-                date: new Date().toISOString(),
-                is_test: sibling.is_test || false,
-                task_id: sibling.id,
-              });
-
-            if (logInsertError) {
-              console.error(`  ❌ Hour log INSERT failed for task [${sibling.id}]:`, logInsertError.message);
-              return res.status(500).json({
-                message: 'Failed to create hour log. Profile may be out of sync.',
-                error: logInsertError.message,
-              });
-            }
-            console.log(`  ✅ Hour log re-created for task [${sibling.id}], amount=${newMinutes}`);
-
-          } else {
-            console.log(`  ⏭️ Skipping hour log (newMinutes=0, no existing log)`);
-          }
-        }
-      }
-    }
-
-    // ─── 6. Update the task record(s) ───
-    const updateQuery = supabase.from('tasks').update(updateData)
-      .in('id', siblings.map(sibling => sibling.id))
-      .eq('is_test', currentUser.is_test);
-
-    const { error: updateError } = await updateQuery;
-    if (updateError) {
-      console.error('❌ editTask: Task update failed:', updateError.message);
-      throw updateError;
-    }
-
-    // ─── 7. Return the updated task ───
-    const { data: updated, error: selectError } = await supabase
-      .from('tasks')
-      .select('*')
-      .eq('id', task.id)
-      .single();
-
-    if (selectError) {
-      console.error('❌ editTask: Failed to re-fetch updated task:', selectError.message);
-      throw selectError;
-    }
-
-    console.log(`✅ editTask complete [${task.id}]: task_hours=${updated.task_hours}`);
+    // All checked siblings, rewards, logs and aggregate triggers commit together.
+    const { data: updated, error: updateError } = await supabase.rpc('apply_task_edit_atomic', {
+      p_task_id: task.id,
+      p_expected_tasks: siblings,
+      p_group: !isSingleEdit,
+      p_changes: updateData,
+      p_new_minutes: taskHours !== undefined ? parseHRInputToMinutes(taskHours) : null,
+    });
+    if (updateError) throw updateError;
     res.json(updated);
   } catch (error: any) {
     console.error('❌ editTask unhandled error:', error?.message || error);
@@ -647,39 +441,11 @@ export const deleteTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'You are not authorized to delete every task in this group.' });
     }
 
-    // Deduct hours and mission count for any completed tasks
-    if (siblings && siblings.length > 0) {
-      for (const sibling of siblings) {
-        if (sibling.status === 'Completed' && sibling.assigned_to) {
-          const { data: member, error: memberError } = await supabase.from('profiles').select('hours_approved, tasks_completed').eq('id', sibling.assigned_to).single();
-          if (memberError) throw memberError;
-          if (member) {
-            const taskHoursMinutes = parseHRInputToMinutes(sibling.task_hours);
-            
-            const newHours = Math.max(0, Number(member.hours_approved || 0) - taskHoursMinutes);
-
-            const { error: profileError } = await supabase.from('profiles').update({
-              hours_approved: newHours,
-              tasks_completed: Math.max(0, Number(member.tasks_completed || 0) - 1)
-            }).eq('id', sibling.assigned_to);
-            if (profileError) throw profileError;
-
-            // Delete the hour log by task_id (reliable, no description matching)
-            const { error: logError } = await supabase.from('hour_logs').delete()
-              .eq('task_id', sibling.id)
-              .eq('user_id', sibling.assigned_to);
-            if (logError) throw logError;
-          }
-        }
-      }
-    }
-
-    // Delete the task(s)
-    const deleteQuery = supabase.from('tasks').delete()
-      .in('id', siblings.map(sibling => sibling.id))
-      .eq('is_test', currentUser.is_test);
-    const { error } = await deleteQuery;
-    
+    const { error } = await supabase.rpc('apply_task_delete_atomic', {
+      p_task_id: task.id,
+      p_expected_tasks: siblings,
+      p_group: !!task.task_group_id,
+    });
     if (error) throw error;
 
     res.json({ message: 'Task deleted successfully' });

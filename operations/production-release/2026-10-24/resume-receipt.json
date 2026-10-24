@@ -1,0 +1,25 @@
+{
+  "startedAt": "2026-10-24T18:02:18.036Z",
+  "projects": [
+    {
+      "name": "enactus-portal",
+      "paused": false,
+      "denyAllActive": true,
+      "httpStatus": 403,
+      "pass": true,
+      "autoAssignCustomDomains": false
+    },
+    {
+      "name": "enactus-portal-server",
+      "paused": false,
+      "denyAllActive": true,
+      "httpStatus": 403,
+      "pass": true,
+      "autoAssignCustomDomains": false
+    }
+  ],
+  "publicReopened": false,
+  "testerAccessEnabled": false,
+  "pass": true,
+  "completedAt": "2026-10-24T18:03:21.194Z"
+}

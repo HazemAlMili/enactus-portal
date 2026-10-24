@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft } from 'lucide-react';
 import ChangePasswordForm from '@/components/ChangePasswordForm';
 
@@ -55,7 +55,7 @@ export default function ChangePasswordPage() {
             <div className="space-y-1">
               <p className="text-sm pixel-font text-yellow-400">SECURITY NOTICE</p>
               <p className="text-xs text-gray-300 font-mono">
-                Choose a strong password with at least 6 characters. You'll need to log in again on other devices after changing your password.
+                Choose a strong password with at least 6 characters. Use your new password the next time you sign in.
               </p>
             </div>
           </div>

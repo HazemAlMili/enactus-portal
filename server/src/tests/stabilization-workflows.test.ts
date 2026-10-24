@@ -111,7 +111,8 @@ describe('HTTP boundaries and view contracts', () => {
     const me = await as('member').get('/api/auth/me');
     expect(me.status).toBe(200); expect(me.body).toMatchObject({id:'member',role:'Member',isTest:false,hoursApproved:0});
     expect(me.body).not.toHaveProperty('hours_approved');
-    expect((await as('member').post('/api/auth/change-password',{newPassword:'fixture-password'})).body).toEqual({message:'Password changed successfully',success:true});
+    // P3 explicitly requires reauthentication; a bare existing token is insufficient.
+    expect((await as('member').post('/api/auth/change-password',{newPassword:'fixture-password'})).status).toBe(400);
   });
   test('Head squad/department inputs preserve scope and profile mapping', async () => {
     const {as} = fixture();

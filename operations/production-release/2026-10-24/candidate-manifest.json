@@ -1,0 +1,377 @@
+{
+  "at": "2026-10-24T18:04:27.742Z",
+  "parent": "9c5bae75fa9fb1ca10f82c2b9e8af75ddcbc1bdc",
+  "testedSourceManifestSha256": "68d4bf716f5abcfd7401d9602649c9a3a02fe3b1b7487d0e2ed2f99b01cc67f0",
+  "testedSourceFilesVerified": 115,
+  "releasePaths": [
+    {
+      "file": "client/app/dashboard/admin/warnings/page.tsx",
+      "sha256": "963082501ba8337bc0480ba348d3e2dca2138bec6a050954c358efdee55fc146"
+    },
+    {
+      "file": "client/app/dashboard/change-password/page.tsx",
+      "sha256": "3dfb4806eb43ced6d54640d5cf8c3333af66e9ab9ae2b32f9be09b3ba655a251"
+    },
+    {
+      "file": "client/app/dashboard/departments/loading.tsx",
+      "sha256": "032fa6d8607c7f6de371a097bf1462b8fc5ccd346f09e15e9bcff95eaac7c44b"
+    },
+    {
+      "file": "client/app/dashboard/departments/page.tsx",
+      "sha256": "dc2b31d2b088e09b9fc1a37154bacf28e2e2eb5d25c22d1aa921bebf0dcc79e2"
+    },
+    {
+      "file": "client/app/dashboard/hours/page.tsx",
+      "sha256": "d5ddb8756fa69fbbcd972eb158db328fdc84cbb48a08aa8ff3a041215b011aca"
+    },
+    {
+      "file": "client/app/dashboard/layout.tsx",
+      "sha256": "2bde8365366ce625ecd1676c258518bf1987f00a8cd1d9b2b7454823bab1f6dc"
+    },
+    {
+      "file": "client/app/dashboard/profile/page.tsx",
+      "sha256": "2126e9a1f56e16d63e5c409d3f0ad2e5bd1b6fc487d4eb0928fcf81b8f01936f"
+    },
+    {
+      "file": "client/app/dashboard/tasks/page.tsx",
+      "sha256": "8e822ca6759f05e444f647ce6f8417c1b1600475d35c208cf10ef6d8cdf7e030"
+    },
+    {
+      "file": "client/app/dashboard/users/page.tsx",
+      "sha256": "4626bb3161cf3da60274c481fb288a9be2db413a6fe0065f0eaf66000368b9a9"
+    },
+    {
+      "file": "client/app/reset-password/page.tsx",
+      "sha256": "46f74bebfbdb94d058d4341450568392a93cd822bb6ec653cd0804740c9e7e55"
+    },
+    {
+      "file": "client/components/ChangePasswordForm.tsx",
+      "sha256": "bbb0e13bd62140df06ff14aa408a27a15998d7bec1e85a8ee8cb32a7c530a3cd"
+    },
+    {
+      "file": "client/components/auth/AnimatedMascot.tsx",
+      "sha256": "9dc7b383419b135054d3a2256d04a0b5c1efe5db1b8aa79d4d48bdbfa9914be9"
+    },
+    {
+      "file": "client/components/layout/CloudBackground.tsx",
+      "sha256": "4901736d8656717ad18315b3c2d3bd9de3799f9ac73bdb41ebfca46694e9055e"
+    },
+    {
+      "file": "client/components/layout/Sidebar.tsx",
+      "sha256": "f192f17705efb0fb56452d63fa343bc7320e01d82dab2dfb473f1e2a5f281938"
+    },
+    {
+      "file": "client/components/layout/WelcomeScreen.tsx",
+      "sha256": "67f654e1d1f45db3dcd21e5a5eebf6a6b4d3fe70646bfc5b3634c10b035adfda"
+    },
+    {
+      "file": "client/components/modals/MemberHistoryModal.tsx",
+      "sha256": "e50cdd5b61d1bed3011be5ad1b1af7fdddffaa4b58922e22f3e7f51eb867c301"
+    },
+    {
+      "file": "client/hooks/useTaskNotifications.ts",
+      "sha256": "1b3b9445ae02e31e3589ccca0b24cac26153c043d9984894bd56c8034ea7da8f"
+    },
+    {
+      "file": "client/lib/api.ts",
+      "sha256": "35516b6f9c0dfc37dc7ddb9976ee28d9c4bec6c174a8f501c8fc98e59b542d47"
+    },
+    {
+      "file": "client/lib/apiError.ts",
+      "sha256": "68f9b841fc795de372eb4a51ecb84f540318ac64fe8a1564af9eb632bc695caf"
+    },
+    {
+      "file": "client/lib/sounds.ts",
+      "sha256": "3ff1efd6257e5bf44225ea484b50affb0f35e1b0e7a6da932a3f39ddfe9e06de"
+    },
+    {
+      "file": "client/package-lock.json",
+      "sha256": "fa2040f97605a99a1cee8419e7e4d5ad5d27586a38f56946c1285d8b99d22a1b"
+    },
+    {
+      "file": "client/package.json",
+      "sha256": "7dba7bb03f2c6ce93721b0654bc243fc9f0870241b20fe29824177c8ec61c2ec"
+    },
+    {
+      "file": "client/proxy.ts",
+      "sha256": "f31a078794abd21423a829704db7c986d44c0e8a503cbf281d05bd93f65942c6"
+    },
+    {
+      "file": "client/tsconfig.json",
+      "sha256": "d5d1d60b52826fe7043476949eea371ccb3229023e179739506b9d43aa89dc1c"
+    },
+    {
+      "file": "client/types/index.ts",
+      "sha256": "c9e9d70b6f70753429fdd6c2ce2ad729c7e011c1dc2959533fa0550e200e3e0f"
+    },
+    {
+      "file": "docs/API_REFERENCE.md",
+      "sha256": "868718d99f380970d91bc37db8faed6c878e464f687c7ed1925329778ad80f85"
+    },
+    {
+      "file": "docs/AUTH_AND_SECURITY.md",
+      "sha256": "e219028da28564ff2a4f1474bc8a45a36fa81d46322055744c6d97fdfd690638"
+    },
+    {
+      "file": "docs/CODEBASE_MAP.md",
+      "sha256": "da179851ce93adeb34fd9a38ffa4e55febf302160c0b90aec96408025ece485f"
+    },
+    {
+      "file": "docs/DATABASE_SUPABASE.md",
+      "sha256": "8130cb69fa0a608823eabfb0c94f08080d58b18313a239ab7c4aec1f12166f1f"
+    },
+    {
+      "file": "docs/DEVELOPMENT_GUIDE.md",
+      "sha256": "c1fb7acbf6ed504cd0748bfb6f32263b55b74bdf077622cb521473327df2649e"
+    },
+    {
+      "file": "docs/FEATURE_MAP.md",
+      "sha256": "74492c529169216200ea6c366b808c32981e9ad25a9df7791736f90ea35c1300"
+    },
+    {
+      "file": "docs/FRONTEND.md",
+      "sha256": "e578e9dc08a0cd0820d73a78d0b05fd93b319367e367316b645256ac10d033a5"
+    },
+    {
+      "file": "docs/KNOWN_ISSUES.md",
+      "sha256": "e9ea378c6faf2d205cbf4110928cc962fe521cda7471448aad703a584089d919"
+    },
+    {
+      "file": "docs/PROJECT_MEMORY.md",
+      "sha256": "a751aa87f78fba2edec29c3c2d80fe5c87fd0b195db8e1e0a35ce0b3bac507b9"
+    },
+    {
+      "file": "docs/ROLE_PERMISSION_MATRIX.md",
+      "sha256": "59254f87fe9fc13a1f33a6442bcff909ef96151e470c38cd0f579f4873766661"
+    },
+    {
+      "file": "operations/final-master-stabilization/2026-10-24/api-only-security.proposal.sql",
+      "sha256": "c43631c89bda97fc33d2e6a0cf3eb80dace9e09c78feeb6ecdb8161536027feb"
+    },
+    {
+      "file": "operations/final-master-stabilization/2026-10-24/installed-dependencies.json",
+      "sha256": "75c147a6d780ba6d359fd57e74dbfa3da6281eb914c61e54897038a8d7dda455"
+    },
+    {
+      "file": "operations/final-master-stabilization/2026-10-24/recalculate-hours.proposal.sql",
+      "sha256": "33878e8f99a5256d220e8ecaf00ecbf1a300a0b3f400e8609d922fba771db3b8"
+    },
+    {
+      "file": "operations/gap32-final/2026-10-19/aggregate-locking.proposal.sql",
+      "sha256": "4c26ee88f68a67ce7503f77755e0431eea2b36131ada7b1ac19c47499e9ffd24"
+    },
+    {
+      "file": "operations/gap32-final/2026-10-19/mission-group-atomic.proposal.sql",
+      "sha256": "810973bf8e652cf2d97656802295016ff3018c869f235a68ba4c66ed37a9cf3b"
+    },
+    {
+      "file": "operations/gap32-stabilization/2026-10-19/atomic-task-status.proposal.sql",
+      "sha256": "8c428d0f9844b1e639353412896a510a76cd29ca52d58f7bac8343d6d3586d64"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/admin-repair-atomic.proposal.sql",
+      "sha256": "63a8bdbce9849438202ae7e1ceb02393b0dd81387ec51e36d5e295ef96c6c89b"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/direct-access.proposal.sql",
+      "sha256": "0fbf664de496eb602c0bd50ac0908ed069bba728b939fef33c355f4f55101564"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/hours-atomic.proposal.sql",
+      "sha256": "cc31f7b156fdb0648d0c7bf6d7f4600fd773b0e60838c410dc901b0ecfa7f52d"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/recruitment-saga.proposal.sql",
+      "sha256": "ae744fd7edfa7abc21ec7852701eb69215ec5ad259783abd7480dc7037a7ac88"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/AUTHORIZATION.md",
+      "sha256": "c023c8de5b52f5f359d51e34124c7e3b8c789114c0e0810f25d1f6721b9014d5"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/RELEASE_NOTES.md",
+      "sha256": "ddcda034eb45ebd60d38145020dc38d2ad4cf290ffab9c387fbc26e1bbea1696"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/api-verification.json",
+      "sha256": "66717f98a7bef3023b7ce0908d0ed06903b66126a16fc8af40ccad32bac3ce7a"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/firewall-receipt.json",
+      "sha256": "0f3bc509eaffb28c734d50d25097855cde28e83e993f391fb4dfdfa612c1e0a2"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/frontend-env-receipt.json",
+      "sha256": "bfbfa75ce1b7530f7c5e8fecb6d381be930d38ae71b9ed8cabc971066cbfbee2"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/resume-receipt.json",
+      "sha256": "b2635c29a8fa211c50a7f78165db6baeba630ad14c0c992151f7beef903dcfa8"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/sql-rehearsal.json",
+      "sha256": "1c79cfbb5597681f51c78c4890521bc3588d628bf91445a17b2d6a905f1ea652"
+    },
+    {
+      "file": "operations/production-release/2026-10-24/sql-verification.json",
+      "sha256": "1d08bf23665d56d18bd6e2e443c6e35823a652f70ea8f1c86cde04aa8f82477f"
+    },
+    {
+      "file": "server/api/index.ts",
+      "sha256": "2b29fa75a29ab3c9ed54eb387bdc2fe7a038b28de57822a3f186a53c97fd6968"
+    },
+    {
+      "file": "server/package-lock.json",
+      "sha256": "f37ed50eb5a5b5c495a7c8c0d9b7ddb3fefc14f7e75debb03c7c7badbc29a948"
+    },
+    {
+      "file": "server/package.json",
+      "sha256": "58fa8cd35ff4e6581a48c3c7f44f1570f9f491e56bc0348b83ce15cb6771e687"
+    },
+    {
+      "file": "server/src/controllers/adminController.ts",
+      "sha256": "7f3559ea877175819dfad1e0f00dfbbbffaf491c7edd0418b955f8208a5e0a49"
+    },
+    {
+      "file": "server/src/controllers/authController.ts",
+      "sha256": "d248c39a1f7a058f3f69eff85f3304107a4edf6b30d5d1909f5a032b66cf5104"
+    },
+    {
+      "file": "server/src/controllers/hourController.ts",
+      "sha256": "3f3344e7e94129afef90e51c2fbba9af81567595ef07ce363e906b1b9974574b"
+    },
+    {
+      "file": "server/src/controllers/taskController.ts",
+      "sha256": "00466035ca87663728dd72dee376db8b760561c17963fffe46838c8a0300159a"
+    },
+    {
+      "file": "server/src/controllers/userController.ts",
+      "sha256": "55ebf33f1ca65d16b253cf68485d214e97152656ff2695b10016de9fbf72a4f7"
+    },
+    {
+      "file": "server/src/index.ts",
+      "sha256": "8a6eff99f7884dd4607b2265a7f42eb757888179eafb7a5a2f8943f24088153e"
+    },
+    {
+      "file": "server/src/lib/hourAmount.ts",
+      "sha256": "b4406a69f858a6429ef1adcaa1a41df918069692d874f53fc24e1a6604732bea"
+    },
+    {
+      "file": "server/src/lib/organizationalScope.ts",
+      "sha256": "85929e00fa420109bb61b9ff801b94b47513cf09b037d5af32cf93d02da5a22a"
+    },
+    {
+      "file": "server/src/lib/recruitment.ts",
+      "sha256": "4539579e939265cf926d4551e1df084611daf101aa85cc01a5bf10a0642524ec"
+    },
+    {
+      "file": "server/src/lib/validation.ts",
+      "sha256": "091de3b049cfd8962584366594c74013cd5970f6a74f6f3037c9e29a01e4be9a"
+    },
+    {
+      "file": "server/src/routes/health.ts",
+      "sha256": "a6422a6a94b3336fcb15f76ca20aaec3c2e889ebdd38954c7309b20934776589"
+    },
+    {
+      "file": "server/src/tests/avatar-body.test.ts",
+      "sha256": "3914103892c744d2114a6dbaee1486d3492b81178ed32c19f6cde357e4ada4a2"
+    },
+    {
+      "file": "server/src/tests/bookkeeping-errors.test.ts",
+      "sha256": "374dc27a14b4a3ef2e760e53a332ffd5b2b41a8cec4b76393fccdbb48aefb4d4"
+    },
+    {
+      "file": "server/src/tests/completion-authorization.test.ts",
+      "sha256": "4e53878eb5311ab6e10b09147258a1af776ae68b63a6db0f1b503d145296a7e5"
+    },
+    {
+      "file": "server/src/tests/correctness.test.ts",
+      "sha256": "380e85ea17507c80107b428ab83a71c44ffb664c1d5cd0ce0d817a86b00fd453"
+    },
+    {
+      "file": "server/src/tests/final-authorization.test.ts",
+      "sha256": "f3308260fc235fe7ea38c0fcd54233e284cf4106e8bd8479d8f8fe6acf23b4c7"
+    },
+    {
+      "file": "server/src/tests/helpers/mockSupabase.ts",
+      "sha256": "f81ad755dbf2dd039de665153d3c49ef6df56f027ed335f44757c4118bf252a9"
+    },
+    {
+      "file": "server/src/tests/helpers/mockTaskGroupRpc.ts",
+      "sha256": "52ec202fa71a10a0c66ede6e6c0a36e20e95bbcca931437149fb5944e12d327a"
+    },
+    {
+      "file": "server/src/tests/helpers/mockTaskStatusRpc.ts",
+      "sha256": "4cf9a0e27880b9ff975ab2fff7c24e1acb5dcf5d9f44eee572efc8300a92ffa3"
+    },
+    {
+      "file": "server/src/tests/hour-atomic.test.ts",
+      "sha256": "2d153cb1c190f0abccc9648335b83164124f0d28ea1872d1a56ad74c89e33f41"
+    },
+    {
+      "file": "server/src/tests/hour-isolation.test.ts",
+      "sha256": "46b006a024912bd9686fc500c130c84062cf8b70a61dded55cea9db1d1eafc51"
+    },
+    {
+      "file": "server/src/tests/hour-storage.test.ts",
+      "sha256": "ddb466fbb5821e32b4ff4b604aebe76a8e90866b5cae68ff5d5e8dbfc05848dc"
+    },
+    {
+      "file": "server/src/tests/mission-policy.test.ts",
+      "sha256": "1c1102b87313c74f0ba4ce87cbc0ada7b20fcc3d49ac5aa2724fdad92cfb7460"
+    },
+    {
+      "file": "server/src/tests/organizational-scope.test.ts",
+      "sha256": "bc8dbea39a39b21d5ec253987d2b8ba51f35dcc5273ad903fa251e9ef63d2507"
+    },
+    {
+      "file": "server/src/tests/recruitment-cors.test.ts",
+      "sha256": "f5ca839cd926a9066ebbc9e34888f92701956054c7e5b16c3ef28b26857f0c37"
+    },
+    {
+      "file": "server/src/tests/recruitment-saga.test.ts",
+      "sha256": "d25b1401e1965cae997e8d67ef91b033ba69e4fcbd47ceafa2884b4bf1b1d544"
+    },
+    {
+      "file": "server/src/tests/recruitment.test.ts",
+      "sha256": "26c377aeda29343659704dcecb5625933418126c0a681573ab6fc40362b8d566"
+    },
+    {
+      "file": "server/src/tests/request-errors.test.ts",
+      "sha256": "7b7b06b9cfcbf7ce6c6312680847f09b6a96ff5733220372afc81427983611dd"
+    },
+    {
+      "file": "server/src/tests/stabilization-workflows.test.ts",
+      "sha256": "55b215c675669d2419766432b5d9d3eb1ed369e4f496a0074d8e69bd1dc1e3da"
+    },
+    {
+      "file": "server/src/tests/task-group-atomic.test.ts",
+      "sha256": "0486df1859b1e1a4a6ed4cc4c5622c2f6b7d0a4fae46a31b3d33be8c1a4cc561"
+    },
+    {
+      "file": "server/src/tests/task-status-atomic.test.ts",
+      "sha256": "c0beecf6556a8f880d59c12864098c84a672ab50c8d64778b89ad08615f8f38a"
+    },
+    {
+      "file": "server/src/tests/warning-concurrency.test.ts",
+      "sha256": "697602c2b433a71cc43dad6dd877ec368a26f8455a9525f9c5b7da1fde45377e"
+    },
+    {
+      "file": "server/vercel.json",
+      "sha256": "7f1e3b4d14da9f7fc1e535c846aafe4781fc2b96b0b6019bf6b6cf728f3868cf"
+    }
+  ],
+  "secretScan": {
+    "files": 89,
+    "flags": 0,
+    "valuesPrinted": false
+  },
+  "excluded": [
+    "SKILLS",
+    "api_connections.md",
+    "private archives and wrapped keys",
+    "local operation helpers and credential settings",
+    "generated output/dependencies",
+    "unrelated historical operations"
+  ]
+}

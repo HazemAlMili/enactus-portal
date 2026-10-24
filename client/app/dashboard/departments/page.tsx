@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { apiError } from '@/lib/apiError';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
+import type { User, Task, TaskUpdates } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -10,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import LoadingSpinner from '@/components/ui/loading-spinner';
 import { Users, CheckSquare } from 'lucide-react';
 import { useNotification } from '@/components/ui/notification';
@@ -21,34 +23,6 @@ import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
 
-interface User {
-  id: string;
-  name: string;
-  department: string;
-  role: string;
-  position?: string;
-  hoursApproved: number;
-  team?: string;
-}
-
-interface Task {
-  id: string;
-  title: string;
-  description: string;
-  status: 'Pending' | 'Submitted' | 'Completed' | 'Rejected';
-  department?: string;
-  team?: string;
-  targetPosition?: string;
-  deadline?: string;
-  taskHours?: number;
-  resourcesLink?: string[];
-  assignedTo?: { id: string; name: string; email: string };
-  assignedBy?: { id: string; name: string };
-  assignedToList?: any[];
-  taskGroupId?: string;
-  individualTasks?: any[];
-  statusCounts?: Record<string, number>;
-}
 
 export default function DepartmentsPage() {
   const router = useRouter();
@@ -57,7 +31,7 @@ export default function DepartmentsPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [activeTab, setActiveTab] = useState<'members' | 'missions'>('members');
   const [selectedDept, setSelectedDept] = useState<string>('All');
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedTeam, setSelectedTeam] = useState<string>('All');
 
@@ -122,12 +96,13 @@ export default function DepartmentsPage() {
 
   const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
   const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator');
+  const isHRHead = user?.role === 'Head' && user?.department === 'HR';
   const isHead = user && ['Head', 'Vice Head'].includes(user.role);
-  const headDepartments = isHead ? [user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])] : [];
+  const headDepartments = isHead ? [...new Set([user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])])] : [];
   const coordinatorDepartments = isHRCoordinator ? (user?.title?.split(' - ')[1] ? [user.title.split(' - ')[1]] : user?.responsibleDepartments || []) : [];
-  const missionViewOnly = ['General President', 'Vice President'].includes(user?.role) || isHRCoordinator;
+  const missionViewOnly = ['General President', 'Vice President'].includes(user?.role || '') || isHRCoordinator;
   const canManage = !!user && !missionViewOnly && ((user.role !== 'Member' && user.role !== 'guest') || isTeamLeader);
-  const isLocked = (isHead && headDepartments.length === 1) || (isHRCoordinator && coordinatorDepartments.length <= 1);
+  const isLocked = (!isHRHead && isHead && headDepartments.length === 1) || (isHRCoordinator && coordinatorDepartments.length <= 1);
   
   // Expanded Access: HR department members, Heads, Vices, and Board Directors
   const canViewHistory = user && (
@@ -159,7 +134,7 @@ export default function DepartmentsPage() {
   const handleEditTask = async (taskId: string, specificTask?: { taskHours: number, applyToAll: boolean }) => {
     if (!specificTask && (!editTitle.trim() || !editDescription.trim())) return;
     try {
-      let updates: any = {};
+      let updates: TaskUpdates = {};
       
       if (specificTask) {
          updates = { taskHours: specificTask.taskHours, applyToAll: specificTask.applyToAll };
@@ -173,7 +148,8 @@ export default function DepartmentsPage() {
       fetchTasks();
       if (!specificTask) setIsEditOpen(false);
       showNotification('Mission updated successfully!', 'success');
-    } catch (error: any) {
+    } catch (caught) {
+      const error = apiError(caught);
       console.error(error);
       showNotification(error.response?.data?.message || 'Failed to edit mission.', 'error');
     }
@@ -186,7 +162,8 @@ export default function DepartmentsPage() {
       fetchTasks();
       setDeleteTaskId(null);
       showNotification('Task deleted successfully!', 'success');
-    } catch (error: any) {
+    } catch (caught) {
+      const error = apiError(caught);
       console.error(error);
       showNotification(error.response?.data?.message || 'Failed to delete task.', 'error');
     }
@@ -194,7 +171,7 @@ export default function DepartmentsPage() {
 
   const openEdit = (task: Task) => {
     setSelectedTask(task);
-    setEditTitle(task.title);
+    setEditTitle(task.title || '');
     setEditDescription(task.description);
     setEditDeadline(task.deadline ? new Date(task.deadline).toISOString().split('T')[0] : '');
     setEditHours(task.taskHours?.toString() || '');
@@ -274,17 +251,17 @@ export default function DepartmentsPage() {
         for (const deptTasks of Object.values(groupedTasks)) {
             const match = deptTasks.find(t => (t.taskGroupId && t.taskGroupId === selectedTask.taskGroupId) || t.id === selectedTask.id);
             if (match) {
-                setSelectedTask(match);
+                if (match !== selectedTask) setSelectedTask(match);
                 found = true;
                 break;
             }
         }
         if (!found) setSelectedTask(null);
     }
-  }, [groupedTasks]);
+  }, [groupedTasks, selectedTask]);
 
   const displayedUserGroups = useMemo(() => {
-    let baseGroups = selectedDept === 'All'
+    const baseGroups = selectedDept === 'All'
       ? groupedUsers
       : { [selectedDept]: groupedUsers[selectedDept] || [] };
 
@@ -298,7 +275,7 @@ export default function DepartmentsPage() {
   }, [selectedDept, groupedUsers, selectedTeam]);
 
   const displayedTaskGroups = useMemo(() => {
-    let baseGroups = selectedDept === 'All'
+    const baseGroups = selectedDept === 'All'
       ? groupedTasks
       : { [selectedDept]: groupedTasks[selectedDept] || [] };
 
@@ -322,7 +299,7 @@ export default function DepartmentsPage() {
     allDepartments = ['PR', 'FR', 'Logistics', 'PM'];
   } else if (user?.role === 'Creative Director') {
     allDepartments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
-  } else if (user?.department === 'HR' && user?.position === 'Team Leader' && user?.responsibleDepartments) {
+  } else if (!isHRHead && user?.department === 'HR' && user?.position === 'Team Leader' && user?.responsibleDepartments) {
     allDepartments = user.responsibleDepartments;
   }
 
@@ -357,10 +334,10 @@ export default function DepartmentsPage() {
                 <SelectValue placeholder="FILTER GUILD" />
               </SelectTrigger>
               <SelectContent className="pixel-corners bg-card border-secondary">
-                {(user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
+                {(isHRHead || user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
                   <SelectItem value="All">ALL GUILDS</SelectItem>
                 )}
-                {allDepartments.filter(dept => isHead ? headDepartments.includes(dept) : isHRCoordinator ? coordinatorDepartments.includes(dept) : true).map(dept => {
+                {allDepartments.filter(dept => isHead && !isHRHead ? headDepartments.includes(dept) : isHRCoordinator ? coordinatorDepartments.includes(dept) : true).map(dept => {
                   const shortName = ({
                     'Organization': 'ORG', 'Marketing': 'MKT',
                     'Multi-Media': 'MM', 'Presentation': 'PRES', 'Logistics': 'LOG'
@@ -444,10 +421,10 @@ export default function DepartmentsPage() {
                           <CardTitle 
                             className={cn(
                               "text-xs sm:text-sm font-bold text-white pixel-font break-words leading-relaxed",
-                              canViewHistory && "hover:text-primary cursor-pointer transition-colors"
+                              (canViewHistory && (!isHRHead || member.department === 'HR')) && "hover:text-primary cursor-pointer transition-colors"
                             )}
                             onClick={() => {
-                              if (canViewHistory) {
+                              if (canViewHistory && (!isHRHead || member.department === 'HR')) {
                                 setSelectedMember(member.id);
                                 setIsHistoryOpen(true);
                               }
@@ -473,7 +450,7 @@ export default function DepartmentsPage() {
                         <div className="flex flex-col items-center justify-center pl-4 border-l border-white/5 min-w-[80px]">
                           <span className="text-[10px] text-secondary font-mono mb-1">HOURS</span>
                           <span className="text-xl sm:text-2xl text-primary pixel-font drop-shadow-[0_0_10px_rgba(157,0,255,0.3)]">
-                            {formatMinutesToPseudoDecimal(member.hoursApproved || 0)}
+                            {member.hoursApproved === undefined ? '—' : formatMinutesToPseudoDecimal(member.hoursApproved)}
                           </span>
                         </div>
                       </div>
@@ -487,7 +464,7 @@ export default function DepartmentsPage() {
       )}
 
       {/* ═══════════ MISSIONS TAB ═══════════ */}
-      {!isHead && activeTab === 'missions' && (
+      {activeTab === 'missions' && (
         <div className="space-y-6 pb-8">
           {tasks.length === 0 && (
             <p className="text-white font-mono text-center opacity-50">NO MISSIONS FOUND FOR YOUR DEPARTMENTS...</p>
@@ -591,7 +568,7 @@ export default function DepartmentsPage() {
                         </CardHeader>
 
                         {/* Edit / Delete — only for canManage users */}
-                        {canManage && (
+                        {canManage && (!isHRHead || task.department === 'HR') && (
                           <CardContent className="pt-0">
                             <div className="flex gap-2 border-t border-white/5 pt-3">
                               <Button
@@ -628,6 +605,7 @@ export default function DepartmentsPage() {
         <DialogContent className="bg-card border-2 border-blue-500 pixel-corners max-w-lg shadow-[0_0_30px_rgba(59,130,246,0.3)]">
           <DialogHeader>
             <DialogTitle className="pixel-font text-blue-400 text-sm">📝 EDIT MISSION</DialogTitle>
+            <DialogDescription className="sr-only">Update the selected Mission details and reward.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">

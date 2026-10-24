@@ -1,26 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '@/lib/api';
+import type { Task } from '@/types';
 
 interface TaskNotificationData {
   newTasksCount: number;
   pendingTasksCount: number;
   hasNewTasks: boolean;
   lastChecked: number;
-  refresh: () => Promise<void>;
 }
 
 const STORAGE_KEY = 'lastTaskCheck';
 
-export function useTaskNotifications() {
-  const [notificationData, setNotificationData] = useState<TaskNotificationData>({
-    newTasksCount: 0,
-    pendingTasksCount: 0,
-    hasNewTasks: false,
-    lastChecked: 0,
-    refresh: async () => {},
-  });
-
-  const checkForNewTasks = useCallback(async () => {
+async function loadTaskNotifications(): Promise<TaskNotificationData | undefined> {
     // Only run in browser environment
     if (typeof window === 'undefined') return;
     
@@ -47,17 +38,17 @@ export function useTaskNotifications() {
 
       // Fetch tasks
       console.log('📥 Fetching tasks from API...');
-      const { data: tasks } = await api.get('/tasks');
+      const { data: tasks } = await api.get<Task[]>('/tasks');
       console.log('✅ Fetched tasks:', tasks.length, 'total');
       
       // Filter for pending/rejected tasks (active tasks for member)
-      const activeTasks = tasks.filter((t: any) => 
+      const activeTasks = tasks.filter((t) =>
         ['Pending', 'Rejected'].includes(t.status)
       );
       console.log('📊 Active tasks (Pending/Rejected):', activeTasks.length);
       
       // Count new tasks (created after last check)
-      const newTasks = tasks.filter((t: any) => {
+      const newTasks = tasks.filter((t) => {
         const createdAt = new Date(t.createdAt).getTime();
         return createdAt > lastCheck && t.status === 'Pending';
       });
@@ -68,29 +59,37 @@ export function useTaskNotifications() {
         pendingTasksCount: activeTasks.length,
         hasNewTasks: newTasks.length > 0,
         lastChecked: lastCheck,
-        refresh: checkForNewTasks,
       };
       
       console.log('🔔 Setting notification data:', notificationState);
-      setNotificationData(notificationState);
 
       // Update last checked timestamp
       sessionStorage.setItem(STORAGE_KEY, Date.now().toString());
+      return notificationState;
       
     } catch (error) {
       console.error('❌ Failed to check for new tasks:', error);
     }
+}
+
+export function useTaskNotifications() {
+  const [notificationData, setNotificationData] = useState<TaskNotificationData>({
+    newTasksCount: 0, pendingTasksCount: 0, hasNewTasks: false, lastChecked: 0,
+  });
+  const checkForNewTasks = useCallback(async () => {
+    const next = await loadTaskNotifications();
+    if (next) setNotificationData(next);
   }, []);
 
   useEffect(() => {
-    // Initial check
-    checkForNewTasks();
-    
-    // Poll for new tasks every 30 seconds
-    const interval = setInterval(checkForNewTasks, 30000);
-    
-    return () => clearInterval(interval);
-  }, [checkForNewTasks]);
+    let active = true;
+    const load = () => loadTaskNotifications().then(next => {
+      if (active && next) setNotificationData(next);
+    });
+    void load();
+    const interval = setInterval(load, 30000);
+    return () => { active = false; clearInterval(interval); };
+  }, []);
 
-  return notificationData;
+  return { ...notificationData, refresh: checkForNewTasks };
 }

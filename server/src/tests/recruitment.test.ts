@@ -43,7 +43,7 @@ describe('Recruitment mission fidelity',()=>{
   });
   test('matching teams and Team Leader positions remain eligible',async()=>{
     const db=mockSupabase({profiles:[],tasks:[template('frontend',false,{team:'Frontend',target_position:'Team Leader'})]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-    await invoke(createUser,profile(),{...body,team:'Frontend',position:'Team Leader',responsibleDepartments:['IT']});
+    await invoke(createUser,profile('caller',{role:'super_admin'}),{...body,team:'Frontend',position:'Team Leader',responsibleDepartments:['IT']});
     expect(db.tables.tasks.filter(t=>t.assigned_to==='new-user')).toHaveLength(1);
   });
   test.each(['select','insert'] as const)('does not report successful recruitment when template %s fails',async action=>{

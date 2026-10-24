@@ -1,0 +1,106 @@
+{
+  "startedAt": "2026-10-24T17:54:46.580Z",
+  "localOnly": true,
+  "productionConnections": 0,
+  "components": [
+    {
+      "file": "operations/gap32-stabilization/2026-10-19/atomic-task-status.proposal.sql",
+      "sha256": "8c428d0f9844b1e639353412896a510a76cd29ca52d58f7bac8343d6d3586d64"
+    },
+    {
+      "file": "operations/gap32-final/2026-10-19/mission-group-atomic.proposal.sql",
+      "sha256": "810973bf8e652cf2d97656802295016ff3018c869f235a68ba4c66ed37a9cf3b"
+    },
+    {
+      "file": "operations/gap32-final/2026-10-19/aggregate-locking.proposal.sql",
+      "sha256": "4c26ee88f68a67ce7503f77755e0431eea2b36131ada7b1ac19c47499e9ffd24"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/hours-atomic.proposal.sql",
+      "sha256": "cc31f7b156fdb0648d0c7bf6d7f4600fd773b0e60838c410dc901b0ecfa7f52d"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/recruitment-saga.proposal.sql",
+      "sha256": "ae744fd7edfa7abc21ec7852701eb69215ec5ad259783abd7480dc7037a7ac88"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/admin-repair-atomic.proposal.sql",
+      "sha256": "63a8bdbce9849438202ae7e1ceb02393b0dd81387ec51e36d5e295ef96c6c89b"
+    },
+    {
+      "file": "operations/master-stabilization-e2e/2026-10-19/direct-access.proposal.sql",
+      "sha256": "0fbf664de496eb602c0bd50ac0908ed069bba728b939fef33c355f4f55101564"
+    },
+    {
+      "file": "operations/final-master-stabilization/2026-10-24/recalculate-hours.proposal.sql",
+      "sha256": "33878e8f99a5256d220e8ecaf00ecbf1a300a0b3f400e8609d922fba771db3b8"
+    },
+    {
+      "file": "operations/final-master-stabilization/2026-10-24/api-only-security.proposal.sql",
+      "sha256": "c43631c89bda97fc33d2e6a0cf3eb80dace9e09c78feeb6ecdb8161536027feb"
+    }
+  ],
+  "verification": {
+    "functions": [
+      {
+        "name": "apply_task_delete_atomic",
+        "match": true
+      },
+      {
+        "name": "apply_task_edit_atomic",
+        "match": true
+      },
+      {
+        "name": "apply_task_status_atomic",
+        "match": true
+      },
+      {
+        "name": "finalize_recruitment_operation",
+        "match": true
+      },
+      {
+        "name": "mutate_hour_log_atomic",
+        "match": true
+      },
+      {
+        "name": "recalculate_hours_atomic",
+        "match": true
+      },
+      {
+        "name": "repair_task_hour_logs_atomic",
+        "match": true
+      },
+      {
+        "name": "reserve_recruitment_operation",
+        "match": true
+      },
+      {
+        "name": "sync_single_user_aggregates",
+        "match": true
+      }
+    ],
+    "tables": true,
+    "policies": true,
+    "allRoutines": true,
+    "defaults": true,
+    "emptyJournal": true,
+    "pass": true
+  },
+  "helper": {
+    "name": "sync_hour_log_aggregates",
+    "owner": "postgres",
+    "config": [
+      "search_path=public"
+    ],
+    "signature": "",
+    "anon_execute": false,
+    "definition_md5": "c972bc432e6524c54f02f62445ecf452",
+    "service_execute": true,
+    "security_definer": true,
+    "authenticated_execute": false
+  },
+  "existingDataUnchanged": true,
+  "existingTablesVerified": 44,
+  "pass": true,
+  "completedAt": "2026-10-24T17:55:06.866Z"
+}

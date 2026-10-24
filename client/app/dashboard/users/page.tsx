@@ -1,19 +1,21 @@
 "use client";
 
 // Import hooks and API
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { apiError } from '@/lib/apiError';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
+import type { User } from '@/types';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 // Import UI Components from shadcn and lucide icons
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Trash2, UserPlus, AlertTriangle, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useNotification } from '@/components/ui/notification';
 
@@ -21,19 +23,44 @@ import { useNotification } from '@/components/ui/notification';
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
 
+// Mirror existing recruitment department predicates, independently of roster reads.
+function recruitmentDepartments(user: User | null): string[] {
+  const all = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
+  const nonHR = all.filter(department => department !== 'HR');
+  if (user?.role === 'super_admin') return all;
+  if (user?.department !== 'HR') return [];
+  if (['Head', 'Vice Head'].includes(user.role)) return ['HR'];
+  const responsibilities = user.responsibleDepartments || [];
+  const titleDepartment = user.title?.split(' - ')[1];
+  if (user.role === 'Member' && user.title?.startsWith('HR Coordinator')) {
+    const scope = user.position === 'Team Leader' && responsibilities.length
+      ? responsibilities : titleDepartment ? [titleDepartment] : responsibilities;
+    return scope.length && scope.every(department => nonHR.includes(department)) ? scope : [];
+  }
+  if (user.position === 'Team Leader' && responsibilities.length) {
+    return responsibilities.filter(department => nonHR.includes(department));
+  }
+  if (user.role === 'HR') {
+    return user.title?.startsWith('HR Coordinator') && titleDepartment
+      ? nonHR.filter(department => department === titleDepartment) : nonHR;
+  }
+  return [];
+}
+
 // Define UsersPage Component (Squad Management)
 export default function UsersPage() {
   const router = useRouter();
   const { showNotification, showAlert } = useNotification();
   
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const recruitmentOperation = useRef<{ key: string; fingerprint: string } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [nameFilter, setNameFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('ALL');
-  const [warningTarget, setWarningTarget] = useState<any>(null);
+  const [warningTarget, setWarningTarget] = useState<User | null>(null);
   const [warningReason, setWarningReason] = useState('');
   const [teamFilter, setTeamFilter] = useState('ALL');
 
@@ -61,7 +88,7 @@ export default function UsersPage() {
   const fetchUsers = async () => {
     try {
       // GET /users
-      const { data } = await api.get('/users');
+      const { data } = await api.get<User[]>('/users');
       setUsers(data);
     } catch (error) {
       console.error(error);
@@ -87,8 +114,8 @@ export default function UsersPage() {
         return;
     }
 
-    fetchUsers();
-    api.get('/auth/me').then(res => {
+    api.get<User>('/auth/me').then(res => {
+      void fetchUsers();
       const freshUserData = res.data;
       setCurrentUser(freshUserData);
       
@@ -104,33 +131,11 @@ export default function UsersPage() {
     }).catch(console.error);
   }, [router]);
 
-  // Reset team filter when department changes
-  useEffect(() => {
-    setTeamFilter('ALL');
-  }, [deptFilter]);
-
-  // Effect to reset form and set defaults when Modal opens
-  useEffect(() => {
-     if (isOpen) {
-         // Check HR Roles (Head or Vice Head)
-         const isHRHead = (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR';
-         // Check HR Coordinator
-         const isHRCoordinator = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator');
-         const isTeamLeader = currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
-         
-         let defaultDept = 'IT';
-         if (isHRHead) defaultDept = 'HR';
-         else if (isTeamLeader) {
-             defaultDept = currentUser?.responsibleDepartments?.[0] || 'IT';
-         }
-         else if (isHRCoordinator) {
-             // Parse department from title "HR Coordinator - [Dept]"
-             const coordDept = currentUser?.title?.split(' - ')[1];
-             if (coordDept) defaultDept = coordDept;
-         } else if (currentUser?.department) {
-             // Fallback to user department (e.g. Head of IT -> IT)
-             defaultDept = currentUser.department;
-         }
+  // Initialize a fresh form on opening, without wiping an in-progress form
+  // when a background profile refresh completes.
+  const changeRecruitDialog = (open: boolean) => {
+     if (open) {
+         const defaultDept = recruitmentDepartments(currentUser)[0] || '';
 
          setFormData({
              name: '',
@@ -145,12 +150,18 @@ export default function UsersPage() {
              responsibleDepartments: []
          });
      }
-  }, [isOpen, currentUser]);
+     setIsOpen(open);
+  };
 
   // ⚡ PERFORMANCE: Memoize filtered list to prevent unnecessary calculations on every re-render
   const isTeamLeader = currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
+  const isHRHead = currentUser?.role === 'Head' && currentUser?.department === 'HR';
+  const ordinaryRecruiter = currentUser?.role !== 'super_admin' && currentUser?.department === 'HR' &&
+    (['Head', 'Vice Head', 'HR'].includes(currentUser?.role || '') || currentUser?.position === 'Team Leader' ||
+      (currentUser?.role === 'Member' && currentUser?.title?.startsWith('HR Coordinator')));
   const isDirector = currentUser?.role === 'Operation Director' || currentUser?.role === 'Creative Director';
   const isHRCoordinator = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator');
+  const recruitDepartments = recruitmentDepartments(currentUser);
 
   const filteredUsers = useMemo(() => {
     return users
@@ -176,7 +187,8 @@ export default function UsersPage() {
 
           showNotification(`USER WARNED: ${warningTarget.name}`, 'success');
           setWarningReason('');
-      } catch (err: any) {
+      } catch (caught) {
+      const err = apiError(caught);
           console.error(err);
           const msg = err.response?.data?.message || "Failed to issue warning.";
           showNotification(`WARNING ERROR: ${msg}`, 'error');
@@ -195,7 +207,8 @@ export default function UsersPage() {
           setUsers(updatedUsers);
 
           showNotification(`WARNING REMOVED`, 'success');
-      } catch (err: any) {
+      } catch (caught) {
+      const err = apiError(caught);
           console.error(err);
           const msg = err.response?.data?.message || "Failed to delete warning.";
           showNotification(`ERROR: ${msg}`, 'error');
@@ -221,7 +234,7 @@ export default function UsersPage() {
     try {
       // POST to /users with form data
       const fullEmail = `${formData.email.trim().toLowerCase()}@enactus.com`;
-      let payload: any = { ...formData, email: fullEmail };
+      const payload = { ...formData, email: fullEmail };
       
       // LOGIC: If Creating HR Member and Responsibility is set
       if (formData.department === 'HR' && formData.role !== 'Head' && formData.hrResponsibility) {
@@ -237,31 +250,32 @@ export default function UsersPage() {
       if (formData.team === 'Script Writing') payload.title = 'Script Writer';
       if (formData.team === 'Presentation' && formData.department === 'Presentation') payload.title = 'Presenter';
 
-      // HR Head or Vice Head must assign responsibility when creating HR Coordinators (position: Member)
-      // Team Leaders use responsibleDepartments instead, so this validation doesn't apply to them
-      if ((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR' && formData.department === 'HR' && formData.position === 'Member' && !formData.hrResponsibility && formData.role !== 'Head') {
-         showAlert("YOU MUST ASSIGN A RESPONSIBILITY TO THIS NEW HR COORDINATOR.", 'warning');
-         return;
-      }
-
+      // Leadership positions are provisioned through super_admin.
       // Validate Team Leaders have at least one responsible department
       if (formData.department === 'HR' && formData.position === 'Team Leader' && (!formData.responsibleDepartments || formData.responsibleDepartments.length === 0)) {
          showAlert("TEAM LEADERS MUST BE ASSIGNED AT LEAST ONE DEPARTMENT.", 'warning');
          return;
       }
 
-      await api.post('/users', payload);
+      // Keep one retry identity for the same form; never replay assignment copies.
+      const fingerprint = JSON.stringify({ ...payload, password: undefined });
+      if (!recruitmentOperation.current || recruitmentOperation.current.fingerprint !== fingerprint) {
+        recruitmentOperation.current = { key: crypto.randomUUID(), fingerprint };
+      }
+      await api.post('/users', payload, { headers: { 'X-Recruitment-Operation': recruitmentOperation.current.key } });
+      recruitmentOperation.current = null;
 
       setIsOpen(false);
       fetchUsers();
       showNotification('USER RECRUITED SUCCESSFULLY!', 'success');
-    } catch (error: any) {
-      console.error(error);
-
+    } catch (caught) {
+      const error = apiError(caught);
       const respData = error.response?.data;
+      // Axios errors can carry the recruitment password and bearer header.
+      console.error('Recruitment request failed', { status: error.response?.status, code: error.code });
       // If the server returned field-level validation errors (400), format them clearly
       if (respData?.errors && Array.isArray(respData.errors) && respData.errors.length > 0) {
-        const fieldErrors = respData.errors.map((e: any) => `${e.field ? e.field + ': ' : ''}${e.message}`).join(' | ');
+        const fieldErrors = respData.errors.map((e) => `${e.field ? e.field + ': ' : ''}${e.message}`).join(' | ');
         showNotification(`RECRUIT ERROR: ${fieldErrors}`, 'error');
       } else {
         // For 500 errors, show the actual Supabase/server error (stored in respData.error)
@@ -279,7 +293,8 @@ export default function UsersPage() {
       fetchUsers();
       setDeleteId(null);
       showNotification('USER DELETED SUCCESSFULLY', 'success');
-    } catch (error: any) {
+    } catch (caught) {
+      const error = apiError(caught);
       console.error(error);
       const msg = error.response?.data?.message || "Delete failed";
       showNotification(`DELETE ERROR: ${msg}`, 'error');
@@ -293,7 +308,7 @@ export default function UsersPage() {
         
         {/* Add Member Dialog (Modal) - ONLY HR can recruit */}
         {(() => {
-          const isHR = (currentUser?.department === 'HR' || currentUser?.role === 'super_admin') && 
+          const isHR = (currentUser?.department === 'HR' || currentUser?.role === 'super_admin') &&
                       (currentUser?.role === 'Head' || 
                        currentUser?.role === 'Vice Head' || 
                        currentUser?.role === 'HR' ||
@@ -303,7 +318,7 @@ export default function UsersPage() {
           if (!isHR) return null; // Directors and other roles cannot recruit
           
           return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={changeRecruitDialog}>
           <DialogTrigger asChild>
             <Button className="w-full md:w-auto bg-secondary text-secondary-foreground hover:bg-yellow-500 pixel-corners pixel-font">
               <UserPlus className="mr-2 h-4 w-4" />
@@ -313,6 +328,7 @@ export default function UsersPage() {
           <DialogContent className="pixel-corners border-2 border-primary bg-card max-w-md md:max-w-2xl overflow-y-auto max-h-[95vh]">
         <DialogHeader>
           <DialogTitle className="pixel-font text-primary">NEW PLAYER ENTRY</DialogTitle>
+          <DialogDescription className="sr-only">Enter the new account details and its authorized department.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
           <div className="space-y-2 md:col-span-2">
@@ -343,19 +359,17 @@ export default function UsersPage() {
             <Select 
                 onValueChange={v => setFormData({...formData, role: v})} 
                 defaultValue={formData.role}
-                disabled={
-                    ((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') ||
-                    (currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator'))
-                }
+                disabled={ordinaryRecruiter}
             >
               <SelectTrigger className="pixel-corners border-primary bg-background/50 h-9"><SelectValue /></SelectTrigger>
               <SelectContent className="pixel-corners border-primary bg-card">
                 <SelectItem value="Member">Member</SelectItem>
-                {!((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') && (
+                {!ordinaryRecruiter && (
                     <>
                         <SelectItem value="Vice Head">Vice Head</SelectItem>
                         <SelectItem value="Head">Head</SelectItem>
                         <SelectItem value="HR">HR</SelectItem>
+                        {currentUser?.role === 'super_admin' && ['General President', 'Vice President', 'Operation Director', 'Creative Director'].map(role => <SelectItem key={role} value={role}>{role}</SelectItem>)}
                     </>
                 )}
               </SelectContent>
@@ -366,32 +380,19 @@ export default function UsersPage() {
             <Label className="pixel-font text-xs">DEPARTMENT</Label>
             <Select 
                 onValueChange={v => setFormData({...formData, department: v})} 
-                defaultValue={formData.department}
-                disabled={
-                    ((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') ||
-                    (currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator'))
-                    // Don't disable for Team Leader, let them select from responsible departments
-                }
+                value={formData.department}
+                disabled={recruitDepartments.length <= 1}
             >
               <SelectTrigger className="pixel-corners border-primary bg-background/50 h-9"><SelectValue /></SelectTrigger>
               <SelectContent className="pixel-corners border-primary bg-card">
-                {(() => {
-                   const isTeamLeader = currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
-                   let departments = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
-                   
-                   if (isTeamLeader && currentUser?.responsibleDepartments) {
-                       departments = currentUser.responsibleDepartments;
-                   }
-                   
-                   return departments.map(d => (
+                {recruitDepartments.map(d => (
                      <SelectItem key={d} value={d}>{d}</SelectItem>
-                   ));
-                })()}
+                ))}
               </SelectContent>
             </Select>
           </div>
           
-          {formData.department === 'HR' && (
+          {formData.department === 'HR' && !ordinaryRecruiter && (
             <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
               <Label className="pixel-font text-xs text-secondary">POSITION</Label>
               <Select 
@@ -511,8 +512,8 @@ export default function UsersPage() {
              </div>
            )}
 
-           {formData.department === 'HR' && formData.position === 'Member' && 
-            currentUser && ['Head', 'Vice Head', 'General President', 'Vice President'].includes(currentUser.role) && 
+           {!ordinaryRecruiter && formData.department === 'HR' && formData.position === 'Member' &&
+            currentUser && ['Head', 'Vice Head', 'General President', 'Vice President'].includes(currentUser.role) &&
             currentUser.department === 'HR' && (
               <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
                 <Label className="pixel-font text-xs text-yellow-400">ASSIGN RESPONSIBILITY</Label>
@@ -528,7 +529,8 @@ export default function UsersPage() {
            )}
 
           <div className="md:col-span-2 pt-2">
-            <Button onClick={handleCreate} className="w-full pixel-corners pixel-font py-6">CONFIRM RECRUIT</Button>
+            {!recruitDepartments.length && <p className="text-xs text-yellow-400 mb-2">No authorized recruitment department is assigned.</p>}
+            <Button onClick={handleCreate} disabled={!recruitDepartments.includes(formData.department)} className="w-full pixel-corners pixel-font py-6">CONFIRM RECRUIT</Button>
           </div>
         </div>
       </DialogContent>
@@ -541,6 +543,7 @@ export default function UsersPage() {
           <DialogContent className="pixel-corners border-2 border-destructive bg-card max-w-sm text-center">
             <DialogHeader>
               <DialogTitle className="pixel-font text-destructive text-xl animate-pulse">WARNING!</DialogTitle>
+              <DialogDescription className="sr-only">Review the recruitment validation warning.</DialogDescription>
             </DialogHeader>
             <div className="py-4 text-white/80 font-mono text-sm">
               <p>DELETE THIS PLAYER?</p>
@@ -575,13 +578,13 @@ export default function UsersPage() {
               departments = ['PR', 'FR', 'Logistics', 'PM'];
             } else if (currentUser?.role === 'Creative Director') {
               departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
-            } else if (isTeamLeader && currentUser?.responsibleDepartments) {
+            } else if (!isHRHead && isTeamLeader && currentUser?.responsibleDepartments) {
               departments = currentUser.responsibleDepartments;
             } else if (isHRCoordinator) {
               const parts = currentUser.title ? currentUser.title.split(' - ') : [];
               const dept = parts.length > 1 ? parts[1].trim() : null;
               if (dept) departments = [dept];
-            } else if ((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head' || (currentUser?.role === 'HR' && currentUser?.department !== 'HR')) && currentUser?.department) {
+            } else if (!isHRHead && (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head' || (currentUser?.role === 'HR' && currentUser?.department !== 'HR')) && currentUser?.department) {
               // Direct Heads and department-specific HR Roles
               departments = [currentUser?.department];
             }
@@ -590,13 +593,13 @@ export default function UsersPage() {
             if (departments.length <= 1) return null;
             
             return (
-              <Select onValueChange={setDeptFilter} defaultValue="ALL">
+              <Select onValueChange={value => { setDeptFilter(value); setTeamFilter('ALL'); }} defaultValue="ALL">
                  <SelectTrigger className="md:w-48 pixel-corners bg-background/50 border-primary/50">
                      <SelectValue placeholder="FILTER DEPT" />
                  </SelectTrigger>
                  <SelectContent className="pixel-corners bg-card border-primary">
                      {/* Only show "ALL DEPTS" for users who can see all departments */}
-                     {(currentUser?.role === 'HR' || currentUser?.role === 'General President' || currentUser?.role === 'Vice President' || currentUser?.role === 'super_admin') && (
+                     {(isHRHead || currentUser?.role === 'HR' || currentUser?.role === 'General President' || currentUser?.role === 'Vice President' || currentUser?.role === 'super_admin') && (
                        <SelectItem value="ALL">ALL DEPTS</SelectItem>
                      )}
                      {departments.map(d => (
@@ -733,7 +736,7 @@ export default function UsersPage() {
                     </TableCell>
                   )}
                   <TableCell><Badge variant="outline" className="pixel-corners border-accent text-accent">{u.department}</Badge></TableCell>
-                  <TableCell className="text-white pixel-font">{formatMinutesToPseudoDecimal(u.hoursApproved || 0)} HRS</TableCell>
+                  <TableCell className="text-white pixel-font">{u.hoursApproved === undefined ? '—' : `${formatMinutesToPseudoDecimal(u.hoursApproved)} HRS`}</TableCell>
                   <TableCell className="text-right flex items-center justify-end gap-2">
                     {/* Warning Button - HR department only */}
                     {/* HR Head/Vice Head: Can only warn HR members */}
@@ -808,9 +811,9 @@ export default function UsersPage() {
                     })()}
 
                     {/* Delete Button */}
-                    <Button variant="ghost" size="sm" onClick={() => setDeleteId(u.id)} className="text-destructive hover:text-white hover:bg-destructive pixel-corners">
+                    {(!isHRHead || u.department === 'HR') && <Button variant="ghost" size="sm" onClick={() => setDeleteId(u.id)} className="text-destructive hover:text-white hover:bg-destructive pixel-corners">
                       <Trash2 className="h-4 w-4" />
-                    </Button>
+                    </Button>}
                   </TableCell>
                 </TableRow>
               ))}
@@ -828,6 +831,7 @@ export default function UsersPage() {
                       <AlertTriangle className="w-5 h-5 animate-pulse" />
                       ISSUE WARNING
                   </DialogTitle>
+                  <DialogDescription className="sr-only">Review existing warnings or record a new warning for this member.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
                   <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 pixel-corners text-sm text-yellow-200 font-mono">
@@ -839,7 +843,7 @@ export default function UsersPage() {
                     <div className="space-y-2">
                       <Label className="pixel-font text-[10px] text-yellow-500/70">EXISTING WARNINGS</Label>
                       <div className="max-h-32 overflow-y-auto space-y-2 pr-1">
-                        {warningTarget.warnings.map((w: any, idx: number) => (
+                        {warningTarget.warnings.map((w, idx: number) => (
                           <div key={idx} className="bg-black/40 border border-yellow-500/20 p-2 pixel-corners flex justify-between items-start gap-2">
                             <div className="flex-1">
                               <p className="text-[10px] text-white/90 leading-tight font-mono">{w.reason}</p>

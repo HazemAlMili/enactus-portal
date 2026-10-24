@@ -7,6 +7,42 @@ import { createClient } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 
+const invalidRecoveryLink = 'This recovery link is invalid or expired. Request a new link.';
+
+type ResetAuth = {
+  initialize(): Promise<{ error: unknown }>;
+  getSession(): Promise<{ data: { session: unknown }; error: unknown }>;
+  setSession(tokens: { access_token: string; refresh_token: string }): Promise<{
+    data: { session: unknown }; error: unknown;
+  }>;
+};
+
+async function establishResetSession(auth: ResetAuth, callback: URL): Promise<boolean> {
+  const fragment = new URLSearchParams(callback.hash.slice(1));
+  const hasCallback = ['access_token', 'refresh_token', 'type', 'error', 'error_description']
+    .some(key => fragment.has(key));
+  if (callback.searchParams.has('error') || callback.searchParams.has('error_description')) {
+    throw new Error(invalidRecoveryLink);
+  }
+  if (hasCallback) {
+    const access = fragment.get('access_token');
+    const refresh = fragment.get('refresh_token');
+    if (fragment.get('type') !== 'recovery' || !access || !refresh || fragment.has('error') || fragment.has('error_description')) {
+      throw new Error(invalidRecoveryLink);
+    }
+    // The SSR client uses PKCE globally; explicitly import verified recovery fragments.
+    const imported = await auth.setSession({ access_token: access, refresh_token: refresh });
+    if (imported.error || !imported.data.session) throw new Error(invalidRecoveryLink);
+    return true;
+  }
+
+  const initialized = await auth.initialize();
+  if (initialized.error) throw new Error(invalidRecoveryLink);
+  const current = await auth.getSession();
+  if (current.error || !current.data.session) throw new Error(invalidRecoveryLink);
+  return false;
+}
+
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -28,17 +64,26 @@ export default function ResetPasswordPage() {
     }
 
     setStatus('loading');
-    const supabase = createClient();
-
-    // Supabase automatically reads the recovery token from the URL hash
-    const { error: updateError } = await supabase.auth.updateUser({ password });
-
-    if (updateError) {
-      setError(updateError.message);
-      setStatus('error');
-    } else {
+    try {
+      const callback = new URL(window.location.href);
+      const supabase = createClient();
+      const importedFragment = await establishResetSession(supabase.auth, callback);
+      if (importedFragment) {
+        window.history.replaceState(window.history.state, '', callback.pathname + callback.search);
+      }
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) {
+        setError(updateError.message);
+        setStatus('error');
+        return;
+      }
       setStatus('success');
       setTimeout(() => router.push('/dashboard'), 2000);
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message === invalidRecoveryLink
+        ? invalidRecoveryLink
+        : 'Unable to reset your password. Please try again.');
+      setStatus('error');
     }
   };
 

@@ -59,7 +59,7 @@ describe('Health warm reports actual query failures',()=>{
 });
 describe('Password request type validity',()=>{
  test.each([12345678,{length:8},['valid-looking']])('rejects a non-string without Auth mutation',async newPassword=>{const db=mockSupabase();(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(changePassword,profile(),{newPassword})).statusCode).toBe(400);expect(db.auth.admin.updateUserById).not.toHaveBeenCalled();});
- test('keeps a valid existing password request compatible',async()=>{const db=mockSupabase();(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(changePassword,profile(),{newPassword:'fixture-password'})).body).toEqual({message:'Password changed successfully',success:true});expect(db.auth.admin.updateUserById).toHaveBeenCalledWith('caller',{password:'fixture-password'});});
+ test('approved P3 requires the existing-current-password field before any mutation',async()=>{const db=mockSupabase();(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(changePassword,profile(),{newPassword:'fixture-password'})).statusCode).toBe(400);expect(db.auth.admin.updateUserById.mock.calls.length).toBe(0);});
 });
 describe('Approved hour exit bookkeeping',()=>{
  test.each([undefined,'Other',{}])('rejects malformed status before reward writes',async status=>{

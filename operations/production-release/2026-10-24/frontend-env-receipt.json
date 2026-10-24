@@ -1,0 +1,33 @@
+{
+  "startedAt": "2026-10-24T17:59:25.678Z",
+  "project": "enactus-portal",
+  "productionOnly": true,
+  "backendVariablesModified": false,
+  "privilegedValuesDecrypted": false,
+  "changes": [
+    {
+      "key": "SUPABASE_DB_URL",
+      "from": [
+        "preview",
+        "production"
+      ],
+      "to": [
+        "preview"
+      ]
+    },
+    {
+      "key": "SUPABASE_SERVICE_ROLE_KEY",
+      "from": [
+        "preview",
+        "production"
+      ],
+      "to": [
+        "preview"
+      ]
+    }
+  ],
+  "productionCopiesAbsent": true,
+  "otherMetadataUnchanged": true,
+  "pass": true,
+  "completedAt": "2026-10-24T17:59:36.168Z"
+}

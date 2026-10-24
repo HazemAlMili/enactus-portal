@@ -1,37 +1,47 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore, useRef } from "react";
+import Image from 'next/image';
+
+const subscribe = () => () => {};
+const welcomeShown = () => sessionStorage.getItem('hasShownWelcome') !== null;
 
 interface WelcomeScreenProps {
   onComplete?: () => void;
 }
 
 const WelcomeScreen = ({ onComplete }: WelcomeScreenProps) => {
-  const [isVisible, setIsVisible] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const hasShownWelcome = useSyncExternalStore(subscribe, welcomeShown, () => true);
+  const completed = useRef(false);
 
   useEffect(() => {
+    const finish = () => {
+      if (!completed.current) {
+        completed.current = true;
+        onComplete?.();
+      }
+    };
     // ⚡ STRICT SESSION CHECK: only show on fresh entry
-    const hasShownWelcome = sessionStorage.getItem("hasShownWelcome");
     if (hasShownWelcome) {
-      if (onComplete) onComplete();
+      finish();
       return;
     }
 
     // Show it and start the timer
-    setIsVisible(true);
     const timer = setTimeout(() => {
       setIsVisible(false);
       sessionStorage.setItem("hasShownWelcome", "true");
-      if (onComplete) onComplete();
+      finish();
     }, 1700); // Reduced to 1 seconds for a faster transition
 
     return () => clearTimeout(timer);
-  }, [onComplete]);
+  }, [onComplete, hasShownWelcome]);
 
   return (
     <AnimatePresence>
-      {isVisible && (
+      {!hasShownWelcome && isVisible && (
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ 
@@ -61,7 +71,7 @@ const WelcomeScreen = ({ onComplete }: WelcomeScreenProps) => {
             <div className="relative w-64 h-64 flex items-center justify-center">
               {/* Subtle glow behind logo */}
               <div className="absolute inset-0 bg-secondary/5 blur-2xl rounded-full" />
-              <img 
+              <Image unoptimized loading="eager" width={256} height={256}
                 src="/logo.png"  
                 alt="Enactus Logo" 
                 className="w-full h-full object-contain relative z-10 drop-shadow-[0_0_20px_rgba(255,204,0,0.4)]"

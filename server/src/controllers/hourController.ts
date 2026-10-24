@@ -3,6 +3,8 @@
 
 import { Request, Response } from 'express';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
+import { fitsHourLogStorage } from '../lib/hourAmount';
+import { isInOrganizationalScope } from '../lib/organizationalScope';
 
 /**
  * POST /api/hours
@@ -23,6 +25,9 @@ export const submitHours = async (req: Request, res: Response) => {
     if (finalAmount === 0) {
       return res.status(400).json({ message: 'Amount must be at least one minute in magnitude.' });
     }
+    if (!fitsHourLogStorage(finalAmount)) {
+      return res.status(400).json({ message: 'Rounded amount exceeds hour log storage capacity (9999 minutes in magnitude).' });
+    }
 
     const logData: any = {
       amount: finalAmount,
@@ -38,6 +43,9 @@ export const submitHours = async (req: Request, res: Response) => {
       // Isolation check
       if (targetUser && currentUser.is_test !== targetUser.is_test) {
         return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
+      }
+      if (!targetUser || !isInOrganizationalScope(currentUser, targetUser)) {
+        return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
       }
       // HR department restriction — allow Heads, GP, VP, HR role, and HR Coordinators/TLs assigned to HR dept
       if (targetUser && targetUser.department === 'HR') {
@@ -66,17 +74,6 @@ export const submitHours = async (req: Request, res: Response) => {
       logData.status = 'Approved';
       logData.approved_by = currentUser.id;
 
-      // Update target user stats (support deduction via negative amount, clamped to 0)
-      if (targetUser) {
-        const newHours = Math.max(0, Number(targetUser.hours_approved || 0) + finalAmount);
-        const newPoints = Math.max(0, Number(targetUser.points || 0) + Math.round((finalAmount / 60) * 10));
-        
-        const { error: statsError } = await supabase.from('profiles').update({
-          hours_approved: newHours,
-          points: newPoints,
-        }).eq('id', targetUserId);
-        if (statsError) throw statsError;
-      }
     } else {
       logData.user_id = currentUser.id;
 
@@ -85,21 +82,14 @@ export const submitHours = async (req: Request, res: Response) => {
         logData.status = 'Approved';
         logData.approved_by = currentUser.id;
         
-        const newHours = Math.max(0, Number(currentUser.hours_approved || 0) + finalAmount);
-        const newPoints = Math.max(0, Number(currentUser.points || 0) + Math.round((finalAmount / 60) * 10));
-
-        // Update own stats (clamped to 0)
-        const { error: statsError } = await supabase.from('profiles').update({
-          hours_approved: newHours,
-          points: newPoints,
-        }).eq('id', currentUser.id);
-        if (statsError) throw statsError;
       } else {
         logData.status = 'Pending';
       }
     }
 
-    const { data: hourLog, error } = await supabase.from('hour_logs').insert(logData).select().single();
+    const { data: hourLog, error } = await supabase.rpc('mutate_hour_log_atomic', {
+      p_operation: 'create', p_log: logData, p_expected: null,
+    });
     if (error) throw error;
 
     res.status(201).json(hourLog);
@@ -236,6 +226,13 @@ export const updateHourStatus = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
 
+    const { data: scopeTarget, error: scopeError } = await supabase.from('profiles').select('*').eq('id', log.user_id).maybeSingle();
+    if (scopeError) throw scopeError;
+    if (!scopeTarget) return res.status(404).json({ message: 'User not found' });
+    if (!isInOrganizationalScope(currentUser, scopeTarget)) {
+      return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
+    }
+
     // Permission check
     const isHRMember = currentUser.department === 'HR' && currentUser.role === 'Member';
 
@@ -258,43 +255,9 @@ export const updateHourStatus = async (req: Request, res: Response) => {
     if (!['Pending', 'Approved', 'Rejected'].includes(status)) {
       return res.status(400).json({ message: 'Invalid hour log status.' });
     }
-    const updateData: any = { status };
-
-    if (status === 'Approved' && log.status !== 'Approved') {
-      updateData.approved_by = currentUser.id;
-      const { data: profile, error: profileFetchError } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
-      if (profileFetchError) throw profileFetchError;
-      if (profile) {
-        const newHours = Math.max(0, Number(profile.hours_approved || 0) + Number(log.amount));
-        const newPoints = Math.max(0, Number(profile.points || 0) + Math.round((Number(log.amount) / 60) * 10));
-        
-        const { error: profileError } = await supabase.from('profiles').update({
-          hours_approved: newHours,
-          points: newPoints,
-        }).eq('id', log.user_id);
-        if (profileError) throw profileError;
-      }
-    } else if (status !== 'Approved' && log.status === 'Approved') {
-      const { data: profile, error: profileFetchError } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
-      if (profileFetchError) throw profileFetchError;
-      if (profile) {
-        const newHours = Math.max(0, Number(profile.hours_approved || 0) - Number(log.amount));
-        const newPoints = Math.max(0, Number(profile.points || 0) - Math.round((Number(log.amount) / 60) * 10));
-        
-        const { error: profileError } = await supabase.from('profiles').update({
-          hours_approved: newHours,
-          points: newPoints,
-        }).eq('id', log.user_id);
-        if (profileError) throw profileError;
-      }
-    }
-
-    const { data: updated, error: updateError } = await supabase
-      .from('hour_logs')
-      .update(updateData)
-      .eq('id', req.params.id)
-      .select()
-      .single();
+    const { data: updated, error: updateError } = await supabase.rpc('mutate_hour_log_atomic', {
+      p_operation: 'status', p_log: { status, approved_by: currentUser.id }, p_expected: log,
+    });
 
     if (updateError) throw updateError;
     res.json(updated);
@@ -331,21 +294,16 @@ export const deleteHourLog = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
 
-    // 3. If approved, decrement the user's total hours/points
-    if (log.status === 'Approved') {
-      const { data: profile, error: profileFetchError } = await supabase.from('profiles').select('hours_approved, points').eq('id', log.user_id).single();
-      if (profileFetchError) throw profileFetchError;
-      if (profile) {
-        const { error: profileError } = await supabase.from('profiles').update({
-          hours_approved: Math.max(0, Number(profile.hours_approved || 0) - Number(log.amount)),
-          points: Math.max(0, Number(profile.points || 0) - Math.round((Number(log.amount) / 60) * 10)),
-        }).eq('id', log.user_id);
-        if (profileError) throw profileError;
-      }
+    const { data: scopeTarget, error: scopeError } = await supabase.from('profiles').select('*').eq('id', log.user_id).maybeSingle();
+    if (scopeError) throw scopeError;
+    if (!scopeTarget) return res.status(404).json({ message: 'User not found' });
+    if (!isInOrganizationalScope(currentUser, scopeTarget)) {
+      return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
     }
 
-    // 4. Delete the log
-    const { error: deleteError } = await supabase.from('hour_logs').delete().eq('id', logId);
+    const { error: deleteError } = await supabase.rpc('mutate_hour_log_atomic', {
+      p_operation: 'delete', p_log: {}, p_expected: log,
+    });
     if (deleteError) throw deleteError;
 
     res.json({ message: 'Hour log deleted successfully' });
@@ -375,7 +333,7 @@ export const recalculateUserHours = async (req: Request, res: Response) => {
     }
 
     const { data: targetUser, error: targetError } = await supabase
-      .from('profiles').select('is_test').eq('id', userId).maybeSingle();
+      .from('profiles').select('*').eq('id', userId).maybeSingle();
     if (targetError) throw targetError;
     if (!targetUser) {
       return res.status(404).json({ message: 'User not found' });
@@ -383,49 +341,12 @@ export const recalculateUserHours = async (req: Request, res: Response) => {
     if (currentUser.is_test !== targetUser.is_test) {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
-
-    // 1. Fetch all approved logs for this user
-    const { data: logs, error: logsError } = await supabase
-      .from('hour_logs')
-      .select('amount')
-      .eq('user_id', userId)
-      .eq('status', 'Approved');
-
-    if (logsError) throw logsError;
-
-    // 2. Fetch all completed tasks for this user
-    const { data: tasks, error: tasksError } = await supabase
-      .from('tasks')
-      .select('score_value, task_hours')
-      .eq('assigned_to', userId)
-      .eq('status', 'Completed');
-
-    if (tasksError) throw tasksError;
-
-    // 3. Sum total minutes from logs (amount is stored in total minutes)
-    const totalMinutes = (logs || []).reduce((sum, log) => sum + Number(log.amount || 0), 0);
-    
-    // 4. Sum points from tasks + hour-based points
-    // Points = (totalMinutes / 60 * 10) + sum(task score values)
-    const taskPoints = (tasks || []).reduce((sum, t) => sum + Number(t.score_value || 0), 0);
-    const totalPoints = Math.round((totalMinutes / 60) * 10) + taskPoints;
-    const tasksCompleted = (tasks || []).length;
-
-    // 5. Update the profile
-    const { error: updateError } = await supabase.from('profiles').update({
-      hours_approved: Math.max(0, totalMinutes),
-      points: Math.max(0, totalPoints),
-      tasks_completed: Math.max(0, tasksCompleted)
-    }).eq('id', userId);
-
-    if (updateError) throw updateError;
-
-    res.json({ 
-      message: 'User profile synchronized successfully', 
-      totalHours: totalMinutes, 
-      tasksCompleted, 
-      totalPoints 
-    });
+    if (!isInOrganizationalScope(currentUser, targetUser)) {
+      return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
+    }
+    const { data: result, error: recalculateError } = await supabase.rpc('recalculate_hours_atomic', { p_user_id: userId });
+    if (recalculateError) throw recalculateError;
+    res.json(result);
   } catch (error) {
     console.error('Recalculate hours error:', error);
     res.status(500).json({ message: 'Server Error' });

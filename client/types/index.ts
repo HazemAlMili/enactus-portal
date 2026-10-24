@@ -1,7 +1,7 @@
 export interface User {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   role: string;
   department: string;
   team?: string;
@@ -11,12 +11,14 @@ export interface User {
   warnings?: Warning[];
   responsibleDepartments?: string[];
   avatar?: string;
+  tasksCompleted?: number;
 }
 
 export interface Warning {
   reason: string;
   date: string;
   id?: string;
+  issuer?: string;
 }
 
 export interface Task {
@@ -27,17 +29,36 @@ export interface Task {
   deadline?: string;
   taskHours?: number;
   department: string;
-  assignedTo?: User;
+  assignedTo?: Pick<User, 'id' | 'name' | 'email'> | null;
   submissionLink?: string[];
   resourcesLink?: string[];
   taskGroupId?: string;
-  assignedToList?: string[];
+  assignedToList?: Task['assignedTo'][];
   individualTasks?: Task[];
   statusCounts?: Record<string, number>;
   targetPosition?: 'Member' | 'Team Leader' | 'Both';
   team?: string;
-  assignedBy?: User | string;
+  assignedBy?: Pick<User, 'id' | 'name'> | null;
+  createdAt: string;
 }
+
+export interface HourLog {
+  id: string;
+  amount: number;
+  description: string;
+  status: string;
+  date: string;
+  createdAt?: string;
+  user?: User;
+}
+
+export interface MemberHistory {
+  profile: User;
+  logs: HourLog[];
+  tasks: Task[];
+}
+
+export type TaskUpdates = Partial<Pick<Task, 'title' | 'description' | 'deadline' | 'taskHours' | 'resourcesLink'>> & { applyToAll?: boolean };
 
 export interface ApiResponse<T> {
   data: T;

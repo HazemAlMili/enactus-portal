@@ -46,7 +46,7 @@ All handlers are in the linked controller; detailed contracts stay in API_REFERE
 | --- | --- |
 | Validation/mapping | [validation](../server/src/lib/validation.ts): createTaskSchema/updateTaskSchema/createUserSchema/createHourLogSchema/validate/validationMiddleware; mapProfile in Auth controller |
 | Time/rewards | [client parser/formatters](../client/lib/timeUtils.ts), [server parser](../server/src/lib/timeUtils.ts): parseHRInputToMinutes, formatMinutesToPseudoDecimal/formatMinutesToDisplay |
-| State/notifications | [NotificationProvider/useNotification](../client/components/ui/notification.tsx), [useTaskNotifications](../client/hooks/useTaskNotifications.ts): overview/Tasks/Sidebar |
+| State/notifications/errors | [NotificationProvider/useNotification](../client/components/ui/notification.tsx), [useTaskNotifications](../client/hooks/useTaskNotifications.ts): overview/Tasks/Sidebar; [apiError](../client/lib/apiError.ts): typed HTTP errors without request headers/config |
 | Design | [cn](../client/lib/utils.ts), [components config](../client/components.json), [CSS](../client/app/globals.css), [Tailwind](../client/tailwind.config.ts), [sounds](../client/lib/sounds.ts), [CloudBackground](../client/components/layout/CloudBackground.tsx), [WelcomeScreen](../client/components/layout/WelcomeScreen.tsx); [primitives](FRONTEND.md#shared-components-and-design) |
 | Types/dormant | [client types](../client/types/index.ts), [server types](../server/src/types/index.d.ts); [cache](../client/lib/cache.ts), [AnimatedMascot](../client/components/auth/AnimatedMascot.tsx), [UnderDevelopment](../client/components/layout/UnderDevelopment.tsx) have no active baseline callers; [limitations](FRONTEND.md#configuration-and-limitations) |
 
@@ -71,3 +71,15 @@ Follow the source chain for the requested effect; consult extra explanations onl
 | Transport/runtime/design/moves | Shared auth/API/CORS/UI/config → actual source imports/consumers; update moved paths |
 
 [Smoke tests](../server/src/tests/security.test.ts) exclude the live DB-health test in safe runs. Focused mocked regressions: [hour isolation](../server/src/tests/hour-isolation.test.ts), [recruitment](../server/src/tests/recruitment.test.ts), [Mission integrity/ownership](../server/src/tests/task-integrity.test.ts), [correctness](../server/src/tests/correctness.test.ts), [Auth boundaries](../server/src/tests/auth-boundaries.test.ts); offline frontend handler coverage is in operations/gap-remediation/2026-10-14/frontend-regression.cjs. Choose relevant [validation](DEVELOPMENT_GUIDE.md); consult affected [issues](KNOWN_ISSUES.md) when claims disagree. Update only materially changed map rows.
+
+Current broad QA navigation: [full-system report/coverage](../operations/full-system-e2e-qa/2026-10-19/REPORT.md), local-only runtime/scenarios beside it, and [avatar empty-body regression](../server/src/tests/avatar-body.test.ts). The report separates real isolated integration/browser execution from mocked tests and marks untested/blocked scopes explicitly; it is not production approval.
+
+### Master stabilization implementation
+
+- `server/src/lib/hourAmount.ts`: verified rounded-minute storage boundary shared by schema/controller.
+- `server/src/lib/organizationalScope.ts`: owner-approved P1 target scope for account removal, hour mutations/recalculation and private history; action eligibility stays in controllers. `completion-authorization.test.ts` and `organizational-scope.test.ts` cover the new boundary. Approved local recalc/API-only SQL and continuation evidence: `operations/final-master-stabilization/2026-10-24/`.
+- `server/src/lib/recruitment.ts`: `recruit` / `RecruitmentFailure`; service-only durable reservation, banned Auth UUID, atomic profile/Mission finalization and identity-preserving retry. Existing controller recruitment authorization remains before this helper.
+- `server/src/controllers/hourController.ts`: create/status/delete call `mutate_hour_log_atomic`; `adminController.fixTaskApprovalLogs` live mode calls `repair_task_hour_logs_atomic`.
+- `server/src/controllers/userController.ts`: warning JSONB compare-and-set; bounded append retry and stale-index409.
+- `server/src/tests/{hour-storage,hour-atomic,warning-concurrency,recruitment-saga}.test.ts`: focused contract/failure regressions. Real database/Auth/SMTP/browser evidence and approved local SQL: `operations/master-stabilization-e2e/2026-10-19/`. Production dependencies are not installed.
+- `server/src/tests/final-authorization.test.ts`: final owner-approved review, HR Head projection and Head/Vice/Coordinator recruitment cases. Current evidence and remaining policy maps: `operations/final-master-stabilization/2026-10-20/`; production operations remain separate.

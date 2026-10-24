@@ -9,7 +9,7 @@
  */
 export const playClick = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
     
@@ -25,7 +25,7 @@ export const playClick = () => {
     
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.05);
-  } catch (e) {
+  } catch {
     // Silent fail if sound doesn't work
   }
 };
@@ -36,7 +36,7 @@ export const playClick = () => {
  */
 export const playSuccess = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
     
@@ -53,7 +53,7 @@ export const playSuccess = () => {
     
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.3);
-  } catch (e) {
+  } catch {
     // Silent fail
   }
 };
@@ -64,7 +64,7 @@ export const playSuccess = () => {
  */
 export const playError = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
     
@@ -80,7 +80,7 @@ export const playError = () => {
     
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.2);
-  } catch (e) {
+  } catch {
     // Silent fail
   }
 };
@@ -91,7 +91,7 @@ export const playError = () => {
  */
 export const playNotification = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
     
@@ -109,7 +109,7 @@ export const playNotification = () => {
     
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.15);
-  } catch (e) {
+  } catch {
     // Silent fail
   }
 };
@@ -120,7 +120,7 @@ export const playNotification = () => {
  */
 export const playHover = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
     const gainNode = audioContext.createGain();
     
@@ -136,7 +136,7 @@ export const playHover = () => {
     
     oscillator.start(audioContext.currentTime);
     oscillator.stop(audioContext.currentTime + 0.03);
-  } catch (e) {
+  } catch {
     // Silent fail
   }
 };
@@ -147,7 +147,7 @@ export const playHover = () => {
  */
 export const playWin = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
     
     // Create a triumphant ascending melody
     const notes = [
@@ -174,7 +174,7 @@ export const playWin = () => {
       oscillator.start(startTime);
       oscillator.stop(startTime + 0.2);
     });
-  } catch (e) {
+  } catch {
     // Silent fail
   }
 };
@@ -185,7 +185,7 @@ export const playWin = () => {
  */
 export const playLoss = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const audioContext = new (window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
     
     // Create a descending "game over" melody
     const notes = [
@@ -212,7 +212,7 @@ export const playLoss = () => {
       oscillator.start(startTime);
       oscillator.stop(startTime + 0.25);
     });
-  } catch (e) {
+  } catch {
     // Silent fail
   }
 };

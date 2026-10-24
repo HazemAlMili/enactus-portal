@@ -1,0 +1,108 @@
+{
+  "startedAt": "2026-10-24T17:58:06.503Z",
+  "mode": "READ ONLY POST-INSTALLATION RECONCILIATION",
+  "sqlComponentsReexecuted": 0,
+  "businessRpcInvocations": 0,
+  "verification": {
+    "functions": [
+      {
+        "name": "apply_task_delete_atomic",
+        "match": true
+      },
+      {
+        "name": "apply_task_edit_atomic",
+        "match": true
+      },
+      {
+        "name": "apply_task_status_atomic",
+        "match": true
+      },
+      {
+        "name": "finalize_recruitment_operation",
+        "match": true
+      },
+      {
+        "name": "mutate_hour_log_atomic",
+        "match": true
+      },
+      {
+        "name": "recalculate_hours_atomic",
+        "match": true
+      },
+      {
+        "name": "repair_task_hour_logs_atomic",
+        "match": true
+      },
+      {
+        "name": "reserve_recruitment_operation",
+        "match": true
+      },
+      {
+        "name": "sync_single_user_aggregates",
+        "match": true
+      }
+    ],
+    "tables": true,
+    "policies": true,
+    "allRoutines": true,
+    "defaults": true,
+    "emptyJournal": true,
+    "pass": true
+  },
+  "policies": [
+    {
+      "tablename": "departments",
+      "policyname": "enactus_express_only",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "false",
+      "with_check": "false"
+    },
+    {
+      "tablename": "hour_logs",
+      "policyname": "enactus_express_only",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "false",
+      "with_check": "false"
+    },
+    {
+      "tablename": "profiles",
+      "policyname": "enactus_express_only",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "false",
+      "with_check": "false"
+    },
+    {
+      "tablename": "recruitment_operations",
+      "policyname": "enactus_express_only",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "false",
+      "with_check": "false"
+    },
+    {
+      "tablename": "squads",
+      "policyname": "enactus_express_only",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "false",
+      "with_check": "false"
+    },
+    {
+      "tablename": "tasks",
+      "policyname": "enactus_express_only",
+      "roles": "{anon,authenticated}",
+      "cmd": "ALL",
+      "qual": "false",
+      "with_check": "false"
+    }
+  ],
+  "existingDataUnchanged": true,
+  "existingTablesVerified": 44,
+  "authAndExtensionRoutinesUnchanged": true,
+  "initialCheckReconciliation": "node-postgres returns pg_policies.roles name[] as a PostgreSQL array string; JSON output from psql used an array. Both exact representations now validated. No production SQL/policy correction was required.",
+  "pass": true,
+  "completedAt": "2026-10-24T17:58:12.183Z"
+}

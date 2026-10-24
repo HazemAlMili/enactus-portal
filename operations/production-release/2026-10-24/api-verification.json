@@ -1,0 +1,75 @@
+{
+  "startedAt": "2026-10-24T18:03:29.860Z",
+  "mode": "PRODUCTION GET ONLY",
+  "recordsReturned": 0,
+  "authSessionsCreated": 0,
+  "businessRpcInvocations": 0,
+  "checks": [
+    {
+      "name": "anon business SELECT denied",
+      "status": 401,
+      "code": "42501"
+    },
+    {
+      "name": "service business SELECT available without rows",
+      "status": 200
+    },
+    {
+      "name": "service schema cache",
+      "status": 200
+    },
+    {
+      "name": "signup remains disabled",
+      "status": 200
+    },
+    {
+      "name": "auth schema not exposed to PostgREST",
+      "status": 406,
+      "code": "PGRST106"
+    }
+  ],
+  "rpcPaths": [
+    {
+      "name": "apply_task_delete_atomic",
+      "visible": true
+    },
+    {
+      "name": "apply_task_edit_atomic",
+      "visible": true
+    },
+    {
+      "name": "apply_task_status_atomic",
+      "visible": true
+    },
+    {
+      "name": "finalize_recruitment_operation",
+      "visible": true
+    },
+    {
+      "name": "mutate_hour_log_atomic",
+      "visible": true
+    },
+    {
+      "name": "recalculate_hours_atomic",
+      "visible": true
+    },
+    {
+      "name": "repair_task_hour_logs_atomic",
+      "visible": true
+    },
+    {
+      "name": "reserve_recruitment_operation",
+      "visible": true
+    },
+    {
+      "name": "sync_single_user_aggregates",
+      "visible": true
+    }
+  ],
+  "publicSignupDisabled": true,
+  "authSchemaDenied": true,
+  "pass": true,
+  "authenticatedDirectRequest": "NOT TESTED: no production user session created; effective authenticated denial independently verified in SQL",
+  "exposedSchemas": null,
+  "completedAt": "2026-10-24T18:03:32.535Z"
+}

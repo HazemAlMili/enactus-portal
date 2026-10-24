@@ -87,3 +87,11 @@ No CI workflow, deployment command, automated documentation maintenance service 
 | Warning/history privacy | API target scope and mapProfile + live profiles SELECT/column grants; Express service-role bypass |
 
 Follow [AGENTS.md](../AGENTS.md) navigation-first workflow and update only affected docs after materially changing a contract or implementation.
+
+## Final local quality gates (2026-10-20)
+
+2026-10-24 continuation: current full isolated Jest run includes the rate-limit test (406 passed, none skipped); do not use the old name exclusion when safe loopback env is configured. Compiler invocations through the restricted Windows npm shell stalled; direct `node node_modules/typescript/bin/tsc` outside that restriction completed normally. A fresh-build mtime guard prevents fixture use of stale compiled controllers. Production-mode rate exhaustion has a separate ephemeral local probe, so it does not consume the browser fixture's rate budget.
+
+Reviewed dependency update: server @vercel/node5.10.2 with scoped undici7.30.1/path-to-regexp6.3.0 and static-config AJV8.18 overrides; no force upgrades. Client retains Tailwind3 with reviewed nesting/parser overrides; generated CSS was byte-identical. The unused client devDependency `npm` was removed; actual commands use the installed global npm. Both complete package audits have zero findings in the saved execution; this is dated registry evidence, not a perpetual guarantee. Node24/Linux builder smoke is recorded separately from a Windows25 child-shutdown assertion. [Continuation artifacts](../operations/final-master-stabilization/2026-10-24/).
+
+Client `npm run lint` uses the existing ESLint configuration (no blanket suppressions). Server now has `npm run lint`: TypeScript noEmit/noUnusedLocals/noUnusedParameters; this is a compiler-based type/unused gate, not a claim of server ESLint coverage. Run commands in the corresponding package, use `.cmd` on Windows, and override production-pointing Supabase env for any tests/builds. Exclude the existing live rate-limiter health test unless a safe isolated target is explicitly configured. [Current execution evidence](../operations/final-master-stabilization/2026-10-20/TEST_RESULTS.md).

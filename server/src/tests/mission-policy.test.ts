@@ -81,11 +81,11 @@ describe.each(['Head', 'Vice Head'])('%s department authority', role => {
   });
 });
 
-test('HR Head remains within HR despite an additional responsibility value', async () => {
+test('HR Head observes globally but reviews only HR despite an additional responsibility value', async () => {
   const db = setup();
   const actor = profile('caller', { role: 'Head', department: 'HR', responsible_departments: ['IT'] });
   expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(403);
-  expect((await invoke(getTasks, actor)).body).toEqual([]);
+  expect((await invoke(getTasks, actor)).body.map((task: any) => task.id)).toEqual(['mission']);
   expect(db.writes).toEqual([]);
 });
 test('HR Head can review HR Missions', async () => {

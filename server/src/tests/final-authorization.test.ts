@@ -1,0 +1,102 @@
+jest.mock('../lib/supabaseAdmin', () => ({ __esModule: true, default: jest.fn() }));
+import getSupabaseAdmin from '../lib/supabaseAdmin';
+import { updateTask, getTasks, editTask, deleteTask } from '../controllers/taskController';
+import { createUser, getUsers } from '../controllers/userController';
+import { invoke, mockSupabase, profile } from './helpers/mockSupabase';
+
+const task = (department = 'IT', status = 'Submitted') => ({ id: 'mission', title: 'Mission', description: 'Permission fixture', department, status, assigned_to: 'member', assigned_by: 'caller', is_test: false, task_hours: 1.30 });
+function setup(department = 'IT', status = 'Submitted') {
+  const db = mockSupabase({ tasks: [task(department, status)], profiles: [profile('member', { role: 'Member', department, hours_approved: 0, points: 0, tasks_completed: 0 })], hour_logs: [] });
+  (getSupabaseAdmin as jest.Mock).mockReturnValue(db);
+  return db;
+}
+
+describe('Final owner Mission review matrix', () => {
+  test.each(['HR', 'Operation Director', 'Creative Director'])('%s cannot approve/reject even as creator; existing Reopen remains', async role => {
+    for (const status of ['Completed', 'Rejected']) {
+      const db = setup();
+      expect((await invoke(updateTask, profile('caller', { role }), { status }, { id: 'mission' })).statusCode).toBe(403);
+      expect(db.writes).toEqual([]);
+    }
+    const db = setup('IT', 'Completed');
+    expect((await invoke(updateTask, profile('caller', { role }), { status: 'Pending' }, { id: 'mission' })).statusCode).toBe(200);
+    expect(db.tables.tasks[0].status).toBe('Pending');
+  });
+  test.each(['Head', 'Vice Head'])('HR %s reviews HR only, including with non-HR responsibility', async role => {
+    const actor = profile('caller', { role, department: 'HR', responsible_departments: ['IT'] });
+    const db = setup();
+    expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+    setup('HR');
+    expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(200);
+  });
+  test.each([editTask, deleteTask])('HR Head global observation adds no Mission mutation', async handler => {
+    const db = setup();
+    const actor = profile('caller', { role: 'Head', department: 'HR' });
+    expect((await invoke(handler, actor, { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+  test.each(['Head', 'Vice Head', 'Member'])('only HR Head receives global partitioned organizational reads (%s)', async role => {
+    const db = setup();
+    db.tables.tasks.push({ ...task('PR'), id: 'other-partition', is_test: true });
+    const actor = profile('caller', { role, department: 'HR', title: '' });
+    const response = await invoke(getTasks, actor);
+    expect(response.body.map((item: any) => item.id)).toEqual(role === 'Head' ? ['mission'] : []);
+    const users = await invoke(getUsers, actor);
+    if (role === 'Head') {
+      expect(users.body[0]).toMatchObject({ id: 'member', department: 'IT' });
+      for (const field of ['email', 'warnings', 'hoursApproved', 'responsibleDepartments', 'isHighboard']) expect(users.body[0]).not.toHaveProperty(field);
+    }
+  });
+});
+
+const recruitBody = { name: 'Ordinary Member', email: 'ordinary@enactus.com', password: 'local-fixture-password', role: 'Member', position: 'Member', department: 'HR' };
+describe('Final owner recruitment matrix', () => {
+  test.each(['Head', 'Vice Head'])('HR %s may recruit an ordinary HR Member, without automatically appointing Coordinator', async role => {
+    setup('HR');
+    expect((await invoke(createUser, profile('caller', { role, department: 'HR' }), recruitBody)).statusCode).toBe(201);
+  });
+  const forbidden = [
+    { role: 'HR' }, { role: 'Head' }, { role: 'Vice Head' }, { role: 'General President' },
+    { position: 'Team Leader' }, { title: 'HR Coordinator - PR' }, { responsibleDepartments: ['PR'] },
+  ];
+  test.each(forbidden)('HR Head cannot appoint leadership %j before any Auth/journal write', async extra => {
+    const db = setup();
+    expect((await invoke(createUser, profile('caller', { role: 'Head', department: 'HR' }), { ...recruitBody, ...extra })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+    expect(db.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+  test.each(['Head', 'Vice Head'])('HR %s cannot recruit outside HR', async role => {
+    const db = setup();
+    expect((await invoke(createUser, profile('caller', { role, department: 'HR' }), { ...recruitBody, department: 'PR' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+  const coordinator = profile('caller', { role: 'Member', department: 'HR', position: 'Member', title: 'HR Coordinator - PR', responsible_departments: [] });
+  test('Coordinator assigned PR recruits PR Member', async () => {
+    setup();
+    expect((await invoke(createUser, coordinator, { ...recruitBody, department: 'PR' })).statusCode).toBe(201);
+  });
+  test.each([
+    ['PR', 'Member', 201], ['IT', 'Member', 403], ['PR', 'Head', 403],
+  ])('overlapping Coordinator/TL preserves existing responsibility precedence: %s %s → %s', async (department, role, expected) => {
+    const db = setup();
+    const actor = { ...coordinator, title: 'HR Coordinator - IT', position: 'Team Leader', responsible_departments: ['PR'] };
+    expect((await invoke(createUser, actor, { ...recruitBody, department, role })).statusCode).toBe(expected);
+    if (expected === 403) expect(db.writes).toEqual([]);
+  });
+  test.each([{ department: 'HR' }, { department: 'Marketing' }, ...forbidden])('Coordinator rejects crafted boundary %j', async extra => {
+    const db = setup();
+    expect((await invoke(createUser, coordinator, { ...recruitBody, department: 'PR', ...extra })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+    expect(db.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+  test.each(['HR Coordinator', 'HR Coordinator - invalid'])('missing/invalid responsibility fails closed: %s', async title => {
+    const db = setup();
+    expect((await invoke(createUser, { ...coordinator, title }, { ...recruitBody, department: 'PR' })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+  test.each(['General President', 'Head', 'HR'])('existing IT super_admin provisioning remains %s', async role => {
+    setup();
+    expect((await invoke(createUser, profile('caller', { role: 'super_admin', department: 'IT' }), { ...recruitBody, role, position: 'Team Leader', responsibleDepartments: ['IT'] })).statusCode).toBe(201);
+  });
+});

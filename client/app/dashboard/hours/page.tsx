@@ -2,7 +2,9 @@
 
 // Import hooks and API
 import { useState, useEffect } from 'react';
+import { apiError } from '@/lib/apiError';
 import api from '@/lib/api';
+import type { User, HourLog } from '@/types';
 import { useRouter } from 'next/navigation';
 import { useNotification } from '@/components/ui/notification';
 import { parseHRInputToMinutes, formatMinutesToPseudoDecimal, formatMinutesToDisplay } from '@/lib/timeUtils';
@@ -13,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Trash2, RefreshCcw, AlertTriangle } from 'lucide-react';
+import { Trash2, RefreshCcw } from 'lucide-react';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -23,17 +25,17 @@ export default function HoursPage() {
   const router = useRouter();
   const { showNotification, showConfirm } = useNotification();
   // State for hours list
-  const [hours, setHours] = useState<any[]>([]);
+  const [hours, setHours] = useState<HourLog[]>([]);
   // State for form inputs
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   // State for user info (to determine roles)
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   // State for department filter (History)
   const [selectedDept, setSelectedDept] = useState<string>('All');
   
   // State for assigning hours (Leaders)
-  const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
+  const [assignableUsers, setAssignableUsers] = useState<User[]>([]);
   const [targetUserId, setTargetUserId] = useState<string>('');
   
   // State for search (Autocomplete)
@@ -50,7 +52,7 @@ export default function HoursPage() {
     u.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleUserSelect = (u: any) => {
+  const handleUserSelect = (u: User) => {
     setTargetUserId(u.id);
     setSearchQuery(u.name);
     setShowResults(false);
@@ -84,15 +86,18 @@ export default function HoursPage() {
     
     // If Leader, fetch users for assignment
     if (['Head', 'Vice Head', 'HR', 'General President', 'super_admin'].includes(u.role) || isHRCoordinator || isTeamLeader) {
-       fetchAssignableUsers();
+       fetchAssignableUsers(u);
     }
   }, [router]);
 
-  const fetchAssignableUsers = async () => {
+  const fetchAssignableUsers = async (actor: User) => {
     try {
       const { data } = await api.get('/users');
       // Filter strictly for Members
-      setAssignableUsers(data.filter((u: any) => u.role === 'Member'));
+      // Global organizational visibility does not expand the pre-existing
+      // HR Head grant picker. Separate HR administrative API rules are unchanged.
+      setAssignableUsers(data.filter((u: User) => u.role === 'Member' &&
+        !(actor.role === 'Head' && actor.department === 'HR' && u.department !== 'HR')));
     } catch (error) {
        console.error(error);
     }
@@ -109,7 +114,7 @@ export default function HoursPage() {
       console.log('📊 Total hours received:', data.length);
       
       // Filter list to only show Members and Guests
-      const filtered = data.filter((log: any) => log.user?.role === 'Member' || log.user?.role === 'guest');
+      const filtered = data.filter((log: HourLog) => log.user?.role === 'Member' || log.user?.role === 'guest');
       console.log('📊 Filtered hours (Members/Guests):', filtered);
       console.log('📊 Filtered count:', filtered.length);
       
@@ -163,13 +168,14 @@ export default function HoursPage() {
       setIsDeduct(false); // Reset deduct mode
       // Refresh list
       fetchHours(selectedDept);
-    } catch (error: any) {
+    } catch (caught) {
+      const error = apiError(caught);
       // Log the full server response to see exactly which field failed
       console.error('Hours submit error:', error);
       console.error('Server response:', JSON.stringify(error.response?.data, null, 2));
       const respData = error.response?.data;
       if (respData?.errors && Array.isArray(respData.errors)) {
-        const msg = respData.errors.map((e: any) => `${e.field ? e.field + ': ' : ''}${e.message}`).join(' | ');
+        const msg = respData.errors.map((e) => `${e.field ? e.field + ': ' : ''}${e.message}`).join(' | ');
         showNotification(`Error: ${msg}`, 'error');
       } else {
         showNotification(`Error: ${respData?.message || 'Failed to submit hours.'}`, 'error');
@@ -368,7 +374,7 @@ export default function HoursPage() {
               )}
               <Button 
                 type="submit" 
-                disabled={canGrant && !targetUserId}
+                disabled={!!canGrant && !targetUserId}
                 className={`flex-1 sm:flex-none h-[42px] px-6 pixel-corners pixel-font disabled:opacity-50 disabled:cursor-not-allowed ${
                   canGrant && isDeduct
                     ? 'bg-red-600 hover:bg-red-500'
@@ -455,7 +461,7 @@ export default function HoursPage() {
             <TableBody>
               {hours.map((log) => (
                 <TableRow key={log.id} className="hover:bg-secondary/10 border-b border-secondary/10 font-mono text-xs">
-                  <TableCell className="text-white">{new Date(log.createdAt).toLocaleDateString()}</TableCell>
+                  <TableCell className="text-white">{log.createdAt ? new Date(log.createdAt).toLocaleDateString() : '—'}</TableCell>
                   <TableCell className="text-white">{log.user?.name}</TableCell>
                   <TableCell className="text-white">{log.description}</TableCell>
                   <TableCell className={log.amount < 0 ? 'text-red-500 font-bold' : 'text-white'}>

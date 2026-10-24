@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fitsHourLogStorage } from './hourAmount';
 
 /**
  * Validation Schemas for Data Integrity
@@ -78,7 +79,8 @@ export const createUserSchema = credentialsSchema.extend({
 
 // ✅ Hour Log Validation
 export const createHourLogSchema = z.object({
-  amount: z.number().min(-120000, "Maximum deduction is 2000 hours").max(120000, "Maximum allowed entry is 2000 hours").refine(v => v !== 0, "Amount cannot be zero"),
+  amount: z.number().min(-120000, "Maximum deduction is 2000 hours").max(120000, "Maximum allowed entry is 2000 hours").refine(v => v !== 0, "Amount cannot be zero")
+    .refine(fitsHourLogStorage, "Rounded amount exceeds hour log storage capacity (9999 minutes in magnitude)"),
   minutes: z.number().int().min(0).max(59).optional().default(0),
   description: z.string().min(3, "Description must be at least 3 characters").max(500, "Description too long"),
 });

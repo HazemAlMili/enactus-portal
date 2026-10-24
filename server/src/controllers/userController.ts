@@ -4,6 +4,8 @@
 import { Request, Response } from 'express';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { mapProfile } from './authController';
+import { recruit, RecruitmentFailure } from '../lib/recruitment';
+import { isInOrganizationalScope } from '../lib/organizationalScope';
 
 // In-memory cache for leaderboard
 let leaderboardCache: { data: any[]; timestamp: number } | null = null;
@@ -104,7 +106,9 @@ export const getUsers = async (req: Request, res: Response) => {
     const role = currentUser?.role;
     const dept = currentUser?.department;
 
-    if (role === 'Head' || role === 'Vice Head') {
+    if (role === 'Head' && dept === 'HR') {
+      // Organization-wide observation; private profile fields stay HR-only.
+    } else if (role === 'Head' || role === 'Vice Head') {
       query = query.eq('department', dept);
     } else if (role === 'Operation Director') {
       query = query.in('department', ['PR', 'FR', 'Logistics', 'PM']);
@@ -157,7 +161,10 @@ export const getUsers = async (req: Request, res: Response) => {
       return a.name.localeCompare(b.name);
     });
 
-    res.json(sorted.map(mapProfile));
+    res.json(sorted.map(user => role === 'Head' && dept === 'HR' && user.department !== 'HR'
+      ? { id: user.id, name: user.name, role: user.role, department: user.department,
+          team: user.team, position: user.position, title: user.title }
+      : mapProfile(user)));
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server Error' });
@@ -170,12 +177,36 @@ export const getUsers = async (req: Request, res: Response) => {
  */
 export const createUser = async (req: Request, res: Response) => {
   try {
-    const { name, email, password, role, department, team, position, title, responsibleDepartments } = (req as any).validatedBody;
+    const { department, role, position, title, responsibleDepartments } = (req as any).validatedBody;
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
     // HR recruitment permission checks (Super Admin Bypasses)
     if (currentUser.role !== 'super_admin') {
+      const hrHead = currentUser.department === 'HR' && ['Head', 'Vice Head'].includes(currentUser.role);
+      const coordinator = currentUser.role === 'Member' && currentUser.department === 'HR' &&
+        currentUser.title?.startsWith('HR Coordinator');
+      const ordinaryRecruiter = hrHead || coordinator || (currentUser.department === 'HR' &&
+        (currentUser.role === 'HR' || currentUser.position === 'Team Leader'));
+      if (ordinaryRecruiter) {
+        if (role !== 'Member' || position === 'Team Leader' || title?.startsWith('HR Coordinator') || responsibleDepartments?.length) {
+          return res.status(403).json({ message: 'Recruitment may create ordinary Members only; leadership assignments require super_admin.' });
+        }
+        if (hrHead && department !== 'HR') {
+          return res.status(403).json({ message: 'HR Head and Vice Head can recruit only within HR.' });
+        }
+        if (coordinator) {
+          const titleDepartment = currentUser.title.split(' - ')[1];
+          // Preserve the existing recruitment precedence for overlapping CO+TL
+          // profiles; the new Member-only target rule does not narrow their scope.
+          const departments = currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length
+            ? currentUser.responsible_departments : titleDepartment ? [titleDepartment] : currentUser.responsible_departments || [];
+          const validDepartments = ['IT', 'PM', 'PR', 'FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'];
+          if (!departments.length || !departments.every((dept: string) => validDepartments.includes(dept)) || !departments.includes(department)) {
+            return res.status(403).json({ message: 'Recruitment is limited to your assigned department.' });
+          }
+        }
+      }
       if (department === 'HR') {
         if (!['Head', 'Vice Head', 'General President', 'Vice President'].includes(currentUser.role)) {
           return res.status(403).json({ message: 'Only the HR Head (or Board) can recruit HR members.' });
@@ -198,96 +229,15 @@ export const createUser = async (req: Request, res: Response) => {
       }
     }
 
-    // Check if email already exists
-    const { data: existing } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('email', email.toLowerCase().trim())
-      .single();
-
-    if (existing) {
-      return res.status(400).json({ message: `User with email '${email}' already exists.` });
-    }
-
-    // Create in Supabase Auth
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      email: email.toLowerCase().trim(),
-      password,
-      email_confirm: true,
-      user_metadata: { name, role },
-    });
-
-    if (authError) throw authError;
-
-    const newUserId = authData.user.id;
-
-    // Upsert profile — Supabase Auth trigger may have already created a skeleton row
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .upsert({
-        id: newUserId,
-        name,
-        email: email.toLowerCase().trim(),
-        role: role || 'Member',
-        department: department || null,
-        team: team || null,
-        position: position || 'Member',
-        responsible_departments: position === 'Team Leader' && responsibleDepartments ? responsibleDepartments : [],
-        title: title || null,
-        is_test: currentUser?.is_test || false,
-      }, { onConflict: 'id' })
-      .select()
-      .single();
-
-    if (profileError) throw profileError;
-
-    // AUTO-ASSIGN EXISTING DEPARTMENT TASKS to new member
-    if (department && (role === 'Member' || role === 'HR')) {
-      let tasksQuery = supabase
-        .from('tasks')
-        .select('*')
-        .eq('department', department);
-
-      tasksQuery = currentUser.is_test
-        ? tasksQuery.eq('is_test', true)
-        : tasksQuery.neq('is_test', true);
-
-      const { data: deptTasks, error: tasksError } = await tasksQuery;
-      if (tasksError) throw tasksError;
-
-      if (deptTasks && deptTasks.length > 0) {
-        const uniqueMissions = new Map<string, any>();
-        deptTasks.forEach((t: any) => {
-          if (t.team && t.team !== team) return;
-          if (t.target_position && t.target_position !== 'Both' && t.target_position !== profile.position) return;
-          const key = `${t.title?.trim()}-${t.description?.trim()}`;
-          if (!uniqueMissions.has(key)) uniqueMissions.set(key, t);
-        });
-
-        if (uniqueMissions.size > 0) {
-          const tasksToCreate = Array.from(uniqueMissions.values()).map((template: any) => ({
-            title: template.title,
-            description: template.description,
-            assigned_to: newUserId,
-            assigned_by: template.assigned_by,
-            department: template.department,
-            team: template.team || null,
-            score_value: template.score_value,
-            task_hours: template.task_hours,
-            target_position: template.target_position || 'Both',
-            resources_link: template.resources_link || [],
-            status: 'Pending',
-            is_test: profile.is_test,
-          }));
-
-          const { error: copyError } = await supabase.from('tasks').insert(tasksToCreate);
-          if (copyError) throw copyError;
-        }
-      }
-    }
+    const operationKey = req.get?.('X-Recruitment-Operation');
+    const profile = await recruit(supabase, currentUser, (req as any).validatedBody, operationKey);
 
     res.status(201).json({ id: profile.id, name: profile.name, email: profile.email, role: profile.role });
   } catch (error: any) {
+    if (error instanceof RecruitmentFailure) {
+      return res.status(error.status).json({ message: error.status === 400 ? error.message : 'Server Error', error: error.message,
+        ...(error.operationKey ? { operationKey: error.operationKey, retryable: true } : {}) });
+    }
     console.error('Create user error:', error);
     // Log Supabase-specific error details if available
     if (error?.message) console.error('Error message:', error.message);
@@ -343,6 +293,10 @@ export const deleteUser = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Not authorized to delete this user' });
     }
 
+    if (!isInOrganizationalScope(currentUser, userToDelete)) {
+      return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
+    }
+
     // Delete from Supabase Auth — cascades to profiles via FK
     const { error: deleteError } = await supabase.auth.admin.deleteUser(userId);
     if (deleteError) throw deleteError;
@@ -359,7 +313,7 @@ export const deleteUser = async (req: Request, res: Response) => {
  */
 export const updateAvatar = async (req: Request, res: Response) => {
   try {
-    const { avatar } = req.body;
+    const { avatar } = req.body ?? {};
     const userId = (req as any).user?.id;
     const supabase = getSupabaseAdmin();
 
@@ -406,43 +360,51 @@ export const addWarning = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Only HR can issue warnings.' });
     }
 
-    const { data: targetUser, error: fetchError } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', targetUserId)
-      .single();
-
-    if (fetchError || !targetUser) return res.status(404).json({ message: 'User not found' });
-    if (targetUser.role !== 'Member') return res.status(400).json({ message: 'Warnings can only be issued to Members.' });
-    if (currentUser.is_test !== targetUser.is_test) return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
-
-    if (isHRCoordinator) {
-      const coordDept = currentUser.title.split(' - ')[1];
-      if (coordDept && targetUser.department !== coordDept) {
-        return res.status(403).json({ message: `You are authorized to warn members of the ${coordDept} department only.` });
-      }
-    }
-
-    const isHRHead = (currentUser.role === 'Head' || currentUser.role === 'Vice Head') && currentUser.department === 'HR';
-    if (isHRHead && targetUser.department !== 'HR') {
-      return res.status(403).json({ message: 'HR Head/Vice Head can only warn HR department members.' });
-    }
-
-    // Append to warnings JSONB array
-    const currentWarnings: any[] = targetUser.warnings || [];
+    // Each retry re-reads the target and runs the same eligibility/scope checks.
+    // A conditional UPDATE prevents another writer's warnings being overwritten.
     const newWarning = { reason: reason || 'Violation of conduct', date: new Date().toISOString(), issuer: currentUser.name };
-    const updatedWarnings = [...currentWarnings, newWarning];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { data: targetUser, error: fetchError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', targetUserId)
+        .single();
 
-    const { data: updated, error: updateError } = await supabase
-      .from('profiles')
-      .update({ warnings: updatedWarnings })
-      .eq('id', targetUserId)
-      .select()
-      .single();
+      if (fetchError || !targetUser) return res.status(404).json({ message: 'User not found' });
+      if (targetUser.role !== 'Member') return res.status(400).json({ message: 'Warnings can only be issued to Members.' });
+      if (currentUser.is_test !== targetUser.is_test) return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
 
-    if (updateError) throw updateError;
+      if (isHRCoordinator) {
+        const coordDept = currentUser.title.split(' - ')[1];
+        if (coordDept && targetUser.department !== coordDept) {
+          return res.status(403).json({ message: `You are authorized to warn members of the ${coordDept} department only.` });
+        }
+      }
 
-    res.json({ message: 'Warning issued successfully.', warnings: updated.warnings });
+      const isHRHead = (currentUser.role === 'Head' || currentUser.role === 'Vice Head') && currentUser.department === 'HR';
+      if (isHRHead && targetUser.department !== 'HR') {
+        return res.status(403).json({ message: 'HR Head/Vice Head can only warn HR department members.' });
+      }
+
+      // Append to warnings JSONB array
+      const currentWarnings: any[] = targetUser.warnings || [];
+      const updatedWarnings = [...currentWarnings, newWarning];
+
+      let updateQuery = supabase
+        .from('profiles')
+        .update({ warnings: updatedWarnings })
+        .eq('id', targetUserId);
+      updateQuery = targetUser.warnings == null
+        ? updateQuery.is('warnings', null)
+        : updateQuery.eq('warnings', JSON.stringify(targetUser.warnings));
+      const { data: updated, error: updateError } = await updateQuery.select().maybeSingle();
+
+      if (updateError) throw updateError;
+      if (!updated) continue;
+
+      return res.json({ message: 'Warning issued successfully.', warnings: updated.warnings });
+    }
+    return res.status(409).json({ message: 'Warnings changed concurrently. Refresh and try again.' });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server Error' });
@@ -504,10 +466,13 @@ export const deleteWarning = async (req: Request, res: Response) => {
       .from('profiles')
       .update({ warnings: updatedWarnings })
       .eq('id', targetUserId)
+      .eq('warnings', JSON.stringify(currentWarnings))
       .select()
-      .single();
+      .maybeSingle();
 
     if (updateError) throw updateError;
+    // Retrying an index against a shifted array could delete a different warning.
+    if (!updated) return res.status(409).json({ message: 'Warnings changed concurrently. Refresh and try again.' });
 
     res.json({ message: 'Warning deleted successfully.', warnings: updated.warnings });
   } catch (error) {
@@ -572,7 +537,6 @@ export const getWarningsInsights = async (req: Request, res: Response) => {
  * Comprehensive view for HR/Admin: Profile + Warnings + Hour Logs + Tasks
  */
 export const getMemberHistory = async (req: Request, res: Response) => {
-  const startTime = Date.now();
   try {
     const targetUserId = req.params.id;
     const currentUser = (req as any).user;
@@ -601,11 +565,8 @@ export const getMemberHistory = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
 
-    // Department Restriction for Heads/Vice Heads (Super Admin Bypasses)
-    if (currentUser.role !== 'super_admin' && ['Head', 'Vice Head'].includes(currentUser.role) && currentUser.department !== 'HR') {
-      if (profile.department !== currentUser.department) {
-        return res.status(403).json({ message: 'You can only view history for members in your own department.' });
-      }
+    if (!isInOrganizationalScope(currentUser, profile)) {
+      return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
     }
 
     // 2. Fetch Hour Logs (all, including pending)

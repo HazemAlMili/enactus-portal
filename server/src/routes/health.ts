@@ -9,7 +9,7 @@ const router = express.Router();
 /**
  * GET /api/health
  */
-router.get('/', async (req, res) => {
+router.get('/', async (_req, res) => {
   try {
     // Light ping — count 1 row from profiles to verify DB is reachable
     const supabase = getSupabaseAdmin();
@@ -35,7 +35,7 @@ router.get('/', async (req, res) => {
 /**
  * GET /api/health/warm
  */
-router.get('/warm', async (req, res) => {
+router.get('/warm', async (_req, res) => {
   const startTime = Date.now();
   try {
     const supabase = getSupabaseAdmin();

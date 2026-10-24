@@ -38,6 +38,7 @@ app.use(
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allowedHeaders: [
       "Content-Type",
+      "X-Recruitment-Operation",
       "Authorization",
       "Cache-Control",
       "Pragma",
@@ -77,14 +78,14 @@ app.use((req, res, next) => {
     );
     res.setHeader(
       "Access-Control-Allow-Headers",
-      "Content-Type, Authorization, Cache-Control, Pragma, Expires, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Date, X-Api-Version, X-CSRF-Token",
+      "Content-Type, Authorization, Cache-Control, Pragma, Expires, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Date, X-Api-Version, X-CSRF-Token, X-Recruitment-Operation",
     );
   }
   next();
 });
 
 // Cache Busting
-app.use((req, res, next) => {
+app.use((_req, res, next) => {
   res.setHeader(
     "Cache-Control",
     "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -109,7 +110,7 @@ app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 // Simple sanitization (NoSQL injection no longer relevant, keeping XSS guard)
-app.use((req, res, next) => {
+app.use((req, _res, next) => {
   try {
     const sanitize = (obj: any): any => {
       if (!obj || typeof obj !== "object") return obj;
@@ -132,7 +133,9 @@ app.use((req, res, next) => {
     };
     if (req.body) sanitize(req.body);
   } catch (error) {
-    console.error("Sanitization error:", error);
+    // Vercel lazily parses req.body and can throw here. Do not swallow parser
+    // failures or log the submitted body; let the normal error response handle it.
+    return next(error);
   }
   next();
 });
@@ -152,7 +155,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/health", healthRoutes);
 app.use("/api/admin", adminRoutes);
 
-app.get("/", (req, res) => {
+app.get("/", (_req, res) => {
   res.send("Enactus Portal API Running (Supabase)");
 });
 
@@ -162,9 +165,12 @@ app.use(
     err: any,
     req: express.Request,
     res: express.Response,
-    next: express.NextFunction,
+    _next: express.NextFunction,
   ) => {
-    console.error("Global error handler caught:", err);
+    const invalidJson = err?.type === 'entity.parse.failed' ||
+      (err?.statusCode === 400 && err?.message === 'Invalid JSON');
+    if (invalidJson) console.error('Invalid JSON request body');
+    else console.error("Global error handler caught:", err);
 
     // Re-apply CORS headers to error responses
     // This prevents 500 errors from being masked as CORS errors
@@ -178,13 +184,13 @@ app.use(
       );
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, Cache-Control, Pragma, Expires",
+        "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, Cache-Control, Pragma, Expires, X-Recruitment-Operation",
       );
     }
 
-    res.status(500).json({
-      message: "Internal server error",
-      error: process.env.NODE_ENV === "development" ? err.message : undefined,
+    res.status(invalidJson ? 400 : 500).json({
+      message: invalidJson ? 'Invalid JSON request body' : "Internal server error",
+      error: !invalidJson && process.env.NODE_ENV === "development" ? err.message : undefined,
     });
   },
 );

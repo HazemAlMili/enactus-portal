@@ -17,8 +17,8 @@ describe('Hour deletion partition boundary', () => {
     expect(result.statusCode).toBe(403);
     expect(db.writes).toEqual([]);
   });
-  test.each(['HR', 'General President', 'Vice President', 'Head', 'Vice Head'])('preserves same-partition deletion for %s', async role => {
-    const db = mockSupabase({ profiles: [profile('target')], hour_logs: [{ id: 'log', user_id: 'target', status: 'Approved', amount: 60, is_test: false }] });
+  test.each(['HR', 'General President', 'Vice President', 'Head', 'Vice Head'])('preserves same-partition same-scope deletion for %s', async role => {
+    const db = mockSupabase({ profiles: [profile('target',{department:'IT'})], hour_logs: [{ id: 'log', user_id: 'target', status: 'Approved', amount: 60, is_test: false }] });
     (getSupabaseAdmin as jest.Mock).mockReturnValue(db);
     const result = await invoke(deleteHourLog, profile('caller', { role, department: 'IT' }), {}, { id: 'log' });
     expect(result.statusCode).toBe(200);
@@ -40,8 +40,10 @@ describe('Hour recalculation partition boundary', () => {
   test('preserves same-partition totals and response fields', async () => {
     const db = mockSupabase({ profiles: [profile('target')], hour_logs: [{ user_id: 'target', status: 'Approved', amount: 90 }], tasks: [{ assigned_to: 'target', status: 'Completed', score_value: 5 }] });
     (getSupabaseAdmin as jest.Mock).mockReturnValue(db);
+    db.rpc.mockResolvedValueOnce({data:{message:'User profile synchronized successfully',totalHours:90,tasksCompleted:1,totalPoints:15},error:null});
     const result = await invoke(recalculateUserHours, profile(), { userId: 'target' });
-    expect(result.body).toEqual({ message: 'User profile synchronized successfully', totalHours: 90, tasksCompleted: 1, totalPoints: 20 });
+    expect(result.body).toEqual({ message: 'User profile synchronized successfully', totalHours: 90, tasksCompleted: 1, totalPoints: 15 });
+    expect(db.rpc).toHaveBeenCalledWith('recalculate_hours_atomic',{p_user_id:'target'});
   });
   test('missing target is 404 without profile writes', async () => {
     const db = mockSupabase({ profiles: [], hour_logs: [], tasks: [] });

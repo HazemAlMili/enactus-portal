@@ -13,9 +13,10 @@ import { useTaskNotifications } from '@/hooks/useTaskNotifications';
 // Import sound effects
 import { playClick, playLoss } from '@/lib/sounds';
 import { createClient } from '@/lib/supabase';
+import type { User as PortalUser } from '@/types';
 
 // Define Sidebar Component
-export function Sidebar({ user, className }: { user: any, className?: string }) {
+export function Sidebar({ user, className, onNavigate }: { user: PortalUser, className?: string, onNavigate?: () => void }) {
   // Get current path... (hooks)
   const pathname = usePathname();
   const router = useRouter();
@@ -88,7 +89,7 @@ export function Sidebar({ user, className }: { user: any, className?: string }) 
           const isNew = link.showBadge && isMember && hasNewTasks;
           
           return (
-            <Link key={link.href} href={link.href}>
+            <Link key={link.href} href={link.href} onNavigate={onNavigate}>
               <Button
                 variant="ghost"
                 onClick={playClick} // 🔊 Click sound

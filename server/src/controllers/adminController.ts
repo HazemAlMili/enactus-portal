@@ -210,7 +210,7 @@ export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
     // 1. Fetch all task-completion hour_logs
     const { data: logs, error: logsError } = await supabase
       .from('hour_logs')
-      .select('id, amount, user_id, description, status, date, is_test')
+      .select('*')
       .like('description', '% - Task completed')
       .eq('status', 'Approved')
       .order('date', { ascending: true });
@@ -233,6 +233,7 @@ export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
     }
 
     const buggedLogs: BugPreview[] = [];
+    const repairs: any[] = [];
     const errors: string[] = [];
 
     for (const log of logs) {
@@ -243,7 +244,7 @@ export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
       const titleFromDesc = log.description?.replace(' - Task completed', '') || '';
       if (titleFromDesc) {
         const { data } = await supabase.from('tasks')
-          .select('id, title, task_hours, assigned_to')
+          .select('*')
           .eq('title', titleFromDesc)
           .eq('assigned_to', log.user_id)
           .limit(1).maybeSingle();
@@ -263,6 +264,7 @@ export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
         const { data: profile } = await supabase.from('profiles')
           .select('name').eq('id', log.user_id).single();
 
+        repairs.push({ expected_log: log, expected_task: task, correct_minutes: correctMinutes });
         buggedLogs.push({
           logId: log.id,
           userId: log.user_id,
@@ -293,46 +295,11 @@ export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
       userReimbursement[bug.userId].difference += bug.difference;
     }
 
-    const profileFixes: any[] = [];
-
+    let profileFixes: any[] = [];
     if (isLive) {
-      // Fix each hour_log
-      for (const bug of buggedLogs) {
-        const { error } = await supabase.from('hour_logs')
-          .update({ amount: bug.correctMinutes })
-          .eq('id', bug.logId);
-        if (error) errors.push(`Log ${bug.logId}: ${error.message}`);
-      }
-
-      // Reimburse each profile
-      for (const [userId, info] of Object.entries(userReimbursement)) {
-        const { data: profile } = await supabase.from('profiles')
-          .select('hours_approved, points')
-          .eq('id', userId).single();
-
-        if (!profile) continue;
-
-        const currentHours = Number(profile.hours_approved || 0);
-        const newHours = Math.max(0, currentHours + info.difference);
-        const hourPointsDiff = Math.round((info.difference / 60) * 10);
-        const newPoints = Math.max(0, Number(profile.points || 0) + hourPointsDiff);
-
-        const { error } = await supabase.from('profiles')
-          .update({ hours_approved: newHours, points: newPoints })
-          .eq('id', userId);
-
-        if (error) {
-          errors.push(`Profile ${userId}: ${error.message}`);
-        }
-
-        profileFixes.push({
-          userId,
-          name: info.name,
-          reimbursed: info.difference,
-          hoursBefore: currentHours,
-          hoursAfter: newHours,
-        });
-      }
+      const { data: fixed, error: repairError } = await supabase.rpc('repair_task_hour_logs_atomic', { p_repairs: repairs });
+      if (repairError) throw repairError;
+      profileFixes = fixed || [];
     }
 
     console.log(`\n  ${isLive ? '✅' : '🟢'} ${buggedLogs.length} bugged log(s), ${Object.keys(userReimbursement).length} user(s) affected.\n`);

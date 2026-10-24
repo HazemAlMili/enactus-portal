@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState, memo } from "react";
+import { useState, memo } from "react";
 
 interface AnimatedMascotProps {
   isPasswordVisible: boolean;
@@ -17,43 +17,23 @@ const AnimatedMascot = memo(function AnimatedMascot({
   isPasswordVisible,
   hasError,
   mousePosition,
-  isTyping,
   focusedField,
   isSuccess,
 }: AnimatedMascotProps) {
-  const [eyePosition, setEyePosition] = useState({ x: 0, y: 0 });
+  const [celebration] = useState(() => ({
+    radii: Array.from({ length: 20 }, () => Math.random() * 4 + 2),
+    phase: Date.now() / 500,
+  }));
 
-  // 🎯 Smart eye tracking: Focus on fields when clicked, track mouse otherwise
-  useEffect(() => {
-    if (!isPasswordVisible) {
-      // Priority 1: Look at focused field
-      if (focusedField) {
-        // Look directly at the focused input field
-        if (focusedField === 'email') {
-          setEyePosition({ x: 3, y: -2 }); // Look UP-right at email field (email is above)
-        } else if (focusedField === 'password') {
-          setEyePosition({ x: 3, y: 4 }); // Look DOWN-right at password field (password is below)
-        }
-      } else {
-        // Priority 2: Track global mouse movement
-        const maxMove = 4; // Maximum pupil movement in pixels
-        const distance = Math.sqrt(mousePosition.x ** 2 + mousePosition.y ** 2);
-        
-        if (distance > 0) {
-          // Normalize the vector and apply max movement
-          const scale = Math.min(distance / 100, 1); // Scale factor based on distance
-          const x = (mousePosition.x / distance) * maxMove * scale;
-          const y = (mousePosition.y / distance) * maxMove * scale;
-          
-          setEyePosition({ x, y });
-        } else {
-          setEyePosition({ x: 0, y: 0 });
-        }
-      }
-    } else {
-      setEyePosition({ x: 0, y: 0 });
-    }
-  }, [mousePosition, isPasswordVisible, focusedField]);
+  // Eye position is derived from props; a second render/effect is unnecessary.
+  const eyePosition = (() => {
+    if (isPasswordVisible) return { x: 0, y: 0 };
+    if (focusedField) return { x: 3, y: focusedField === 'email' ? -2 : 4 };
+    const distance = Math.hypot(mousePosition.x, mousePosition.y);
+    if (!distance) return { x: 0, y: 0 };
+    const scale = Math.min(distance / 100, 1) * 4 / distance;
+    return { x: mousePosition.x * scale, y: mousePosition.y * scale };
+  })();
 
   // Breathing animation for idle state
   const breathingAnimation = {
@@ -554,7 +534,7 @@ const AnimatedMascot = memo(function AnimatedMascot({
                     key={`confetti-${i}`}
                     cx={150}
                     cy={150}
-                    r={Math.random() * 4 + 2}
+                    r={celebration.radii[i]}
                     fill={['#fbbf24', '#facc15', '#a855f7', '#ec4899', '#22c55e'][i % 5]}
                     initial={{ cx: 150, cy: 150, opacity: 1 }}
                     animate={{
@@ -581,8 +561,8 @@ const AnimatedMascot = memo(function AnimatedMascot({
                   strokeWidth="1.5"
                   initial={{ opacity: 0, scale: 0 }}
                   animate={{
-                    x: 150 + Math.cos((i / 4) * Math.PI * 2 + Date.now() / 500) * 80,
-                    y: 130 + Math.sin((i / 4) * Math.PI * 2 + Date.now() / 500) * 80,
+                    x: 150 + Math.cos((i / 4) * Math.PI * 2 + celebration.phase) * 80,
+                    y: 130 + Math.sin((i / 4) * Math.PI * 2 + celebration.phase) * 80,
                     opacity: [0, 1, 1, 0],
                     scale: [0, 1.5, 1.5, 0],
                     rotate: [0, 360],

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from 'react';
+import { apiError } from '@/lib/apiError';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lock, Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react';
 import api from '@/lib/api';
@@ -67,7 +68,8 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
-      } catch (error: any) {
+      } catch (caught) {
+      const error = apiError(caught);
         console.error('Password change error:', error);
         const errorMessage = error.response?.data?.message || error.message || 'Failed to change password';
         showMessage('error', errorMessage);
