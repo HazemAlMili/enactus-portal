@@ -44,6 +44,8 @@ Role/department changes become visible to backend on the next protected request.
 
 ## End-to-end enforcement traces
 
+2026-10-24 owner-confirmed Squad target filter: authenticated `GET /users?view=squad` adds role Member + is_highboard=false before applying the existing backend department/responsibility/test scope. The owner retained HR Head's global observation exception and foreign-field minimization. Default profile-list consumers and all mutation authorizers remain unchanged; omitting the view is not a bypass of a newly introduced global profile restriction, because no such global rule was requested.
+
 | Action | Identity/role → frontend → router/controller → DB → UI |
 | --- | --- |
 | Mission create/assign | Auth + fresh profile → create controls → protect + R gate + controller rejects view-only GP/VP/CO → existing own-dept recipients/F → service-role grouped inserts. Other HR-department route expansion remains unchanged |

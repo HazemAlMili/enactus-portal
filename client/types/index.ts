@@ -3,6 +3,7 @@ export interface User {
   name: string;
   email?: string;
   role: string;
+  isHighboard?: boolean;
   department: string;
   team?: string;
   position?: 'Member' | 'Team Leader';

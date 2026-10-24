@@ -1,0 +1,84 @@
+{
+  "at": "2026-10-24T19:03:42.930Z",
+  "parent": "5a61dec6a4a82d76e65106bff041e50a7a91ea6b",
+  "files": [
+    {
+      "file": "client/app/dashboard/layout.tsx",
+      "sha256": "4bf36e020a9b9aa034544b1fc47443ef4b77c3151e314614cad5e39a2038b881"
+    },
+    {
+      "file": "client/app/dashboard/users/page.tsx",
+      "sha256": "6b5a08046b0bec0df481509b7955ef2bd04bb4187b545065e0f5491c680e3e99"
+    },
+    {
+      "file": "client/types/index.ts",
+      "sha256": "f9854d718d9c06a0fa8c6cd9ab2de475c608d2d95338348929994536333eee25"
+    },
+    {
+      "file": "docs/API_REFERENCE.md",
+      "sha256": "6a2dc760eac4cb03dd9ce199b95907a65a4b001e78b9d06ac2a76bf1746c33b6"
+    },
+    {
+      "file": "docs/AUTH_AND_SECURITY.md",
+      "sha256": "7eb7fa7eb67d35aa6a5ee950f2c5bb1834c3db867e0eeca72f8f3f2d14bc7d52"
+    },
+    {
+      "file": "docs/CODEBASE_MAP.md",
+      "sha256": "48226c422394e7a278fd5c1884e4039db230359e645cc6ebe1012cfa833254c5"
+    },
+    {
+      "file": "docs/FEATURE_MAP.md",
+      "sha256": "5aeb70cfa67e5f77b5bde4bac8d22427e156b51bbe9e7d8abecd94562f25ee3b"
+    },
+    {
+      "file": "docs/FRONTEND.md",
+      "sha256": "8c9ba7152eebc52371e1f9b243400c94ba09a8438d05b478307bed18fefd6bfd"
+    },
+    {
+      "file": "docs/ROLE_PERMISSION_MATRIX.md",
+      "sha256": "60e05fab28fe60624473d55736a01d988c3804d333a3493f3f783d5cbaa4f487"
+    },
+    {
+      "file": "operations/squad-member-roster/2026-10-24/REPORT.md",
+      "sha256": "b241223111f71e7c00a0133206b8f5afcb325c6d15d91158b47c4790a2bf6942"
+    },
+    {
+      "file": "operations/squad-member-roster/2026-10-24/checks.json",
+      "sha256": "a0c62b8eeb5873c7b75a97a3c568c8cdd55a03951b1cc0f373c3d32ee5f0ed47"
+    },
+    {
+      "file": "operations/squad-member-roster/2026-10-24/frontend-check.cjs",
+      "sha256": "7aa1167fe1c0c899215679b394e1e58a11f53d21ee1b5fb72730562309a246ae"
+    },
+    {
+      "file": "operations/squad-member-roster/2026-10-24/frontend-harness.cjs",
+      "sha256": "8070a8f874803a780fce1db74a416687e180df5f75b77d52c33c2da839818955"
+    },
+    {
+      "file": "operations/squad-member-roster/2026-10-24/frontend.json",
+      "sha256": "568dab286028ced1bec2c7f6eb5a95a17d7e16511542348a9ec69097729d5ec8"
+    },
+    {
+      "file": "server/src/controllers/userController.ts",
+      "sha256": "5ba9244f75160d598cf137b7fcbd193e1844670e414ec1e668ad290c0698f57a"
+    },
+    {
+      "file": "server/src/tests/helpers/mockSupabase.ts",
+      "sha256": "462a75c8df65ad2d726c6a44010d3fabb9935b39bc750696c89c75b07189cc75"
+    },
+    {
+      "file": "server/src/tests/squad-roster.test.ts",
+      "sha256": "c20e12cd5e3649506c65ef5684e07b747cdf9267c10bf766952de5f3ff466c97"
+    }
+  ],
+  "secretFlags": 0,
+  "databaseMigrationRequired": false,
+  "authorization": "Owner explicitly approved follow-up Commit/Push, same-SHA protected frontend/backend deployment and Youssef login with read-only API verification; HR Head exception retained",
+  "excluded": [
+    "unrelated earlier operations changes",
+    "credential rotation artifacts",
+    "private backups",
+    "SKILLS",
+    "generated output"
+  ]
+}

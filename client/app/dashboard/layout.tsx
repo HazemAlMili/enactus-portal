@@ -75,7 +75,7 @@ export default function DashboardLayout({
                <Menu className="h-6 w-6" />
              </Button>
            </SheetTrigger>
-           <SheetContent side="left" className="p-0 border-r border-primary/50 w-64 bg-card">
+           <SheetContent side="right" className="p-0 border-l border-primary/50 w-64 bg-card">
              <VisuallyHidden>
                <SheetTitle>Navigation Menu</SheetTitle>
                <SheetDescription>Navigate between the portal pages available to your account.</SheetDescription>

@@ -87,8 +87,8 @@ export default function UsersPage() {
   // Function to fetch all users from the backend
   const fetchUsers = async () => {
     try {
-      // GET /users
-      const { data } = await api.get<User[]>('/users');
+      // Member-only Squad view; shared profile lists retain their own behavior.
+      const { data } = await api.get<User[]>('/users?view=squad');
       setUsers(data);
     } catch (error) {
       console.error(error);
@@ -166,6 +166,7 @@ export default function UsersPage() {
   const filteredUsers = useMemo(() => {
     return users
       .filter(u => {
+        if (u.role !== 'Member' || u.isHighboard === true) return false;
         const matchName = u.name.toLowerCase().includes(nameFilter.toLowerCase());
         const matchDept = deptFilter === 'ALL' || u.department === deptFilter;
         const matchTeam = teamFilter === 'ALL' || u.team === teamFilter;
@@ -182,7 +183,7 @@ export default function UsersPage() {
           setWarningTarget(data.user || { ...warningTarget, warnings: data.warnings });
           
           // Refresh main user list
-          const { data: updatedUsers } = await api.get('/users');
+          const { data: updatedUsers } = await api.get('/users?view=squad');
           setUsers(updatedUsers);
 
           showNotification(`USER WARNED: ${warningTarget.name}`, 'success');
@@ -203,7 +204,7 @@ export default function UsersPage() {
           setWarningTarget(data.user || { ...warningTarget, warnings: data.warnings });
           
           // Refresh main user list
-          const { data: updatedUsers } = await api.get('/users');
+          const { data: updatedUsers } = await api.get('/users?view=squad');
           setUsers(updatedUsers);
 
           showNotification(`WARNING REMOVED`, 'success');
@@ -593,7 +594,7 @@ export default function UsersPage() {
             if (departments.length <= 1) return null;
             
             return (
-              <Select onValueChange={value => { setDeptFilter(value); setTeamFilter('ALL'); }} defaultValue="ALL">
+              <Select onValueChange={value => { setDeptFilter(value); setTeamFilter('ALL'); }} value={deptFilter}>
                  <SelectTrigger className="md:w-48 pixel-corners bg-background/50 border-primary/50">
                      <SelectValue placeholder="FILTER DEPT" />
                  </SelectTrigger>
@@ -666,6 +667,16 @@ export default function UsersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {filteredUsers.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') ? 5 : 4}
+                    className="py-8 text-center text-muted-foreground font-mono text-sm"
+                  >
+                    NO MEMBERS FOUND
+                  </TableCell>
+                </TableRow>
+              )}
               {/* Map through users array */}
               {filteredUsers.map((u) => (
                 <TableRow key={u.id} className="hover:bg-primary/10 border-b border-primary/10">

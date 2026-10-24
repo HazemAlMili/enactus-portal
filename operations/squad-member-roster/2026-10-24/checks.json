@@ -1,0 +1,25 @@
+{
+  "at": "2026-10-24T19:03:42.130Z",
+  "backend": {
+    "suites": 23,
+    "passed": 414,
+    "failed": 0,
+    "pending": 0
+  },
+  "frontend": {
+    "newPassed": 15,
+    "newFailed": 0,
+    "policyPassed": 29,
+    "policyFailed": 0,
+    "mode": "Actual TSX, mocked React/API"
+  },
+  "clientTypes": "PASS (tsc --noEmit --incremental false)",
+  "clientChangedFileLint": "PASS",
+  "serverLint": "PASS",
+  "clientBuild": "PASS",
+  "serverBuild": "PASS",
+  "productionUpdated": false,
+  "browser": "BLOCKED by browser automatic approval review usage limit",
+  "databaseOrAccountsChanged": false,
+  "mobileDrawer": "Right-side trigger/drawer/animation and close behavior: offline unit PASS; client types/lint/build rerun PASS"
+}

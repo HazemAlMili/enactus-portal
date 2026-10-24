@@ -1,0 +1,67 @@
+{
+  "mode": "Actual frontend TSX offline unit render/handlers, mocked React/API",
+  "passed": 15,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Mixed/stale payload cannot render leadership or flagged highboard as members",
+      "pass": true
+    },
+    {
+      "name": "Vice President sees all members and all department filter choices",
+      "pass": true
+    },
+    {
+      "name": "Department filter returns only selected department",
+      "pass": true
+    },
+    {
+      "name": "Team filter and name filter compose with department",
+      "pass": true
+    },
+    {
+      "name": "Changing department resets stale team filter",
+      "pass": true
+    },
+    {
+      "name": "Head keeps one-department selector hidden",
+      "pass": true
+    },
+    {
+      "name": "Vice Head keeps one-department selector hidden",
+      "pass": true
+    },
+    {
+      "name": "HR Head retains foreign member visibility without private fields",
+      "pass": true
+    },
+    {
+      "name": "Director default department is shown in controlled selector",
+      "pass": true
+    },
+    {
+      "name": "Leadership-only data produces the member empty state",
+      "pass": true
+    },
+    {
+      "name": "Mount requests member-only view after fresh own-profile read",
+      "pass": true
+    },
+    {
+      "name": "All refresh requests in Squad use the same member-only view",
+      "pass": true
+    },
+    {
+      "name": "Mobile navigation drawer opens on the right with its right-side trigger",
+      "pass": true
+    },
+    {
+      "name": "Mobile navigation still closes after navigation and dialog dismissal",
+      "pass": true
+    },
+    {
+      "name": "Sheet right-side branch anchors and animates from the right",
+      "pass": true
+    }
+  ]
+}

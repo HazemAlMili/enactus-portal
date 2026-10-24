@@ -23,6 +23,14 @@ export function mockSupabase(seed: Record<string, Row[]> = {}) {
     is(key: string, value: any) { this.predicates.push(row => value === null ? row[key] == null : row[key] === value); return this; }
     neq(key: string, value: any) { this.predicates.push(row => row[key] != null && row[key] !== value); return this; }
     in(key: string, values: any[]) { this.predicates.push(row => values.includes(row[key])); return this; }
+    or(expression: string) {
+      // Exact existing roster filters: responsibility department(s) OR caller.
+      const match = expression.match(/^department\.(?:in\.\(([^)]*)\)|eq\."([^"]*)"),id\.eq\.([a-zA-Z0-9-]+)$/);
+      if (!match) throw new Error('Unsupported test OR filter');
+      const departments = match[1] ? match[1].split(',').map(value => JSON.parse(value)) : [match[2]];
+      this.predicates.push(row => departments.includes(row.department) || row.id === match[3]);
+      return this;
+    }
     not(key: string, _op: string, value: any) { this.predicates.push(row => row[key] !== value); return this; }
     order(key: string, options: { ascending: boolean }) { this.sort = { key, ...options }; return this; }
     limit(max: number) { this.max = max; return this; }

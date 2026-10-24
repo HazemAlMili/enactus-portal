@@ -80,6 +80,8 @@ All rows C on authentication and **F**. Scope means implemented query scope; acc
 
 HR email scoping normalizes tokens against known department names. It does not scope task reads. `getUsers` excludes super_admin targets even for super_admin callers. `getTasks` deduplicates by assignee + trimmed title + description, keeping the highest-priority status, so not every stored row is returned.
 
+Owner-confirmed Squad view (2026-10-24): `GET /api/users?view=squad` intersects the above roster/test scope with `role=Member` and `is_highboard=false`. Head/Vice Head retain own-department members; GP/VP retain all departments and frontend filters. The owner explicitly retained HR Head's organization-wide observation and foreign private-field minimization. Other HR/Director/Coordinator/TL scopes remain as above. Default `/api/users` remains available to existing Departments/Hours consumers; this is a member-only Squad view, not a new global denial of leadership-profile access or an action grant.
+
 | Resource/action | Roles | Scope / additional checks | Enforcement |
 | --- | --- | --- | --- |
 | Own profile (`getMe`) | All valid profiles A | Self from authenticated request | `protect`, [authController](../server/src/controllers/authController.ts) |

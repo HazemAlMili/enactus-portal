@@ -95,6 +95,12 @@ export const getUsers = async (req: Request, res: Response) => {
       .select('*')
       .neq('role', 'super_admin');
 
+    // Squad lists members; other consumers retain their existing profile lists.
+    // Apply this in addition to the authenticated department/test scope below.
+    if (req.query?.view === 'squad') {
+      query = query.eq('role', 'Member').eq('is_highboard', false);
+    }
+
     // Isolation: test users only see test users
     if (isTest) {
       query = query.eq('is_test', true);
