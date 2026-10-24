@@ -1,0 +1,7 @@
+{
+  "phase": "BEFORE",
+  "duplicateConcurrentFetches": 2,
+  "defectReproduced": true,
+  "actualSource": true,
+  "apiMocked": true
+}

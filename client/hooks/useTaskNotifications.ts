@@ -11,7 +11,22 @@ interface TaskNotificationData {
 
 const STORAGE_KEY = 'lastTaskCheck';
 
-async function loadTaskNotifications(): Promise<TaskNotificationData | undefined> {
+// Hidden mobile/desktop trees can mount this hook together. Share only the
+// current same-account fetch, without retaining task data between intervals.
+let taskFetch: { userId: string; promise: Promise<{ data: Task[] }> } | null = null;
+function notificationTasks(userId: string, forceFresh: boolean) {
+    if (!forceFresh && userId && taskFetch?.userId === userId) return taskFetch.promise;
+    const promise = api.get<Task[]>('/tasks');
+    if (userId) {
+        const entry = { userId, promise };
+        taskFetch = entry;
+        const release = () => { if (taskFetch === entry) taskFetch = null; };
+        void promise.then(release, release);
+    }
+    return promise;
+}
+
+async function loadTaskNotifications(forceFresh = false): Promise<TaskNotificationData | undefined> {
     // Only run in browser environment
     if (typeof window === 'undefined') return;
     
@@ -38,7 +53,9 @@ async function loadTaskNotifications(): Promise<TaskNotificationData | undefined
 
       // Fetch tasks
       console.log('📥 Fetching tasks from API...');
-      const { data: tasks } = await api.get<Task[]>('/tasks');
+      const { data: tasks } = await notificationTasks(userData.id, forceFresh);
+      const currentUser = sessionStorage.getItem('user');
+      if (!currentUser || JSON.parse(currentUser).id !== userData.id) return;
       console.log('✅ Fetched tasks:', tasks.length, 'total');
       
       // Filter for pending/rejected tasks (active tasks for member)
@@ -67,8 +84,9 @@ async function loadTaskNotifications(): Promise<TaskNotificationData | undefined
       sessionStorage.setItem(STORAGE_KEY, Date.now().toString());
       return notificationState;
       
-    } catch (error) {
-      console.error('❌ Failed to check for new tasks:', error);
+    } catch {
+      // Request errors may include bearer headers; keep them out of the console.
+      console.error('❌ Failed to check for new tasks');
     }
 }
 
@@ -77,7 +95,7 @@ export function useTaskNotifications() {
     newTasksCount: 0, pendingTasksCount: 0, hasNewTasks: false, lastChecked: 0,
   });
   const checkForNewTasks = useCallback(async () => {
-    const next = await loadTaskNotifications();
+    const next = await loadTaskNotifications(true);
     if (next) setNotificationData(next);
   }, []);
 

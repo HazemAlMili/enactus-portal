@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-24T19:53:00.911Z",
+  "backend": {
+    "suites": 27,
+    "passed": 434,
+    "failed": 0,
+    "pending": 0,
+    "pass": true
+  },
+  "notifications": {
+    "passed": 7,
+    "failed": 0,
+    "mode": "Actual hook, mocked React/API"
+  },
+  "clientTypes": "PASS: tsc --noEmit --incremental false",
+  "clientLint": "PASS: full lint",
+  "clientBuild": "PASS",
+  "serverLint": "PASS",
+  "serverBuild": "PASS",
+  "browser": "NOT TESTED: local browser use disabled in Work settings",
+  "databaseMigrationRequired": false
+}

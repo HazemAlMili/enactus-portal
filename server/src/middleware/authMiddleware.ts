@@ -4,6 +4,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
+import { authenticatedRequestLimiter, markAuthenticatedForRateLimit } from '../lib/requestLimits';
 
 /**
  * Middleware to protect routes.
@@ -48,7 +49,8 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
     // @ts-ignore
     req.user = profile;
 
-    next();
+    markAuthenticatedForRateLimit(req, profile.id);
+    return authenticatedRequestLimiter(req, res, next);
   } catch (error) {
     console.error('Auth Middleware Error:', error);
     res.status(401).json({ message: 'Not authorized, token failed' });

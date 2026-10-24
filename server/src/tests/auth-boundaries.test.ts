@@ -1,4 +1,6 @@
 jest.mock('../lib/supabaseAdmin',()=>({__esModule:true,default:jest.fn()}));
+// This suite isolates authentication; real HTTP budgets are covered separately.
+jest.mock('../lib/requestLimits',()=>({markAuthenticatedForRateLimit:jest.fn(),authenticatedRequestLimiter:(_req: any,_res: any,next: any)=>next()}));
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { protect, authorize, authorizeHROnly } from '../middleware/authMiddleware';
 import { mockSupabase, profile } from './helpers/mockSupabase';

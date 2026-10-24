@@ -12,7 +12,7 @@ Local source corrections verified 2026-10-14; deployment remains unverified. See
 2. CORS whitelist: localhost/127.0.0.1 on3000/3001, repository-listed Vercel client/server origins, optional FRONTEND_URL; no-Origin tools allowed.
 3. OPTIONS handling and additional CORS headers for accepted origins.
 4. No-store/cache-busting headers.
-5. express-rate-limit on `/api`: 15 minutes, production100 / other1000, standard headers.
+5. express-rate-limit on `/api`: anonymous/failed-identity IP budget,15minutes,production100 / other1000,standard headers. After existing Auth+profile validation,protect marks a current-request proof and enforces the same budget per profile UUID; successful verified requests release their coarse IP reservation. Both stores retain existing in-memory/serverless limits; no role/token verification cache.
 6. JSON/urlencoded parsing with50mb limit.
 7. Recursive regex `<script>` stripping for body object string fields (not general HTML/URL sanitation).
 8. Auth/task/hour/user/health/admin router mounts, public root text, global500 handler retaining accepted-origin CORS.

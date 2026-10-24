@@ -10,6 +10,8 @@ Local source corrections verified 2026-10-14; deployment remains unverified. See
 
 Success is 200 unless row says 201. Most controller failures return 500 `{message:'Server Error'}`; some also return error details. Auth middleware returns `{message}`, R denial additionally includes `{debug:{role,dept,required}}`. Validation failures give 400 `{message,errors:[{field,message}]}`. IDs are not generally UUID-validated; `.single()` fetch errors are often returned as 404. Unknown routes have no custom JSON 404 handler.
 
+Request-budget exhaustion returns429withstandard RateLimit/Retry-After headers and the existing text response convention. Owner-approved2026-10-24 production budget is100/15minutes per verified stored profile UUID;anonymous/failed/missing-profile requests retain100/IP. Other environments retain1000. Current in-memory/serverless counters are not a distributed quota guarantee. All route/controller permissions remain independently enforced.
+
 - **Profile** (`mapProfile`): id, name, email, role, title, department, team, position, responsibleDepartments, hoursApproved, tasksCompleted, avatar, warnings, isTest, isHighboard. No points/level field.
 - **Task list row:** id, title, description, status, department, team, targetPosition, deadline, scoreValue, taskHours, resourcesLink, submissionLink, createdAt, taskGroupId, assignedTo `{id,name,email}`, assignedBy `{id,name}` (joins can be null).
 - **Hour list row:** id, user `{id,name,role,department}`, userId, amount, description, status, createdAt. Not date/taskId/approver.

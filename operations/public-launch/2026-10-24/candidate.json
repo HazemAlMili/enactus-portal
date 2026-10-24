@@ -1,0 +1,117 @@
+{
+  "at": "2026-10-24T19:53:17.619Z",
+  "parent": "616945286caee54527c8b4e2349f22d683eed268",
+  "authorization": "Exact shared-network request budget and notification correction approved for testing and production deployment; public gate remains",
+  "files": [
+    {
+      "file": "client/hooks/useTaskNotifications.ts",
+      "sha256": "080c4674be7ac6be2d013c9872d1dc943f51509c285b613337eaa990d7cad82d"
+    },
+    {
+      "file": "docs/API_REFERENCE.md",
+      "sha256": "469ae3c7474c61a532f88be7774fff8e1608df15dde93fd78656b95daf651d78"
+    },
+    {
+      "file": "docs/AUTH_AND_SECURITY.md",
+      "sha256": "78ed0bc8b18cfce9e456c9cc293864c12fa1f3428c7ef901c976e78e75836117"
+    },
+    {
+      "file": "docs/BACKEND.md",
+      "sha256": "53b4e2404955f74b0e79f200f562f3b7b227ff6939457eab3a03d8d8b6519c85"
+    },
+    {
+      "file": "docs/CODEBASE_MAP.md",
+      "sha256": "8612d5f754d0048b507c6dc8b5ca327346d601dc7a9074ade5b3a7aa535a2d96"
+    },
+    {
+      "file": "docs/FRONTEND.md",
+      "sha256": "ffd7ac0fc5c58a2f9a87af706e859c097abd91f2c93ac0f9cd5855f710bda616"
+    },
+    {
+      "file": "docs/KNOWN_ISSUES.md",
+      "sha256": "c2f895c014450b12cb49976dab1bec4d26be0422e3cbf2d951b72c6ee3ebdc85"
+    },
+    {
+      "file": "docs/PROJECT_MEMORY.md",
+      "sha256": "7380b1972e35696c1d108b017f2e746d2349d9070638c532800dd05f4336d778"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/.gitignore",
+      "sha256": "96fefb02986a4fcd8457cd48b27bf23805f00a7ffd0b5fb600dd31ae71d8a378"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/AGGREGATE_CLEANUP_PROPOSAL.md",
+      "sha256": "8c7b0d0b88c06115f04787107d1219885c9faaec7680a140b2b576f787eac56e"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/DEMO_PROPOSAL.md",
+      "sha256": "02871edd1ad364da1557d788a7591a2f78a22269e18040872080f7f99027376e"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/HOSTED_ACCEPTANCE_PROPOSAL.md",
+      "sha256": "d96e80ca39fa8078f7b4c13d55500ea5f02136250abead21b67e508502ce3e54"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/OWNER_DECISIONS.md",
+      "sha256": "8e8a989d91648e4ab942eaef0e5e1c6d29d168e3fac03bd12b559ced41ba2fbb"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/RATE_FIX_REPORT.md",
+      "sha256": "0d0ba2034c35c68534543c4afcb405415e50c788d14ac0ee3c4d7bdeaf6acf2e"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/RATE_LIMIT_PROPOSAL.md",
+      "sha256": "51b88865ddef32ecf4d95678d38dc2e04f815dccdc4ce85e0e6d053a4dd0d6b5"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/checks.json",
+      "sha256": "753ccfb030c842424a8abe2239e0d291803fb2dfe144c2f558aa242e2168b172"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/hosted-acceptance.json",
+      "sha256": "e4f902aed2d1e5d985673488420a613f4284af58d834e2c36bed93fa64de25cc"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/notification-after.json",
+      "sha256": "e4f506fadf064800d6bc8164db2772eba353727f19ab0ec3b31ba8e67254ca20"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/notification-before.json",
+      "sha256": "e71289e8aa0461aac6e1f4b6703d2e48e41ca655f08a5712756f3808a0d0c687"
+    },
+    {
+      "file": "operations/public-launch/2026-10-24/notification-unit.cjs",
+      "sha256": "ce284de32c3bbeb0abfd031f1d21fe9b33d638e8fd19b8d261f0ddf5875eb25a"
+    },
+    {
+      "file": "server/src/index.ts",
+      "sha256": "e68f5333bc2b082f77bd0af1d647d27ab9690db6c5b9a555222ef67baaaefc64"
+    },
+    {
+      "file": "server/src/lib/requestLimits.ts",
+      "sha256": "d4fb5498cccbc7ed4e421ccdd137b06c5dc8462ffb004d513a0e8b03809070d5"
+    },
+    {
+      "file": "server/src/middleware/authMiddleware.ts",
+      "sha256": "11e0df6992dbf6b2a12ee427280f2f39b141c2c2a68395a78f2a2136d82a6f97"
+    },
+    {
+      "file": "server/src/tests/auth-boundaries.test.ts",
+      "sha256": "32e2cde9b43c0fbcaf09d369380b417eb1cc516c9a05845e11314db483057b3b"
+    },
+    {
+      "file": "server/src/tests/request-limits.test.ts",
+      "sha256": "04c0a0e1d1ed602c9e8412ff57ae16c2d86e7c8a33c1582567f742f866985646"
+    }
+  ],
+  "secretFlags": 0,
+  "databaseMigrationRequired": false,
+  "excluded": [
+    "unrelated preexisting edits",
+    "SKILLS",
+    "private backups",
+    "credentials",
+    "generated output",
+    "production mutation tooling"
+  ]
+}

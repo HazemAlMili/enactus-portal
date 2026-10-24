@@ -1,0 +1,246 @@
+{
+  "startedAt": "2026-10-24T19:27:43.177Z",
+  "run": "20261024-a861fa64",
+  "checks": [
+    {
+      "name": "Recruit it-a",
+      "pass": true
+    },
+    {
+      "name": "Recruit retry retains identity it-a",
+      "pass": true
+    },
+    {
+      "name": "Recruit it-b",
+      "pass": true
+    },
+    {
+      "name": "Recruit retry retains identity it-b",
+      "pass": true
+    },
+    {
+      "name": "Recruit pr",
+      "pass": true
+    },
+    {
+      "name": "Recruit retry retains identity pr",
+      "pass": true
+    },
+    {
+      "name": "Recruitment journals completed",
+      "pass": true
+    },
+    {
+      "name": "VP sees all three synthetic members",
+      "pass": true
+    },
+    {
+      "name": "IT Vice Head sees IT members and excludes PR",
+      "pass": true
+    },
+    {
+      "name": "Group Mission assigned only to two synthetic IT members",
+      "pass": true
+    },
+    {
+      "name": "Cross-member submission denied",
+      "pass": true
+    },
+    {
+      "name": "Member submission",
+      "pass": true
+    },
+    {
+      "name": "Member personal withdrawal",
+      "pass": true
+    },
+    {
+      "name": "Member resubmission",
+      "pass": true
+    },
+    {
+      "name": "VP cannot review Mission",
+      "pass": true
+    },
+    {
+      "name": "Vice Head reviews own-department Mission",
+      "pass": true
+    },
+    {
+      "name": "Mission award profile totals",
+      "pass": true,
+      "minutes": 90,
+      "completed": 1
+    },
+    {
+      "name": "Repeated Mission approval succeeds without duplication",
+      "pass": true
+    },
+    {
+      "name": "One approved reward log persisted",
+      "pass": true
+    },
+    {
+      "name": "Mission rejection reverses reward",
+      "pass": true
+    },
+    {
+      "name": "Rejected Mission totals rollback",
+      "pass": true,
+      "minutes": 0,
+      "completed": 0
+    },
+    {
+      "name": "Rejected Mission resubmission",
+      "pass": true
+    },
+    {
+      "name": "Mission approval restored",
+      "pass": true
+    },
+    {
+      "name": "Second member submits",
+      "pass": true
+    },
+    {
+      "name": "Second member approved",
+      "pass": true
+    },
+    {
+      "name": "Group reward edit",
+      "pass": true
+    },
+    {
+      "name": "First group reward synchronized",
+      "pass": true,
+      "minutes": 120,
+      "completed": 1
+    },
+    {
+      "name": "Second group reward synchronized",
+      "pass": true,
+      "minutes": 120,
+      "completed": 1
+    },
+    {
+      "name": "Independent Member hour submission pending",
+      "pass": true
+    },
+    {
+      "name": "Pending hours do not affect totals",
+      "pass": true,
+      "minutes": 120,
+      "completed": 1
+    },
+    {
+      "name": "VP approves scoped independent hours",
+      "pass": true
+    },
+    {
+      "name": "Mission plus hours fractional points",
+      "pass": true,
+      "minutes": 230,
+      "completed": 1
+    },
+    {
+      "name": "Repeated hour approval",
+      "pass": true
+    },
+    {
+      "name": "Repeated approval keeps totals",
+      "pass": true,
+      "minutes": 230,
+      "completed": 1
+    },
+    {
+      "name": "Storage overflow rejected before persistence",
+      "pass": true
+    },
+    {
+      "name": "Independent hour deletion",
+      "pass": true
+    },
+    {
+      "name": "Independent deletion restores Mission totals",
+      "pass": true,
+      "minutes": 120,
+      "completed": 1
+    },
+    {
+      "name": "Sequential warning",
+      "pass": true
+    },
+    {
+      "name": "Concurrent warnings both report success",
+      "pass": true
+    },
+    {
+      "name": "All successful warnings persisted",
+      "pass": true
+    },
+    {
+      "name": "Delete owned warning 2",
+      "pass": true
+    },
+    {
+      "name": "Delete owned warning 1",
+      "pass": true
+    },
+    {
+      "name": "Delete owned warning 0",
+      "pass": true
+    },
+    {
+      "name": "Dashboard own-profile API synchronized",
+      "pass": true
+    },
+    {
+      "name": "Ranking includes legitimate synthetic member",
+      "pass": true
+    },
+    {
+      "name": "Atomic group deletion",
+      "pass": true
+    },
+    {
+      "name": "First member group deletion totals",
+      "pass": true,
+      "minutes": 0,
+      "completed": 0
+    },
+    {
+      "name": "Second member group deletion totals",
+      "pass": true,
+      "minutes": 0,
+      "completed": 0
+    },
+    {
+      "name": "Group tasks and reward logs removed",
+      "pass": true
+    }
+  ],
+  "production": true,
+  "sdkMocks": false,
+  "browserAutomation": false,
+  "schemaOrPermissionChanges": 0,
+  "realAccountMutations": 0,
+  "credentialsPrintedOrSaved": false,
+  "phase": "HOURS_WARNINGS",
+  "journeysPassed": true,
+  "cleanup": {
+    "startedAt": "2026-10-24T19:28:26.481Z",
+    "identitiesDeleted": 3,
+    "exactFixtureRecordsAbsent": true,
+    "syntheticSquadRowsDeleted": 1,
+    "derivedITCounterReconciled": true,
+    "originalBusinessRecordsUnchanged": true,
+    "departmentValuesRestored": true,
+    "squadValuesRestored": true,
+    "auditRetained": true,
+    "completedAt": "2026-10-24T19:28:28.740Z",
+    "pass": true
+  },
+  "agentSessionsDisposed": true,
+  "pass": true,
+  "completedAt": "2026-10-24T19:28:30.010Z"
+}

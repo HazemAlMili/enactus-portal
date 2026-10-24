@@ -1,0 +1,36 @@
+{
+  "actualHook": true,
+  "reactAndApiMocked": true,
+  "passed": 7,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Simultaneous desktop/mobile notification mounts share one HTTP request",
+      "pass": true
+    },
+    {
+      "name": "Explicit refresh fetches fresh data while a poll is in flight",
+      "pass": true
+    },
+    {
+      "name": "No response cache changes the next polling interval",
+      "pass": true
+    },
+    {
+      "name": "An account switch discards the prior identity result",
+      "pass": true
+    },
+    {
+      "name": "Different account requests do not reuse each other in flight",
+      "pass": true
+    },
+    {
+      "name": "Failed request clears its in-flight entry and allows retry without credential logging",
+      "pass": true
+    },
+    {
+      "name": "Non-Member identities still do not poll",
+      "pass": true
+    }
+  ]
+}

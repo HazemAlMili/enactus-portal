@@ -45,6 +45,7 @@ All handlers are in the linked controller; detailed contracts stay in API_REFERE
 | Dependency | Source / anchors |
 | --- | --- |
 | Validation/mapping | [validation](../server/src/lib/validation.ts): createTaskSchema/updateTaskSchema/createUserSchema/createHourLogSchema/validate/validationMiddleware; mapProfile in Auth controller |
+| Request budgets | [requestLimits](../server/src/lib/requestLimits.ts): coarseRequestLimiter/createRequestLimits; [protect](../server/src/middleware/authMiddleware.ts) marks the verified current profile before authenticatedRequestLimiter; no role/identity cache |
 | Time/rewards | [client parser/formatters](../client/lib/timeUtils.ts), [server parser](../server/src/lib/timeUtils.ts): parseHRInputToMinutes, formatMinutesToPseudoDecimal/formatMinutesToDisplay |
 | State/notifications/errors | [NotificationProvider/useNotification](../client/components/ui/notification.tsx), [useTaskNotifications](../client/hooks/useTaskNotifications.ts): overview/Tasks/Sidebar; [apiError](../client/lib/apiError.ts): typed HTTP errors without request headers/config |
 | Design | [cn](../client/lib/utils.ts), [components config](../client/components.json), [CSS](../client/app/globals.css), [Tailwind](../client/tailwind.config.ts), [sounds](../client/lib/sounds.ts), [CloudBackground](../client/components/layout/CloudBackground.tsx), [WelcomeScreen](../client/components/layout/WelcomeScreen.tsx); [primitives](FRONTEND.md#shared-components-and-design) |
