@@ -15,13 +15,13 @@ Avoid overlapping explanations, unrelated implementations, unnecessary rereads a
 
 ## Task-aware documentation choices
 
-| Actual impact | Open only the sections needed to answer the question |
-| --- | --- |
-| Frontend-only | [FRONTEND](docs/FRONTEND.md) if component/state conventions remain unclear; reclassify access/visibility changes as permission-sensitive |
-| Backend/API | [API_REFERENCE](docs/API_REFERENCE.md) for missing contract information **or** [BACKEND](docs/BACKEND.md) for missing module/middleware context; read both only for distinct unanswered questions |
-| Database | [DATABASE_SUPABASE](docs/DATABASE_SUPABASE.md) affected relationships/functions/policies/units; current scripts/queries remain the evidence |
-| Roles/Permissions, including protected action/scope/assignment/private data | Required [ROLE_PERMISSION_MATRIX](docs/ROLE_PERMISSION_MATRIX.md) affected roles/read/action scopes; [AUTH_AND_SECURITY](docs/AUTH_AND_SECURITY.md) only for needed enforcement/boundary context |
-| Cross-feature/Architecture | [FEATURE_MAP](docs/FEATURE_MAP.md) for an unclear workflow **or** [ARCHITECTURE](docs/ARCHITECTURE.md) for an unclear boundary; follow mapped dependencies first |
+| Actual impact                                                               | Open only the sections needed to answer the question                                                                                                                                              |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend-only                                                               | [FRONTEND](docs/FRONTEND.md) if component/state conventions remain unclear; reclassify access/visibility changes as permission-sensitive                                                          |
+| Backend/API                                                                 | [API_REFERENCE](docs/API_REFERENCE.md) for missing contract information **or** [BACKEND](docs/BACKEND.md) for missing module/middleware context; read both only for distinct unanswered questions |
+| Database                                                                    | [DATABASE_SUPABASE](docs/DATABASE_SUPABASE.md) affected relationships/functions/policies/units; current scripts/queries remain the evidence                                                       |
+| Roles/Permissions, including protected action/scope/assignment/private data | Required [ROLE_PERMISSION_MATRIX](docs/ROLE_PERMISSION_MATRIX.md) affected roles/read/action scopes; [AUTH_AND_SECURITY](docs/AUTH_AND_SECURITY.md) only for needed enforcement/boundary context  |
+| Cross-feature/Architecture                                                  | [FEATURE_MAP](docs/FEATURE_MAP.md) for an unclear workflow **or** [ARCHITECTURE](docs/ARCHITECTURE.md) for an unclear boundary; follow mapped dependencies first                                  |
 
 For setup/checks or discrepancies, consult relevant [DEVELOPMENT_GUIDE](docs/DEVELOPMENT_GUIDE.md) / [KNOWN_ISSUES](docs/KNOWN_ISSUES.md) entries only when needed. Never automatically load all docs or the whole permission matrix.
 

@@ -9,3 +9,5 @@ Email/OTP recovery,SMTP and sender-domain setup remain excluded by the owner. Pu
 Local and protected production checks are distinct. Preserve evidence of actual deployed SHA,API/DB security,backup/recovery,and unresolved hosted journey/visual limitations. Do not call authenticated HTTP or mocked tests real browser E2E.
 
 No season reset,unscoped cleanup,real-member test mutation,new role/department policy or paid upgrade is authorized. Final removal of the two exact temporary Vercel testing restrictions must be tied to an explicit public-opening decision and the final verification receipt.
+
+Subsequent explicit decisions on2026-10-24: the owner approved the precise rate-limit correction, testing and production deployment; completed at747f22a. After the protected verification report and disclosed Demo/browser limitations, the owner answered “أوافق على الفتح العام المحدد” to removing only the two named temporary Vercel gates. This authorizes PUBLIC_OPENING_PROPOSAL.md, preserving all other protections and Supabase/account settings. Execution status is established by public-opening.json and post-opening verification, not by this approval record alone.
