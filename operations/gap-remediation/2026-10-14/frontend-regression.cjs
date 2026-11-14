@@ -7,13 +7,13 @@ const results=[];
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function load(file,options={}){
  let index=0;const states=options.states||[],values={},effects=[];
- const react={useState(initial){const i=index++,value=i<states.length?states[i]:typeof initial==='function'?initial():initial;return[value,next=>{values[i]=typeof next==='function'?next(value):next;}];},useEffect(fn){effects.push(fn);},useMemo:fn=>fn(),useCallback:fn=>fn,memo:fn=>fn};
+ const react={useRef:current=>({current}),useState(initial){const i=index++,value=i<states.length?states[i]:typeof initial==='function'?initial():initial;return[value,next=>{values[i]=typeof next==='function'?next(value):next;}];},useEffect(fn){effects.push(fn);},useMemo:fn=>fn(),useCallback:fn=>fn,memo:fn=>fn};
  const widgets=new Proxy({},{get:(_t,k)=>String(k)});
  const jsx=(type,props,key)=>({type,props:props||{},key});
  const api=options.api||{get:async()=>({data:[]}),put:async()=>({data:{}})};
  const imports={react,'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},'next/navigation':{useRouter:()=>({push:options.push||(()=>{})})},'@/lib/api':{__esModule:true,default:api},'@/components/ui/notification':{useNotification:()=>({showNotification(){}})},'@/hooks/useTaskNotifications':{useTaskNotifications:()=>({refreshNotifications(){}})},'@/lib/timeUtils':{formatMinutesToPseudoDecimal:v=>String(v)},'@/lib/utils':{cn:()=>''},'framer-motion':{motion:widgets},...(options.imports||{})};
  const module={exports:{}};
- const context={module,exports:module.exports,require(name){if(imports[name])return imports[name];if(name.startsWith('@/components/')||name==='lucide-react')return widgets;throw new Error('Unmocked dependency: '+name);},console:{log(){},error(){},warn(){}},process:{env:{}},Date,setTimeout,clearTimeout,sessionStorage:options.storage||{getItem:()=>null,setItem(){}}};
+ const context={module,exports:module.exports,require(name){if(imports[name])return imports[name];if(name.startsWith('@/components/')||name==='lucide-react')return widgets;throw new Error('Unmocked dependency: '+name);},console:{log(){},error(){},warn(){}},process:{env:{}},Date,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,sessionStorage:options.storage||{getItem:()=>null,setItem(){}}};
  const source=fs.readFileSync(path.join(root,file),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  vm.runInNewContext(compiled+(options.extra||''),context,{filename:file});
@@ -109,8 +109,28 @@ async function missionPolicy(){
   });
  }
 }
+async function departmentScope(){
+ for(const role of ['Head','Vice Head'])for(const item of [{name:'own only',responsible:[],select:false},{name:'duplicate own department',responsible:['IT'],select:false},{name:'explicit additional department',responsible:['IT','PR','PR'],select:true}])await test('Department filter '+role+' '+item.name,()=>{
+  const user={id:'caller',role,department:'IT',responsibleDepartments:item.responsible};
+  const m=load('client/app/dashboard/departments/page.tsx',{states:[[],[],'members','IT',user,false,'All']});
+  const tree=m.exports.default(),filter=nodes(tree).find(n=>n.type==='Select'&&n.props.value==='IT');
+  assert.equal(!!filter,item.select);
+  if(filter)assert.deepEqual(nodes(filter).filter(n=>n.type==='SelectItem').map(n=>n.props.value),['IT','PR']);
+ });
+}
+async function departmentMissions(){
+ for(const actor of [{role:'Head',department:'IT'},{role:'Vice Head',department:'IT'},{role:'General President',department:'PM'},{role:'Vice President',department:'PM'},{role:'Member',department:'HR',title:'HR Coordinator - IT'}])await test('Departments Mission cards '+actor.role+' '+(actor.title||''),()=>{
+  const dept=['General President','Vice President'].includes(actor.role)?'PM':'IT',user={id:'caller',responsibleDepartments:[],...actor};
+  const task={id:'mission',title:'Authorized fixture mission',description:'Fixture mission description',status:'Pending',department:dept,taskGroupId:'group',assignedTo:{id:'member',name:'Fixture Member'},assignedBy:{id:'caller',name:'Fixture Head'}};
+  const m=load('client/app/dashboard/departments/page.tsx',{states:[[],[task],'missions',dept,user,false,'All']});
+  const tree=m.exports.default();assert.ok(textContent(tree).includes(task.title));
+  const controls=nodes(tree).filter(n=>n.type==='Button'&&typeof n.props.onClick==='function');
+  assert.equal(controls.some(n=>textContent(n).includes('EDIT')),['Head','Vice Head'].includes(actor.role));
+  assert.equal(controls.some(n=>textContent(n).includes('DELETE')),['Head','Vice Head'].includes(actor.role));
+ });
+}
 (async()=>{
- const cases={retry,resources,proxy,layout,login,missionPolicy},chosen=process.argv.find(v=>v.startsWith('--case='))?.slice(7)||'all';
+ const cases={retry,resources,proxy,layout,login,missionPolicy,departmentScope,departmentMissions},chosen=process.argv.find(v=>v.startsWith('--case='))?.slice(7)||'all';
  for(const [name,run]of Object.entries(cases))if(chosen==='all'||chosen===name)await run();
  const out={mode:'Offline unit tests of actual frontend handlers; all Auth/API mocked',passed:results.filter(r=>r.status==='PASS').length,failed:results.filter(r=>r.status==='FAIL').length,tests:results};
  const label=process.argv.find(v=>v.startsWith('--label='))?.slice(8)||'latest';if(!/^[a-z0-9-]+$/.test(label))throw new Error('Invalid evidence label');
