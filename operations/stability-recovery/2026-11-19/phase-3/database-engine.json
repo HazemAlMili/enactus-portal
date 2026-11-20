@@ -1,0 +1,6 @@
+{
+  "image": "postgres:17-alpine",
+  "version": "postgres (PostgreSQL) 17.11",
+  "network": "none",
+  "exitCode": 0
+}

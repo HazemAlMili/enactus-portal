@@ -1,0 +1,24 @@
+{
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "realPostgres": true,
+  "sdkMocks": false,
+  "productionConnections": 0,
+  "passed": 3,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Actual RPC failure returns sanitized 500 and correlated sanitized log; log operation rolls back",
+      "status": "PASS"
+    },
+    {
+      "name": "Actual recruitment failure preserves retry identity without provider message; retry finishes same UUID",
+      "status": "PASS"
+    },
+    {
+      "name": "Known invalid input and observer denials retain 400/403 rather than becoming opaque 500",
+      "status": "PASS"
+    }
+  ]
+}

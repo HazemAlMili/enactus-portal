@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-20T02:19:37.467Z",
+  "containersRemoved": [
+    "enactus-recovery-20261120-rest",
+    "enactus-recovery-20261120-auth",
+    "enactus-recovery-20261120-mail",
+    "enactus-recovery-20261120-db"
+  ],
+  "networkRemoved": true,
+  "productionMutations": 0,
+  "transportAutoRemoved": true,
+  "nextChildStopped": true,
+  "listenerPortsClosed": true
+}

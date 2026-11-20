@@ -60,9 +60,9 @@ describe('Final owner recruitment matrix', () => {
     { role: 'HR' }, { role: 'Head' }, { role: 'Vice Head' }, { role: 'General President' },
     { position: 'Team Leader' }, { title: 'HR Coordinator - PR' }, { responsibleDepartments: ['PR'] },
   ];
-  test.each(forbidden)('HR Head cannot appoint leadership %j before any Auth/journal write', async extra => {
+  test.each(forbidden)('HR Head rejects forbidden roles or malformed specialty %j before any Auth/journal write', async extra => {
     const db = setup();
-    expect((await invoke(createUser, profile('caller', { role: 'Head', department: 'HR' }), { ...recruitBody, ...extra })).statusCode).toBe(403);
+    expect((await invoke(createUser, profile('caller', { role: 'Head', department: 'HR' }), { ...recruitBody, ...extra })).statusCode).toBe('role' in extra?403:400);
     expect(db.writes).toEqual([]);
     expect(db.auth.admin.createUser).not.toHaveBeenCalled();
   });
@@ -72,12 +72,12 @@ describe('Final owner recruitment matrix', () => {
     expect(db.writes).toEqual([]);
   });
   const coordinator = profile('caller', { role: 'Member', department: 'HR', position: 'Member', title: 'HR Coordinator - PR', responsible_departments: [] });
-  test('Coordinator assigned PR recruits PR Member', async () => {
+  test('legacy PR Coordinator recruits a canonical PR-FR Member', async () => {
     setup();
-    expect((await invoke(createUser, coordinator, { ...recruitBody, department: 'PR' })).statusCode).toBe(201);
+    expect((await invoke(createUser, coordinator, { ...recruitBody, department: 'PR-FR' })).statusCode).toBe(201);
   });
   test.each([
-    ['PR', 'Member', 201], ['IT', 'Member', 403], ['PR', 'Head', 403],
+    ['PR-FR', 'Member', 201], ['IT', 'Member', 403], ['PR-FR', 'Head', 403],
   ])('overlapping Coordinator/TL preserves existing responsibility precedence: %s %s → %s', async (department, role, expected) => {
     const db = setup();
     const actor = { ...coordinator, title: 'HR Coordinator - IT', position: 'Team Leader', responsible_departments: ['PR'] };
@@ -95,8 +95,9 @@ describe('Final owner recruitment matrix', () => {
     expect((await invoke(createUser, { ...coordinator, title }, { ...recruitBody, department: 'PR' })).statusCode).toBe(403);
     expect(db.writes).toEqual([]);
   });
-  test.each(['General President', 'Head', 'HR'])('existing IT super_admin provisioning remains %s', async role => {
-    setup();
-    expect((await invoke(createUser, profile('caller', { role: 'super_admin', department: 'IT' }), { ...recruitBody, role, position: 'Team Leader', responsibleDepartments: ['IT'] })).statusCode).toBe(201);
+  test.each(['General President', 'Head', 'HR'])('observation-only super_admin cannot provision %s', async role => {
+    const db=setup();
+    expect((await invoke(createUser, profile('caller', { role: 'super_admin', department: 'IT' }), { ...recruitBody, role, position: 'Team Leader', responsibleDepartments: ['IT'] })).statusCode).toBe(403);
+    expect(db.writes).toEqual([]);expect(db.auth.admin.createUser).not.toHaveBeenCalled();
   });
 });

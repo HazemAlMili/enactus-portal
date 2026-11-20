@@ -2,6 +2,9 @@
 // Fully rewritten to use Supabase instead of Mongoose.
 
 import { Request, Response } from 'express';
+import { internalError } from '../lib/errorDiagnostics';
+import { rejectObserverMutation } from '../lib/observerAuthorization';
+import { canonicalDepartment, departmentReadScope, sameDepartment, resolveHRDepartment, operationDepartments } from '../lib/departments';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { fitsHourLogStorage } from '../lib/hourAmount';
 import { isInOrganizationalScope } from '../lib/organizationalScope';
@@ -10,6 +13,7 @@ import { isInOrganizationalScope } from '../lib/organizationalScope';
  * POST /api/hours
  */
 export const submitHours = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const { amount, description, date, targetUserId } = req.body;
     const currentUser = (req as any).user;
@@ -61,12 +65,12 @@ export const submitHours = async (req: Request, res: Response) => {
       // HR Coordinator dept restriction
       if (isHRCoordinator) {
         const coordDept = currentUser.title.split(' - ')[1];
-        if (coordDept && targetUser && targetUser.department !== coordDept && targetUser.id !== currentUser.id) {
+        if (coordDept && targetUser && !sameDepartment(targetUser.department, coordDept) && targetUser.id !== currentUser.id) {
           return res.status(403).json({ message: `You are authorized to add hours only for the ${coordDept} department.` });
         }
       }
       // Team Leader dept restriction
-      if (isTeamLeader && targetUser && !currentUser.responsible_departments.includes(targetUser.department) && targetUser.id !== currentUser.id) {
+      if (isTeamLeader && targetUser && !currentUser.responsible_departments.some((dept: string) => sameDepartment(dept, targetUser.department)) && targetUser.id !== currentUser.id) {
         return res.status(403).json({ message: `You are authorized to add hours only for members in: ${currentUser.responsible_departments.join(', ')}` });
       }
 
@@ -94,8 +98,7 @@ export const submitHours = async (req: Request, res: Response) => {
 
     res.status(201).json(hourLog);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'submitHours', error, 'Server Error');
   }
 };
 
@@ -114,9 +117,9 @@ export const getHours = async (req: Request, res: Response) => {
       let q = supabase.from('profiles').select('id');
       for (const [key, value] of Object.entries(filters)) {
         if (Array.isArray(value)) {
-          q = q.in(key, value);
+          q = q.in(key, key === 'department' ? departmentReadScope(value) : value);
         } else {
-          q = q.eq(key, value);
+          q = key === 'department' ? q.in(key, departmentReadScope([value])) : q.eq(key, value);
         }
       }
       if (isTest) { q = q.eq('is_test', true); } else { q = q.neq('is_test', true); }
@@ -144,16 +147,14 @@ export const getHours = async (req: Request, res: Response) => {
     } else if (role === 'Head' || role === 'Vice Head') {
       userIds = await getProfileIds({ department: dept });
     } else if (role === 'Operation Director') {
-      userIds = await getProfileIds({ department: ['PR', 'FR', 'Logistics', 'PM'] });
+      userIds = await getProfileIds({ department: operationDepartments });
     } else if (role === 'Creative Director') {
       userIds = await getProfileIds({ department: ['Marketing', 'Multi-Media', 'Presentation', 'Organization'] });
     } else if (role === 'HR') {
       const email = currentUser.email || '';
       const hrMatch = email.match(/^hr-(.+)@/);
       if (hrMatch) {
-        const token = hrMatch[1].toUpperCase().replace('MULTIMEDIA', 'Multi-Media');
-        const validDepts = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
-        const deptName = validDepts.find(d => d.replace(/[^a-zA-Z]/g, '').toLowerCase() === token.replace(/[^a-zA-Z]/g, '').toLowerCase()) || token;
+        const deptName = resolveHRDepartment(hrMatch[1]);
         userIds = await getProfileIds({ department: deptName });
       } else {
         const { department } = req.query;
@@ -187,7 +188,7 @@ export const getHours = async (req: Request, res: Response) => {
 
     const mappedLogs = (logs || []).map((log: any) => ({
       id: log.id,
-      user: log.user,
+      user: log.user ? { ...log.user, department: canonicalDepartment(log.user.department) } : log.user,
       userId: log.user_id,
       amount: log.amount,
       description: log.description,
@@ -197,8 +198,7 @@ export const getHours = async (req: Request, res: Response) => {
 
     res.json(mappedLogs);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'getHours', error, 'Server Error');
   }
 };
 
@@ -206,6 +206,7 @@ export const getHours = async (req: Request, res: Response) => {
  * PUT /api/hours/:id
  */
 export const updateHourStatus = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
@@ -239,12 +240,12 @@ export const updateHourStatus = async (req: Request, res: Response) => {
     if (isHRMember && currentUser.title?.startsWith('HR Coordinator')) {
       const { data: targetUser } = await supabase.from('profiles').select('department').eq('id', log.user_id).single();
       const coordDept = currentUser.title.split(' - ')[1];
-      if (targetUser && targetUser.department !== coordDept && coordDept !== 'HR' && log.user_id !== currentUser.id) {
+      if (targetUser && !sameDepartment(targetUser.department, coordDept) && coordDept !== 'HR' && log.user_id !== currentUser.id) {
         return res.status(403).json({ message: `You can only approve hours for ${coordDept} department.` });
       }
     } else if (isHRMember && currentUser.position === 'Team Leader' && currentUser.responsible_departments) {
       const { data: targetUser } = await supabase.from('profiles').select('department').eq('id', log.user_id).single();
-      if (targetUser && !currentUser.responsible_departments.includes(targetUser.department) && log.user_id !== currentUser.id) {
+      if (targetUser && !currentUser.responsible_departments.some((value: string) => sameDepartment(value, targetUser.department)) && log.user_id !== currentUser.id) {
         return res.status(403).json({ message: `You can only approve hours for your responsible departments: ${currentUser.responsible_departments.join(', ')}` });
       }
     } else if (currentUser.role === 'Member') {
@@ -262,7 +263,7 @@ export const updateHourStatus = async (req: Request, res: Response) => {
     if (updateError) throw updateError;
     res.json(updated);
   } catch (error) {
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'updateHourStatus', error);
   }
 };
 
@@ -270,6 +271,7 @@ export const updateHourStatus = async (req: Request, res: Response) => {
  * DELETE /api/hours/:id
  */
 export const deleteHourLog = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
@@ -308,8 +310,7 @@ export const deleteHourLog = async (req: Request, res: Response) => {
 
     res.json({ message: 'Hour log deleted successfully' });
   } catch (error) {
-    console.error('Delete hour log error:', error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'deleteHourLog', error, 'Server Error');
   }
 };
 
@@ -317,6 +318,7 @@ export const deleteHourLog = async (req: Request, res: Response) => {
  * POST /api/hours/recalculate
  */
 export const recalculateUserHours = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
@@ -348,7 +350,6 @@ export const recalculateUserHours = async (req: Request, res: Response) => {
     if (recalculateError) throw recalculateError;
     res.json(result);
   } catch (error) {
-    console.error('Recalculate hours error:', error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'recalculateUserHours', error, 'Server Error');
   }
 };

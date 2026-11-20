@@ -1,0 +1,58 @@
+{
+  "engine": "Chromium1234 via Playwright1.65.1",
+  "realBrowser": true,
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "productionConnections": 0,
+  "passed": 0,
+  "failed": 8,
+  "tests": [
+    {
+      "name": "Desktop HR Head recruits a Coordinator using real browser/Auth/API and sees persisted responsibility",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n\u001b[2m    - locator resolved to hidden <main class=\"relative z-10\">…</main>\u001b[22m\n"
+    },
+    {
+      "name": "HR Vice appointment form separates Team Leader responsibilities and excludes retired departments",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n"
+    },
+    {
+      "name": "Observer sees read-only Squad/Missions/Hours and IT Head retains Mission deployment",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n\u001b[2m    - locator resolved to hidden <main class=\"relative z-10\">…</main>\u001b[22m\n"
+    },
+    {
+      "name": "Mobile navigation opens from the right, closes on selection, and supports back/forward",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n\u001b[2m    - locator resolved to hidden <main class=\"relative z-10\">…</main>\u001b[22m\n"
+    },
+    {
+      "name": "Director PR-FR/PM filters and Member profile/ranking render using actual requests",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n\u001b[2m    - locator resolved to hidden <main class=\"relative z-10\">…</main>\u001b[22m\n"
+    },
+    {
+      "name": "Browser Mission deployment, Member submission and Head approval refresh persistent rewards",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n\u001b[2m    - locator resolved to hidden <main class=\"relative z-10\">…</main>\u001b[22m\n"
+    },
+    {
+      "name": "Browser Coordinator grants independent hours and persisted table refreshes after reload",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n\u001b[2m    - locator resolved to hidden <main class=\"relative z-10\">…</main>\u001b[22m\n"
+    },
+    {
+      "name": "Browser own password change, logout and fresh login preserve identity",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Error: strict mode violation: locator('main') resolved to 2 elements:\n    1) <main class=\"relative z-10\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' })\n    2) <main class=\"flex-1 overflow-y-auto p-4 md:p-8\">…</main> aka getByRole('main').filter({ hasText: 'WELCOME TO OUR PORTALEnacting' }).getByRole('main')\n\nCall log:\n\u001b[2m  - waiting for locator('main') to be visible\u001b[22m\n\u001b[2m    - locator resolved to hidden <main class=\"relative z-10\">…</main>\u001b[22m\n"
+    }
+  ],
+  "diagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpFailures": [],
+    "blockedExternal": []
+  }
+}

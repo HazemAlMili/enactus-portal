@@ -1,0 +1,13 @@
+{
+  "check": "server-lint",
+  "startedAt": "2026-11-19T22:29:50.601Z",
+  "finishedAt": "2026-11-19T22:29:57.449Z",
+  "durationMs": 6846,
+  "exitCode": 0,
+  "signal": null,
+  "status": "PASS",
+  "cwd": "server",
+  "command": "node node_modules/typescript/bin/tsc --noEmit --noUnusedLocals --noUnusedParameters",
+  "productionConfigurationOverridden": true,
+  "evidence": "server-lint.log"
+}

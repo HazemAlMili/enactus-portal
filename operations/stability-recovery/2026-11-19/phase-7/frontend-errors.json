@@ -1,0 +1,39 @@
+{
+  "type": "Actual TypeScript helper,not browser E2E",
+  "passed": 8,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Baseline helper leaked arbitrary provider response fields",
+      "status": "PASS"
+    },
+    {
+      "name": "Unknown 500 strips raw messages, provider fields and request config",
+      "status": "PASS"
+    },
+    {
+      "name": "Retryable recruitment preserves only controlled message, trace and operation identity",
+      "status": "PASS"
+    },
+    {
+      "name": "Known validation fields remain useful",
+      "status": "PASS"
+    },
+    {
+      "name": "Credential-shaped 4xx details are redacted",
+      "status": "PASS"
+    },
+    {
+      "name": "Network exception exposes no raw exception or arbitrary code",
+      "status": "PASS"
+    },
+    {
+      "name": "Unknown thrown objects and Error instances expose no internals",
+      "status": "PASS"
+    },
+    {
+      "name": "Malformed trace IDs and unsupported server codes are dropped",
+      "status": "PASS"
+    }
+  ]
+}

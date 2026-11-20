@@ -1,0 +1,13 @@
+{
+  "check": "server-tests",
+  "startedAt": "2026-11-19T22:00:14.243Z",
+  "finishedAt": "2026-11-19T22:00:51.105Z",
+  "durationMs": 36859,
+  "exitCode": 0,
+  "signal": null,
+  "status": "PASS",
+  "cwd": "server",
+  "command": "node node_modules/jest/bin/jest.js --runInBand --silent --json --outputFile server-jest.json",
+  "productionConfigurationOverridden": true,
+  "evidence": "server-tests.log"
+}

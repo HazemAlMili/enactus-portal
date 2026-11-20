@@ -1,0 +1,43 @@
+{
+  "version": "0.1.0",
+  "name": "client",
+  "dependencies": {
+    "axios": {
+      "version": "1.20.0",
+      "resolved": "https://registry.npmjs.org/axios/-/axios-1.20.0.tgz",
+      "overridden": false,
+      "dependencies": {
+        "follow-redirects": {
+          "version": "1.16.3",
+          "resolved": "https://registry.npmjs.org/follow-redirects/-/follow-redirects-1.16.3.tgz",
+          "overridden": false
+        }
+      }
+    },
+    "eslint-config-next": {
+      "version": "16.0.7",
+      "resolved": "https://registry.npmjs.org/eslint-config-next/-/eslint-config-next-16.0.7.tgz",
+      "overridden": false,
+      "dependencies": {
+        "eslint-plugin-react-hooks": {
+          "version": "7.0.1"
+        },
+        "typescript-eslint": {
+          "version": "8.73.0",
+          "resolved": "https://registry.npmjs.org/typescript-eslint/-/typescript-eslint-8.73.0.tgz",
+          "overridden": false
+        }
+      }
+    },
+    "eslint-plugin-react-hooks": {
+      "version": "7.0.1",
+      "resolved": "https://registry.npmjs.org/eslint-plugin-react-hooks/-/eslint-plugin-react-hooks-7.0.1.tgz",
+      "overridden": false
+    },
+    "next": {
+      "version": "16.4.5",
+      "resolved": "https://registry.npmjs.org/next/-/next-16.4.5.tgz",
+      "overridden": false
+    }
+  }
+}

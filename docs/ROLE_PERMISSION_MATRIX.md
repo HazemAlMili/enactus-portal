@@ -1,5 +1,13 @@
 # Role and permission matrix
 
+## Current local recovery — 2026-11-20
+
+Owner-approved super_admin is now observation-only for organizational data. Fresh-profile middleware rejects non-read business requests, and every business mutation controller independently rejects that role before dependencies. Existing authorized diagnostic/business reads and test partitions remain; own-password self-service remains an identity operation, with its existing verification. Avatar writes are unavailable to the observer. The historical privileged-email middleware bypass is removed.
+
+Head + IT follows ordinary Head rules and cannot access global Admin routes/controllers. Only a real super_admin can read `/admin/stats`; neither root nor Head IT can call maintenance POSTs. No replacement in-portal maintenance or leadership-provisioning role is granted. The owner provisions board/Head/Vice externally through a controlled developer/operator Auth/database workflow, outside this task's execution.
+
+HR Head AND HR Vice may now recruit role=Member inside HR as ordinary Member, Coordinator (`position=Member`, exact supported-department title), or Team Leader (unique nonempty responsibility list, no Coordinator title). No HR/Head/Vice/Board/Director assignment, no foreign-department target, and no appointment powers for other recruiters. UI choices and backend validation agree. Existing records are not edited automatically. [Workflow and tests](../operations/stability-recovery/2026-11-19/HR_WORKFLOW.md), [exact decisions](../operations/stability-recovery/2026-11-19/OWNER_DECISIONS.md). These rules supersede October's HR Head/Vice Member-only specialty restriction below; unrelated rules remain. All recovery changes are local; no deployment or production account/schema change is implied.
+
 ## Current local approvals — 2026-10-24
 
 P1 closes the previously unresolved HR-role/TL target-assignment and legacy resource-scope decisions. All ordinary authorized HR recruiters create Member/Member only, without Coordinator titles or leadership responsibilities. Existing recruiter department predicates and CO/TL precedence remain. Super_admin's existing assignments remain.

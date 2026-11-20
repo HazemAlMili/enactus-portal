@@ -1,0 +1,5 @@
+'use strict';
+// Reads task-local synthetic credentials privately; outputs only sanitized control results.
+const fs=require('fs'),path=require('path');
+async function main(){const input=JSON.parse(fs.readFileSync(path.join(__dirname,'private/runtime/fixture-private.json'),'utf8'));const action=process.argv[2];if(!['health','frontend','reload','recruitment','counters','errors','regression'].includes(action))throw Error('ACTION_GUARD');const route=['recruitment','counters','errors','regression'].includes(action)?'/run/'+action:'/'+action;if(new URL(input.control).origin!=='http://127.0.0.1:44146')throw Error('LOOPBACK_GUARD');const response=await fetch(input.control+route,{method:action==='health'?'GET':'POST',headers:{'X-Fixture-Control':input.controlToken},signal:AbortSignal.timeout(300000)});const data=await response.json();console.log(JSON.stringify({status:response.status,...data}));if(!response.ok||data.failed)process.exitCode=1;}
+main().catch(error=>{console.error(JSON.stringify({error:error.message}));process.exitCode=1;});

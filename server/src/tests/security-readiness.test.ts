@@ -73,28 +73,27 @@ describe.each(['select','update'] as const)('GAP-32 hour status must not advance
   });
 });
 
-describe('GAP-32 cleanup must surface resolved SDK errors',()=>{
+describe('Portal cleanup is unavailable to ordinary IT Head, even with dependency failures',()=>{
   const caller=profile('operator',{role:'Head',department:'IT'});
   function fixture(){const db=mockSupabase({profiles:[profile('demo',{is_test:true}),profile('real')],tasks:[{id:'test-task',is_test:true}],hour_logs:[{id:'test-log',is_test:true}]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);return db;}
-  test.each([0,1,2])('count failure %s aborts before mutations or Auth deletion',async skip=>{
+  test.each([0,1,2])('denial precedes count failure %s and all mutations',async skip=>{
     const db=fixture();db.failNext(['profiles','tasks','hour_logs'][skip]);
-    expect((await invoke(cleanupTestData,caller)).statusCode).toBe(500);expect(db.writes).toEqual([]);expect(db.auth.admin.deleteUser).not.toHaveBeenCalled();
+    expect((await invoke(cleanupTestData,caller)).statusCode).toBe(403);expect(db.queries).toEqual([]);expect(db.writes).toEqual([]);expect(db.auth.admin.deleteUser).not.toHaveBeenCalled();
   });
-  test('profile enumeration failure aborts before Auth or data deletion',async()=>{
+  test('denial precedes profile enumeration or Auth deletion',async()=>{
     const db=fixture();db.failNext('profiles','select',1);
-    expect((await invoke(cleanupTestData,caller)).statusCode).toBe(500);expect(db.writes).toEqual([]);expect(db.auth.admin.deleteUser).not.toHaveBeenCalled();
+    expect((await invoke(cleanupTestData,caller)).statusCode).toBe(403);expect(db.queries).toEqual([]);expect(db.writes).toEqual([]);expect(db.auth.admin.deleteUser).not.toHaveBeenCalled();
   });
-  test('Auth rejection cannot report success or continue to table cleanup',async()=>{
+  test('unavailable Auth service cannot turn denied cleanup into an attempted deletion',async()=>{
     const db=fixture();db.auth.admin.deleteUser.mockResolvedValue({error:{message:'Injected fixture Auth error'} as any});
-    const result=await invoke(cleanupTestData,caller);expect(result.statusCode).toBe(500);expect(db.writes).toEqual([]);expect(result.body.success).not.toBe(true);
+    const result=await invoke(cleanupTestData,caller);expect(result.statusCode).toBe(403);expect(db.writes).toEqual([]);expect(result.body.success).not.toBe(true);expect(db.auth.admin.deleteUser).not.toHaveBeenCalled();
   });
-  test.each(['tasks','hour_logs'])('table deletion error %s cannot report success',async table=>{
-    const db=fixture();db.failNext(table,'delete');const result=await invoke(cleanupTestData,caller);expect(result.statusCode).toBe(500);expect(result.body.success).not.toBe(true);
+  test.each(['tasks','hour_logs'])('denial precedes %s deletion even if the dependency is broken',async table=>{
+    const db=fixture();db.failNext(table,'delete');const result=await invoke(cleanupTestData,caller);expect(result.statusCode).toBe(403);expect(result.body.success).not.toBe(true);expect(db.writes).toEqual([]);
   });
-  test('successful legitimate cleanup keeps the response contract and real rows',async()=>{
+  test('a healthy database does not grant IT Head cleanup; real and test rows are retained',async()=>{
     const db=fixture(),result=await invoke(cleanupTestData,caller);
-    expect(result.statusCode).toBe(200);expect(result.body).toMatchObject({success:true,before:{users:1,tasks:1,hourLogs:1},message:'Successfully deleted 3 test data records'});
-    expect(typeof result.body.timestamp).toBe('string');expect(db.auth.admin.deleteUser).toHaveBeenCalledWith('demo');
-    expect(db.tables.tasks).toEqual([]);expect(db.tables.hour_logs).toEqual([]);expect(db.tables.profiles.find(p=>p.id==='real')).toBeDefined();
+    expect(result.statusCode).toBe(403);expect(db.auth.admin.deleteUser).not.toHaveBeenCalled();
+    expect(db.tables.tasks).toHaveLength(1);expect(db.tables.hour_logs).toHaveLength(1);expect(db.tables.profiles).toHaveLength(2);expect(db.writes).toEqual([]);
   });
 });

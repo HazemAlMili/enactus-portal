@@ -2,10 +2,14 @@
 // Fully rewritten to use Supabase instead of Mongoose.
 
 import { Request, Response } from 'express';
+import { rejectObserverMutation } from '../lib/observerAuthorization';
+import { hrAppointmentError } from '../lib/hrRecruitmentPolicy';
+import { canonicalDepartment, departmentReadScope, sameDepartment, resolveHRDepartment, operationDepartments, legacyDepartments } from '../lib/departments';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { mapProfile } from './authController';
-import { recruit, RecruitmentFailure } from '../lib/recruitment';
+import { recruit, RecruitmentFailure, isRecruitmentOperationKey } from '../lib/recruitment';
 import { isInOrganizationalScope } from '../lib/organizationalScope';
+import { reportError, internalError } from '../lib/errorDiagnostics';
 
 // In-memory cache for leaderboard
 let leaderboardCache: { data: any[]; timestamp: number } | null = null;
@@ -74,8 +78,7 @@ export const getLeaderboard = async (req: Request, res: Response) => {
     res.set('X-Cache', 'MISS');
     res.json(responseData);
   } catch (error) {
-    console.error('❌ Leaderboard error:', error);
-    res.status(500).json({ message: 'Server Error', error: String(error) });
+    internalError(res, 'getLeaderboard', error, 'Server Error');
   }
 };
 
@@ -115,19 +118,16 @@ export const getUsers = async (req: Request, res: Response) => {
     if (role === 'Head' && dept === 'HR') {
       // Organization-wide observation; private profile fields stay HR-only.
     } else if (role === 'Head' || role === 'Vice Head') {
-      query = query.eq('department', dept);
+      query = query.in('department', departmentReadScope([dept]));
     } else if (role === 'Operation Director') {
-      query = query.in('department', ['PR', 'FR', 'Logistics', 'PM']);
+      query = query.in('department', departmentReadScope(operationDepartments));
     } else if (role === 'Creative Director') {
       query = query.in('department', ['Marketing', 'Multi-Media', 'Presentation', 'Organization']);
     } else if (role === 'HR') {
       const email = currentUser.email || '';
       const hrMatch = email.match(/^hr-(.+)@/);
       if (hrMatch) {
-        const targetDept = hrMatch[1].toUpperCase().replace('MULTIMEDIA', 'Multi-Media');
-        const validDepts = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
-        const deptName = validDepts.find(d => d.replace(/[^a-zA-Z]/g, '').toLowerCase() === targetDept.replace(/[^a-zA-Z]/g, '').toLowerCase()) || targetDept;
-        query = query.eq('department', deptName);
+        query = query.in('department', departmentReadScope([resolveHRDepartment(hrMatch[1])]));
       }
       // General HR role sees all
     } else if (
@@ -136,12 +136,12 @@ export const getUsers = async (req: Request, res: Response) => {
       currentUser?.position === 'Team Leader' &&
       currentUser?.responsible_departments?.length > 0
     ) {
-      const depts = currentUser.responsible_departments.map((d: string) => `"${d}"`).join(',');
+      const depts = departmentReadScope(currentUser.responsible_departments).map((d: string) => `"${d}"`).join(',');
       query = query.or(`department.in.(${depts}),id.eq.${currentUser.id}`);
     } else if (role === 'Member' && dept === 'HR' && currentUser?.title?.startsWith('HR Coordinator')) {
       const coordDept = currentUser.title.split(' - ')[1];
       if (coordDept) {
-        query = query.or(`department.eq."${coordDept}",id.eq.${currentUser.id}`);
+        query = query.or(`department.in.(${departmentReadScope([coordDept]).map(d => JSON.stringify(d)).join(',')}),id.eq.${currentUser.id}`);
       } else {
         query = query.eq('id', currentUser.id);
       }
@@ -172,8 +172,7 @@ export const getUsers = async (req: Request, res: Response) => {
           team: user.team, position: user.position, title: user.title }
       : mapProfile(user)));
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'getUsers', error, 'Server Error');
   }
 };
 
@@ -182,8 +181,16 @@ export const getUsers = async (req: Request, res: Response) => {
  * Creates a new user in Supabase Auth + public.profiles.
  */
 export const createUser = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
-    const { department, role, position, title, responsibleDepartments } = (req as any).validatedBody;
+    const body = (req as any).validatedBody;
+    const { role, position } = body;
+    const legacyInput = legacyDepartments.includes(body.department) || /^HR Coordinator - (PR|FR)$/.test(body.title || '') ||
+      body.responsibleDepartments?.some((value: any) => legacyDepartments.includes(value)) || body.team === 'UI/UX';
+    const department = body.department ? canonicalDepartment(body.department) : body.department;
+    const title = body.title?.replace(/^HR Coordinator - (PR|FR)$/, 'HR Coordinator - PR-FR');
+    const mappedResponsibilities = body.responsibleDepartments?.map(canonicalDepartment);
+    const responsibleDepartments = legacyInput && mappedResponsibilities ? [...new Set(mappedResponsibilities)] : mappedResponsibilities;
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
@@ -194,20 +201,24 @@ export const createUser = async (req: Request, res: Response) => {
         currentUser.title?.startsWith('HR Coordinator');
       const ordinaryRecruiter = hrHead || coordinator || (currentUser.department === 'HR' &&
         (currentUser.role === 'HR' || currentUser.position === 'Team Leader'));
-      if (ordinaryRecruiter) {
-        if (role !== 'Member' || position === 'Team Leader' || title?.startsWith('HR Coordinator') || responsibleDepartments?.length) {
-          return res.status(403).json({ message: 'Recruitment may create ordinary Members only; leadership assignments require super_admin.' });
+      if (hrHead) {
+        if (role !== 'Member' || department !== 'HR') {
+          return res.status(403).json({ message: 'HR Head and Vice Head can appoint Members only within HR.' });
         }
-        if (hrHead && department !== 'HR') {
-          return res.status(403).json({ message: 'HR Head and Vice Head can recruit only within HR.' });
+        const appointmentError = hrAppointmentError({ position, title, responsibleDepartments });
+        if (appointmentError) return res.status(400).json({ message: appointmentError });
+      } else if (ordinaryRecruiter) {
+        if (role !== 'Member' || position === 'Team Leader' || title?.startsWith('HR Coordinator') || responsibleDepartments?.length) {
+          return res.status(403).json({ message: 'This recruiter may create ordinary Members only; leadership provisioning is outside the portal.' });
         }
         if (coordinator) {
           const titleDepartment = currentUser.title.split(' - ')[1];
           // Preserve the existing recruitment precedence for overlapping CO+TL
           // profiles; the new Member-only target rule does not narrow their scope.
-          const departments = currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length
+          const rawDepartments = currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length
             ? currentUser.responsible_departments : titleDepartment ? [titleDepartment] : currentUser.responsible_departments || [];
-          const validDepartments = ['IT', 'PM', 'PR', 'FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'];
+          const departments = rawDepartments.map(canonicalDepartment);
+          const validDepartments = ['IT', 'PM', 'PR-FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'];
           if (!departments.length || !departments.every((dept: string) => validDepartments.includes(dept)) || !departments.includes(department)) {
             return res.status(403).json({ message: 'Recruitment is limited to your assigned department.' });
           }
@@ -220,12 +231,12 @@ export const createUser = async (req: Request, res: Response) => {
       } else {
         if (currentUser.department === 'HR') {
           if (currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0) {
-            if (!currentUser.responsible_departments.includes(department)) {
+            if (!currentUser.responsible_departments.some((value: string) => sameDepartment(value, department))) {
               return res.status(403).json({ message: `You can only recruit for your responsible departments: ${currentUser.responsible_departments.join(', ')}` });
             }
           } else if (currentUser.title?.startsWith('HR Coordinator')) {
             const coordDept = currentUser.title.split(' - ')[1];
-            if (coordDept && coordDept !== department) {
+            if (coordDept && !sameDepartment(coordDept, department)) {
               return res.status(403).json({ message: `You can only recruit for the ${coordDept} department.` });
             }
           } else if (currentUser.role === 'Member') {
@@ -236,21 +247,31 @@ export const createUser = async (req: Request, res: Response) => {
     }
 
     const operationKey = req.get?.('X-Recruitment-Operation');
-    const profile = await recruit(supabase, currentUser, (req as any).validatedBody, operationKey);
+    if (operationKey && !isRecruitmentOperationKey(operationKey)) {
+      return res.status(400).json({ message: 'Invalid recruitment operation key.' });
+    }
+    if (legacyInput) {
+      // Completed historical retries must retain their original digest, UUID and snapshots.
+      // New requests cannot create retired selections or manufacture a legacy operation.
+      const prior = operationKey ? await supabase.from('recruitment_operations').select('id,state,is_test')
+        .eq('actor_id', currentUser.id).eq('request_key', operationKey).maybeSingle() : null;
+      if (prior?.error) throw prior.error;
+      if (!prior?.data || prior.data.state !== 'completed' || prior.data.is_test !== !!currentUser.is_test) {
+        return res.status(400).json({ message: 'Use current departments and teams for new recruitment. Historical requests require a completed matching operation.' });
+      }
+    }
+    const profile = await recruit(supabase, currentUser, body, operationKey);
 
     res.status(201).json({ id: profile.id, name: profile.name, email: profile.email, role: profile.role });
   } catch (error: any) {
     if (error instanceof RecruitmentFailure) {
       return res.status(error.status).json({ message: error.status === 400 ? error.message : 'Server Error', error: error.message,
+        code: error.status === 400 ? 'RECRUITMENT_VALIDATION' : 'RECRUITMENT_INCOMPLETE',
+        ...(error.traceId ? { traceId: error.traceId } : {}),
         ...(error.operationKey ? { operationKey: error.operationKey, retryable: true } : {}) });
     }
-    console.error('Create user error:', error);
-    // Log Supabase-specific error details if available
-    if (error?.message) console.error('Error message:', error.message);
-    if (error?.status) console.error('Supabase status:', error.status);
-    if (error?.code) console.error('Supabase code:', error.code);
-    const errMsg = error instanceof Error ? error.message : (error?.message || String(error));
-    res.status(500).json({ message: 'Server Error', error: errMsg });
+    const traceId = reportError('recruitment.create', error);
+    res.status(500).json({ message: 'Server Error', error: 'The recruitment request could not be completed. Please retry.', code: 'RECRUITMENT_FAILED', traceId });
   }
 };
 
@@ -258,6 +279,7 @@ export const createUser = async (req: Request, res: Response) => {
  * DELETE /api/users/:id
  */
 export const deleteUser = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
@@ -288,10 +310,10 @@ export const deleteUser = async (req: Request, res: Response) => {
     if (isHRCoordinator) {
       const parts = currentUser.title ? currentUser.title.split(' - ') : [];
       const coordDept = parts.length > 1 ? parts[1].trim() : null;
-      hasPermission = hasPermission || !!(coordDept && userToDelete.department === coordDept);
+      hasPermission = hasPermission || !!(coordDept && sameDepartment(userToDelete.department, coordDept));
     }
 
-    if ((currentUser.role === 'Head' || currentUser.role === 'Vice Head') && userToDelete.department === currentUser.department) {
+    if ((currentUser.role === 'Head' || currentUser.role === 'Vice Head') && sameDepartment(userToDelete.department, currentUser.department)) {
       hasPermission = true;
     }
 
@@ -309,8 +331,7 @@ export const deleteUser = async (req: Request, res: Response) => {
 
     res.json({ message: 'User removed' });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'deleteUser', error, 'Server Error');
   }
 };
 
@@ -318,6 +339,7 @@ export const deleteUser = async (req: Request, res: Response) => {
  * PUT /api/users/avatar
  */
 export const updateAvatar = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const { avatar } = req.body ?? {};
     const userId = (req as any).user?.id;
@@ -339,8 +361,7 @@ export const updateAvatar = async (req: Request, res: Response) => {
     console.log('✅ Avatar updated for:', profile?.name);
     res.json(mapProfile(profile));
   } catch (error) {
-    console.error('❌ Update avatar error:', error);
-    res.status(500).json({ message: 'Server error updating avatar' });
+    internalError(res, 'updateAvatar', error, 'Server error updating avatar');
   }
 };
 
@@ -348,6 +369,7 @@ export const updateAvatar = async (req: Request, res: Response) => {
  * POST /api/users/:id/warning
  */
 export const addWarning = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const targetUserId = req.params.id;
     const { reason } = req.body;
@@ -382,7 +404,7 @@ export const addWarning = async (req: Request, res: Response) => {
 
       if (isHRCoordinator) {
         const coordDept = currentUser.title.split(' - ')[1];
-        if (coordDept && targetUser.department !== coordDept) {
+        if (coordDept && !sameDepartment(targetUser.department, coordDept)) {
           return res.status(403).json({ message: `You are authorized to warn members of the ${coordDept} department only.` });
         }
       }
@@ -412,8 +434,7 @@ export const addWarning = async (req: Request, res: Response) => {
     }
     return res.status(409).json({ message: 'Warnings changed concurrently. Refresh and try again.' });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'addWarning', error, 'Server Error');
   }
 };
 
@@ -421,6 +442,7 @@ export const addWarning = async (req: Request, res: Response) => {
  * DELETE /api/users/:id/warning/:index
  */
 export const deleteWarning = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const targetUserId = req.params.id;
     const warningIndex = Number(req.params.index);
@@ -450,7 +472,7 @@ export const deleteWarning = async (req: Request, res: Response) => {
 
     if (isHRCoordinator) {
       const coordDept = currentUser.title.split(' - ')[1];
-      if (coordDept && targetUser.department !== coordDept) {
+      if (coordDept && !sameDepartment(targetUser.department, coordDept)) {
         return res.status(403).json({ message: `You are authorized to manage members of the ${coordDept} department only.` });
       }
     }
@@ -482,8 +504,7 @@ export const deleteWarning = async (req: Request, res: Response) => {
 
     res.json({ message: 'Warning deleted successfully.', warnings: updated.warnings });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'deleteWarning', error, 'Server Error');
   }
 };
 
@@ -534,8 +555,7 @@ export const getWarningsInsights = async (req: Request, res: Response) => {
 
     res.json(insights);
   } catch (error) {
-    console.error('Warnings insights error:', error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'getWarningsInsights', error, 'Server Error');
   }
 };
 /**
@@ -611,7 +631,6 @@ export const getMemberHistory = async (req: Request, res: Response) => {
       }))
     });
   } catch (error) {
-    console.error('Member history error:', error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'getMemberHistory', error, 'Server Error');
   }
 };

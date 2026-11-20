@@ -1,0 +1,79 @@
+{
+  "type": "Actual TSX/handlers with mocked React/API,not browser E2E",
+  "passed": 18,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Head distinguishes ordinary HR Member from Coordinator/TL",
+      "pass": true
+    },
+    {
+      "name": "Head sends an ordinary HR Member without hidden specialty fields",
+      "pass": true
+    },
+    {
+      "name": "Head assigns Coordinator department through existing Member/title representation",
+      "pass": true
+    },
+    {
+      "name": "Head requires Coordinator department before sending",
+      "pass": true
+    },
+    {
+      "name": "Head assigns Team Leader and its exact selected responsibilities",
+      "pass": true
+    },
+    {
+      "name": "Head does not show specialty controls for a Head/Vice target",
+      "pass": true
+    },
+    {
+      "name": "Vice Head distinguishes ordinary HR Member from Coordinator/TL",
+      "pass": true
+    },
+    {
+      "name": "Vice Head sends an ordinary HR Member without hidden specialty fields",
+      "pass": true
+    },
+    {
+      "name": "Vice Head assigns Coordinator department through existing Member/title representation",
+      "pass": true
+    },
+    {
+      "name": "Vice Head requires Coordinator department before sending",
+      "pass": true
+    },
+    {
+      "name": "Vice Head assigns Team Leader and its exact selected responsibilities",
+      "pass": true
+    },
+    {
+      "name": "Vice Head does not show specialty controls for a Head/Vice target",
+      "pass": true
+    },
+    {
+      "name": "Changing specialty clears stale title, Coordinator scope and Team Leader list",
+      "pass": true
+    },
+    {
+      "name": "Existing Coordinator recruiter receives no appointment controls",
+      "pass": true
+    },
+    {
+      "name": "Squad labels a valid Coordinator correctly and retains its department",
+      "pass": true
+    },
+    {
+      "name": "Own Profile renders Member designation and responsibilities",
+      "pass": true
+    },
+    {
+      "name": "Own Profile renders Team Leader designation and responsibilities",
+      "pass": true
+    },
+    {
+      "name": "Dashboard shows Coordinator designation consistently",
+      "pass": true
+    }
+  ]
+}

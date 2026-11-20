@@ -1,0 +1,39 @@
+{
+  "at": "2026-11-20T02:26:29.395Z",
+  "head": "b8fe23754d0c2557cf8229c6d285129bb4bb83d7",
+  "indexEmpty": true,
+  "changedFiles": 64,
+  "backend": {
+    "passed": 612,
+    "failed": 0,
+    "skipped": 0
+  },
+  "serviceScenarios": 56,
+  "browserJourneys": 8,
+  "sqlScenarios": 27,
+  "audits": {
+    "client": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "server": {
+      "info": 0,
+      "low": 0,
+      "moderate": 12,
+      "high": 0,
+      "critical": 0,
+      "total": 12
+    }
+  },
+  "allRequiredArtifactsExist": true,
+  "credentialPatternFindings": 0,
+  "taskContainersRemaining": 0,
+  "productionWrites": 0,
+  "pushes": 0,
+  "deployments": 0,
+  "verdict": "READY FOR OWNER REVIEW"
+}

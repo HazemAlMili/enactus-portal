@@ -119,10 +119,11 @@ test.each(['General President', 'Vice President'])('%s retains existing PM viewi
   setup([mission({ department: 'PM' }), mission({ id: 'outside' })]);
   expect((await invoke(getTasks, profile('caller', { role, department: null }))).body.map((t: any) => t.id)).toEqual(['mission']);
 });
-test('super_admin keeps trusted edit/review; no new global delete entitlement', async () => {
-  setup();
+test('observation-only super_admin cannot edit, review or delete Missions', async () => {
+  const db=setup();
   const actor = profile('caller', { role: 'super_admin', department: 'IT' });
-  expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(200);
-  expect((await invoke(editTask, actor, { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(200);
+  expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(403);
+  expect((await invoke(editTask, actor, { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(403);
   expect((await invoke(deleteTask, actor, {}, { id: 'mission' })).statusCode).toBe(403);
+  expect(db.writes).toEqual([]);
 });

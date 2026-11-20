@@ -1,0 +1,59 @@
+{
+  "engine": "Chromium1234 via Playwright1.65.1",
+  "realBrowser": true,
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "productionConnections": 0,
+  "passed": 6,
+  "failed": 2,
+  "tests": [
+    {
+      "name": "Desktop HR Head recruits a Coordinator using real browser/Auth/API and sees persisted responsibility",
+      "status": "PASS"
+    },
+    {
+      "name": "HR Vice appointment form separates Team Leader responsibilities and excludes retired departments",
+      "status": "PASS"
+    },
+    {
+      "name": "Observer sees read-only Squad/Missions/Hours and IT Head retains Mission deployment",
+      "status": "PASS"
+    },
+    {
+      "name": "Mobile navigation opens from the right, closes on selection, and supports back/forward",
+      "status": "FAIL",
+      "reason": "The expression evaluated to a falsy value:\n\n  assert.ok(Math.abs(bounds.x+bounds.width-390)<3)\n"
+    },
+    {
+      "name": "Director PR-FR/PM filters and Member profile/ranking render using actual requests",
+      "status": "PASS"
+    },
+    {
+      "name": "Browser Mission deployment, Member submission and Head approval refresh persistent rewards",
+      "status": "PASS"
+    },
+    {
+      "name": "Browser Coordinator grants independent hours and persisted table refreshes after reload",
+      "status": "FAIL",
+      "reason": "locator.click: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('QA member', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved to <td data-slot=\"table-cell\" class=\"p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] text-white\">QA member</td>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"fixed inset-0 z-40\"></div> from <div data-slot=\"card\" class=\"text-card-foreground flex flex-col gap-6 rounded-xl py-6 shadow-sm bg-card border-2 border-primary relative z-20\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"fixed inset-0 z-40\"></div> from <div data-slot=\"card\" class=\"text-card-foreground flex flex-col gap-6 rounded-xl py-6 shadow-sm bg-card border-2 border-primary relative z-20\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    35 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <div class=\"fixed inset-0 z-40\"></div> from <div data-slot=\"card\" class=\"text-card-foreground flex flex-col gap-6 rounded-xl py-6 shadow-sm bg-card border-2 border-primary relative z-20\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    },
+    {
+      "name": "Browser own password change, logout and fresh login preserve identity",
+      "status": "PASS"
+    }
+  ],
+  "diagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "httpFailures": [
+      {
+        "path": "http://127.0.0.1:65491/auth/v1/logout",
+        "status": 403
+      }
+    ],
+    "blockedExternal": []
+  }
+}

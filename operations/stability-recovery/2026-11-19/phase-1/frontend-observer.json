@@ -1,0 +1,39 @@
+{
+  "type": "Actual TSX with mocked React/API;not browser E2E",
+  "passed": 8,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Observer IT has no recruitment or row mutation tools",
+      "pass": true
+    },
+    {
+      "name": "Observer HR has no recruitment or row mutation tools",
+      "pass": true
+    },
+    {
+      "name": "Observer sees Mission board without mission creation form",
+      "pass": true
+    },
+    {
+      "name": "IT Head retains mission creation form",
+      "pass": true
+    },
+    {
+      "name": "Observer Mission detail has no review, reward edit or delete actions",
+      "pass": true
+    },
+    {
+      "name": "Observer Hours has no grant or self-log form",
+      "pass": true
+    },
+    {
+      "name": "Observer Departments has no edit/delete tools",
+      "pass": true
+    },
+    {
+      "name": "Observer profile keeps password security link but hides avatar mutations",
+      "pass": true
+    }
+  ]
+}

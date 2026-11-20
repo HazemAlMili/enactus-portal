@@ -1,0 +1,70 @@
+{
+  "realExpress": true,
+  "realAuth": true,
+  "realPostgrest": true,
+  "realPostgres": true,
+  "sdkMocks": false,
+  "productionConnections": 0,
+  "passed": 12,
+  "failed": 2,
+  "tests": [
+    {
+      "name": "install lifecycle triggers/reconcile fixture without changing profiles",
+      "status": "PASS"
+    },
+    {
+      "name": "new Member immediately counts in zero-hour department/squad",
+      "status": "PASS"
+    },
+    {
+      "name": "approved hours update minutes/points/caches exactly once",
+      "status": "PASS"
+    },
+    {
+      "name": "team transfer refreshes original and destination squads",
+      "status": "PASS"
+    },
+    {
+      "name": "department transfer refreshes both scopes and fresh profile response",
+      "status": "PASS"
+    },
+    {
+      "name": "role conversion excludes/restores Member contribution without changing hours",
+      "status": "PASS"
+    },
+    {
+      "name": "repeat update/reconciliation does not double-count or rewrite correct cache rows",
+      "status": "PASS"
+    },
+    {
+      "name": "authorized account deletion clears old scope after cascading logs lose profile",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n\n500 !== 200\n"
+    },
+    {
+      "name": "pending/approval/repeated approval/rejection/deletion stay synchronized",
+      "status": "PASS"
+    },
+    {
+      "name": "Mission completion/reward edit/reopen/group delete preserve points/completions",
+      "status": "PASS"
+    },
+    {
+      "name": "aggregate failure rolls back hour/profile/cache; retry succeeds once",
+      "status": "PASS"
+    },
+    {
+      "name": "concurrent grants/team transfers retain surviving source sums",
+      "status": "PASS"
+    },
+    {
+      "name": "simultaneous grant and same-member team move lose neither hours nor old-scope refresh",
+      "status": "PASS"
+    },
+    {
+      "name": "all-Member partition cache convention stays unchanged; browser grants stay denied",
+      "status": "FAIL",
+      "reason": "DELETE_TEST_FIXTURE"
+    }
+  ]
+}

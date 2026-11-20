@@ -6,6 +6,8 @@ Local source corrections verified 2026-10-14; deployment remains unverified. See
 
 ## Common transport/contracts
 
+2026-11-20 local recovery: unexpected controller/HTTP failures retain HTTP500/public message and return controlled `error`, `code: INTERNAL_ERROR` and random `traceId`. Recruitment retains `operationKey`/`retryable` and controlled codes; provider/SQL/exception details are excluded. Client `apiError` strips arbitrary response/config fields and uses generic5xx text. Validation/authorization statuses and success contracts remain. [Evidence](../operations/stability-recovery/2026-11-19/ERROR_RESULT.md).
+
 [client/lib/api.ts](../client/lib/api.ts) uses NEXT_PUBLIC_API_URL, default `http://localhost:5000/api`, 30-second timeout, bearer Supabase session token, withCredentials and no-cache headers. Routes mount in [server/src/index.ts](../server/src/index.ts). Business routes require [protect](../server/src/middleware/authMiddleware.ts): 401 missing/invalid token or missing profile. Role gates give 403; controller checks can reject after a gate passes. DB operations use service-role access (RLS bypass); scopes and exceptions are normative **implementation facts** in [ROLE_PERMISSION_MATRIX](ROLE_PERMISSION_MATRIX.md).
 
 Success is 200 unless row says 201. Most controller failures return 500 `{message:'Server Error'}`; some also return error details. Auth middleware returns `{message}`, R denial additionally includes `{debug:{role,dept,required}}`. Validation failures give 400 `{message,errors:[{field,message}]}`. IDs are not generally UUID-validated; `.single()` fetch errors are often returned as 404. Unknown routes have no custom JSON 404 handler.
@@ -17,7 +19,9 @@ Request-budget exhaustion returns429withstandard RateLimit/Retry-After headers a
 - **Hour list row:** id, user `{id,name,role,department}`, userId, amount, description, status, createdAt. Not date/taskId/approver.
 - **Raw row:** DB snake_case fields, unlike list/profile shapes. Tasks and hour mutations commonly return these; current consumers usually refetch instead of merging.
 
-Permission shorthand here: **R** = authorize with per-route roles; **H** = authorizeHROnly; **Admin** = IT Head or super_admin; **I/F** = resource/list test partition, all fully defined in matrix. No shorthand implies live secure RLS.
+2026-11-20 local policy override: stored super_admin is observation-only for business resources; all protected business writes return403, while own password change remains allowed. HR Head/Vice may recruit Member/HR as ordinary Member, Coordinator orTeam Leader under the approved rules. Older October role lists below describe routing at that baseline, not a grant overriding these current controller/middleware restrictions.
+
+Permission shorthand here: **R** = authorize with per-route roles; **H** = authorizeHROnly; **Admin** = real-profile super_admin diagnostic GET only; maintenance POSTs have no in-portal actor; **I/F** = resource/list test partition, all fully defined in matrix. No shorthand implies live secure RLS.
 
 ## Authentication
 

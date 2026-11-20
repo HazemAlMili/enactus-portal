@@ -1,0 +1,33 @@
+{
+  "realPostgres": true,
+  "network": "none",
+  "productionConnections": 0,
+  "passed": 6,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "no explicit approval marker means no data mutation",
+      "pass": true
+    },
+    {
+      "name": "exact reviewed UUIDs only; unrelated rows unchanged; repeat is idempotent",
+      "pass": true
+    },
+    {
+      "name": "new legitimate Member invalidates the preview and aborts before writes",
+      "pass": true
+    },
+    {
+      "name": "unexpected current cache value invalidates the preview",
+      "pass": true
+    },
+    {
+      "name": "UUID/name mismatch aborts without touching other rows",
+      "pass": true
+    },
+    {
+      "name": "late squad failure rolls back the earlier department updates",
+      "pass": true
+    }
+  ]
+}

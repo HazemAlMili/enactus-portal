@@ -1,0 +1,13 @@
+{
+  "check": "server-types",
+  "startedAt": "2026-11-19T21:48:26.925Z",
+  "finishedAt": "2026-11-19T21:48:38.501Z",
+  "durationMs": 11575,
+  "exitCode": 0,
+  "signal": null,
+  "status": "PASS",
+  "cwd": "server",
+  "command": "node node_modules/typescript/bin/tsc --noEmit",
+  "productionConfigurationOverridden": true,
+  "evidence": "server-types.log"
+}

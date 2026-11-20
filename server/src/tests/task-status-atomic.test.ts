@@ -15,7 +15,7 @@ test.each(['P0001', '40001', '42501', 'PGRST202', '57014'])('RPC error %s return
   const db = setup(), before = structuredClone(db.tables);
   db.rpc.mockResolvedValueOnce({ data: null, error: { code } });
   const r = await invoke(updateTask, head(), { status: 'Completed' }, { id: 'task' });
-  expect(r.statusCode).toBe(500); expect(r.body).toEqual({ message: 'Server Error' });
+  expect(r.statusCode).toBe(500); expect(r.body).toEqual(expect.objectContaining({ message: 'Server Error', code: 'INTERNAL_ERROR', traceId: expect.any(String) }));
   expect(db.rpc).toHaveBeenCalledTimes(1); expect(db.tables).toEqual(before); expect(db.writes).toEqual([]);
   expect(db.queries).toEqual([{ table: 'tasks', action: 'select' }]);
 });

@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import type { User } from '@/types';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
+import { hrDesignation, hrResponsibilities } from '@/lib/hrIdentity';
+import { departments as currentDepartments, operationDepartments, canonicalDepartment, sameDepartment } from '@/lib/departments';
 // Import UI Components from shadcn and lucide icons
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,13 +27,13 @@ export const dynamic = 'force-dynamic';
 
 // Mirror existing recruitment department predicates, independently of roster reads.
 function recruitmentDepartments(user: User | null): string[] {
-  const all = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
+  const all = currentDepartments;
   const nonHR = all.filter(department => department !== 'HR');
-  if (user?.role === 'super_admin') return all;
+  if (user?.role === 'super_admin') return [];
   if (user?.department !== 'HR') return [];
   if (['Head', 'Vice Head'].includes(user.role)) return ['HR'];
-  const responsibilities = user.responsibleDepartments || [];
-  const titleDepartment = user.title?.split(' - ')[1];
+  const responsibilities = [...new Set((user.responsibleDepartments || []).map(canonicalDepartment))];
+  const titleDepartment = user.title?.split(' - ')[1] ? canonicalDepartment(user.title.split(' - ')[1]) : undefined;
   if (user.role === 'Member' && user.title?.startsWith('HR Coordinator')) {
     const scope = user.position === 'Team Leader' && responsibilities.length
       ? responsibilities : titleDepartment ? [titleDepartment] : responsibilities;
@@ -65,7 +67,7 @@ export default function UsersPage() {
   const [teamFilter, setTeamFilter] = useState('ALL');
 
   const SUB_TEAMS: Record<string, string[]> = {
-    'IT': ['Frontend', 'UI/UX'],
+    'IT': ['Frontend'],
     'Multi-Media': ['Graphics', 'Photography'],
     'Presentation': ['Presentation', 'Script Writing'],
   };
@@ -79,6 +81,7 @@ export default function UsersPage() {
     department: 'IT',
     team: '', // Team within department
     position: 'Member' as 'Member' | 'Team Leader', // New field for Member vs Team Leader
+    hrDesignation: 'Member', // UI choice; persisted through the existing position/title fields.
     hrResponsibility: '', // New field for HR Head
     title: '', // New field for Title
     responsibleDepartments: [] as string[] // For Team Leaders: multiple departments they manage
@@ -124,7 +127,7 @@ export default function UsersPage() {
       
       // Set default department filter for Directors
       if (freshUserData.role === 'Operation Director') {
-        setDeptFilter('PR'); // Default to first assigned department
+        setDeptFilter('PR-FR'); // Default to first assigned department
       } else if (freshUserData.role === 'Creative Director') {
         setDeptFilter('Marketing'); // Default to first assigned department
       }
@@ -145,6 +148,7 @@ export default function UsersPage() {
              department: defaultDept,
              team: '',
              position: 'Member',
+             hrDesignation: 'Member',
              hrResponsibility: '',
              title: '',
              responsibleDepartments: []
@@ -156,6 +160,7 @@ export default function UsersPage() {
   // ⚡ PERFORMANCE: Memoize filtered list to prevent unnecessary calculations on every re-render
   const isTeamLeader = currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
   const isHRHead = currentUser?.role === 'Head' && currentUser?.department === 'HR';
+  const canAppointHR = currentUser?.department === 'HR' && ['Head', 'Vice Head'].includes(currentUser?.role || '');
   const ordinaryRecruiter = currentUser?.role !== 'super_admin' && currentUser?.department === 'HR' &&
     (['Head', 'Vice Head', 'HR'].includes(currentUser?.role || '') || currentUser?.position === 'Team Leader' ||
       (currentUser?.role === 'Member' && currentUser?.title?.startsWith('HR Coordinator')));
@@ -168,7 +173,7 @@ export default function UsersPage() {
       .filter(u => {
         if (u.role !== 'Member' || u.isHighboard === true) return false;
         const matchName = u.name.toLowerCase().includes(nameFilter.toLowerCase());
-        const matchDept = deptFilter === 'ALL' || u.department === deptFilter;
+        const matchDept = deptFilter === 'ALL' || sameDepartment(u.department, deptFilter);
         const matchTeam = teamFilter === 'ALL' || u.team === teamFilter;
         return matchName && matchDept && matchTeam;
       })
@@ -218,6 +223,10 @@ export default function UsersPage() {
 
   // Handler for creating a new user
   const handleCreate = async () => {
+    if (formData.role !== 'Member') {
+      showNotification('HEAD AND BOARD ACCOUNTS ARE PROVISIONED OUTSIDE THE PORTAL.', 'error');
+      return;
+    }
     // ⚔️ UNIFIED FRONTEND VALIDATION
     if (formData.name.trim().length < 3) {
       showNotification("NAME MUST BE AT LEAST 3 CHARACTERS", 'error');
@@ -235,25 +244,33 @@ export default function UsersPage() {
     try {
       // POST to /users with form data
       const fullEmail = `${formData.email.trim().toLowerCase()}@enactus.com`;
-      const payload = { ...formData, email: fullEmail };
+      const payload = {
+        name: formData.name, email: fullEmail, password: formData.password,
+        role: formData.role, department: formData.department, team: formData.team,
+        position: formData.position, title: formData.title,
+        responsibleDepartments: formData.responsibleDepartments,
+      };
       
       // LOGIC: If Creating HR Member and Responsibility is set
-      if (formData.department === 'HR' && formData.role !== 'Head' && formData.hrResponsibility) {
+      if (canAppointHR && formData.department === 'HR' && formData.role === 'Member' && formData.hrDesignation === 'Coordinator') {
+          if (!formData.hrResponsibility) {
+            showAlert('COORDINATORS MUST BE ASSIGNED A DEPARTMENT.', 'warning');
+            return;
+          }
           // Store the responsibility in the 'title' so we know what they do.
           payload.title = `HR Coordinator - ${formData.hrResponsibility}`;
       }
       
       // LOGIC: Auto-assign Title based on Team (for IT, etc.)
       if (formData.team === 'Frontend') payload.title = 'Frontend Developer';
-      if (formData.team === 'UI/UX') payload.title = 'UI/UX Designer';
       if (formData.team === 'Graphics') payload.title = 'Graphic Designer';
       if (formData.team === 'Photography') payload.title = 'Photographer';
       if (formData.team === 'Script Writing') payload.title = 'Script Writer';
       if (formData.team === 'Presentation' && formData.department === 'Presentation') payload.title = 'Presenter';
 
-      // Leadership positions are provisioned through super_admin.
+      // Board/Head/Vice provisioning is external; HR Head/Vice appoint Member specialties.
       // Validate Team Leaders have at least one responsible department
-      if (formData.department === 'HR' && formData.position === 'Team Leader' && (!formData.responsibleDepartments || formData.responsibleDepartments.length === 0)) {
+      if (formData.role === 'Member' && formData.department === 'HR' && formData.position === 'Team Leader' && (!formData.responsibleDepartments || formData.responsibleDepartments.length === 0)) {
          showAlert("TEAM LEADERS MUST BE ASSIGNED AT LEAST ONE DEPARTMENT.", 'warning');
          return;
       }
@@ -273,15 +290,15 @@ export default function UsersPage() {
       const error = apiError(caught);
       const respData = error.response?.data;
       // Axios errors can carry the recruitment password and bearer header.
-      console.error('Recruitment request failed', { status: error.response?.status, code: error.code });
+      console.error('Recruitment request failed', { status: error.response?.status, code: respData?.code || error.code, traceId: respData?.traceId });
+      const prefix = `RECRUIT ERROR: [${error.response?.status ? `HTTP ${error.response.status}` : 'NETWORK'}]`;
       // If the server returned field-level validation errors (400), format them clearly
       if (respData?.errors && Array.isArray(respData.errors) && respData.errors.length > 0) {
         const fieldErrors = respData.errors.map((e) => `${e.field ? e.field + ': ' : ''}${e.message}`).join(' | ');
-        showNotification(`RECRUIT ERROR: ${fieldErrors}`, 'error');
+        showNotification(`${prefix} ${fieldErrors}`, 'error');
       } else {
-        // For 500 errors, show the actual Supabase/server error (stored in respData.error)
-        const msg = respData?.error || respData?.message || 'Failed to recruit player.';
-        showNotification(`RECRUIT ERROR: ${msg}`, 'error');
+        const msg = respData?.error || respData?.message || error.message || 'Failed to recruit player.';
+        showNotification(`${prefix} ${msg}`, 'error');
       }
     }
   };
@@ -309,11 +326,10 @@ export default function UsersPage() {
         
         {/* Add Member Dialog (Modal) - ONLY HR can recruit */}
         {(() => {
-          const isHR = (currentUser?.department === 'HR' || currentUser?.role === 'super_admin') &&
+          const isHR = currentUser?.role !== 'super_admin' && currentUser?.department === 'HR' &&
                       (currentUser?.role === 'Head' || 
                        currentUser?.role === 'Vice Head' || 
                        currentUser?.role === 'HR' ||
-                       currentUser?.role === 'super_admin' ||
                        (currentUser?.role === 'Member' && (currentUser?.title?.startsWith('HR Coordinator') || currentUser?.position === 'Team Leader')));
           
           if (!isHR) return null; // Directors and other roles cannot recruit
@@ -358,7 +374,7 @@ export default function UsersPage() {
           <div className="space-y-2">
             <Label className="pixel-font text-xs">CLASS (ROLE)</Label>
             <Select 
-                onValueChange={v => setFormData({...formData, role: v})} 
+                onValueChange={v => setFormData({...formData, role: v, position: 'Member', hrDesignation: 'Member', hrResponsibility: '', title: '', responsibleDepartments: []})}
                 defaultValue={formData.role}
                 disabled={ordinaryRecruiter}
             >
@@ -380,7 +396,7 @@ export default function UsersPage() {
           <div className="space-y-2">
             <Label className="pixel-font text-xs">DEPARTMENT</Label>
             <Select 
-                onValueChange={v => setFormData({...formData, department: v})} 
+                onValueChange={v => setFormData({...formData, department: v, position: 'Member', hrDesignation: 'Member', hrResponsibility: '', title: '', responsibleDepartments: []})}
                 value={formData.department}
                 disabled={recruitDepartments.length <= 1}
             >
@@ -393,16 +409,17 @@ export default function UsersPage() {
             </Select>
           </div>
           
-          {formData.department === 'HR' && !ordinaryRecruiter && (
+          {formData.department === 'HR' && formData.role === 'Member' && canAppointHR && (
             <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
               <Label className="pixel-font text-xs text-secondary">POSITION</Label>
               <Select 
-                  onValueChange={v => setFormData({...formData, position: v as 'Member' | 'Team Leader', responsibleDepartments: v === 'Member' ? [] : formData.responsibleDepartments})} 
-                  defaultValue={formData.position}
+                  onValueChange={v => setFormData({...formData, hrDesignation: v, position: v === 'Team Leader' ? 'Team Leader' : 'Member', hrResponsibility: '', title: '', responsibleDepartments: []})}
+                  value={formData.hrDesignation}
               >
                 <SelectTrigger className="pixel-corners border-secondary bg-background/50 h-9"><SelectValue /></SelectTrigger>
                 <SelectContent className="pixel-corners border-secondary bg-card">
-                  <SelectItem value="Member">HR Coordinator</SelectItem>
+                  <SelectItem value="Member">Member</SelectItem>
+                  <SelectItem value="Coordinator">HR Coordinator</SelectItem>
                   <SelectItem value="Team Leader">Team Leader</SelectItem>
                 </SelectContent>
               </Select>
@@ -410,11 +427,11 @@ export default function UsersPage() {
           )}
 
           {/* Multi-Department Selector for Team Leaders */}
-          {formData.department === 'HR' && formData.position === 'Team Leader' && (
+          {canAppointHR && formData.role === 'Member' && formData.department === 'HR' && formData.position === 'Team Leader' && (
             <div className="space-y-2 md:col-span-2 animate-in fade-in slide-in-from-top-2">
               <Label className="pixel-font text-xs text-yellow-400">RESPONSIBLE DEPARTMENTS</Label>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-yellow-500/5 border border-yellow-500/20 pixel-corners rounded">
-                {['IT','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'].map(dept => {
+                {['IT','PM','PR-FR','Organization','Marketing','Multi-Media','Presentation'].map(dept => {
                   const isSelected = formData.responsibleDepartments.includes(dept);
                   
                   // Define colors for each department
@@ -426,17 +443,9 @@ export default function UsersPage() {
                           activeClass = 'bg-red-600 text-white border-red-500'; 
                           inactiveClass = 'bg-background/50 text-gray-400 border-red-500/30 hover:border-red-500/50 hover:text-red-400';
                           break;
-                      case 'PR': 
+                      case 'PR-FR':
                           activeClass = 'bg-green-600 text-white border-green-500'; 
                           inactiveClass = 'bg-background/50 text-gray-400 border-green-500/30 hover:border-green-500/50 hover:text-green-400';
-                          break;
-                      case 'FR': 
-                          activeClass = 'bg-yellow-600 text-white border-yellow-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-yellow-500/30 hover:border-yellow-500/50 hover:text-yellow-400';
-                          break;
-                      case 'Logistics': 
-                          activeClass = 'bg-amber-600 text-white border-amber-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-amber-500/30 hover:border-amber-500/50 hover:text-amber-400';
                           break;
                       case 'Organization': 
                           activeClass = 'bg-blue-600 text-white border-blue-500'; 
@@ -493,7 +502,6 @@ export default function UsersPage() {
                    {formData.department === 'IT' && (
                      <>
                        <SelectItem value="Frontend">Frontend</SelectItem>
-                       <SelectItem value="UI/UX">UI/UX</SelectItem>
                      </>
                    )}
                    {formData.department === 'Multi-Media' && (
@@ -513,15 +521,13 @@ export default function UsersPage() {
              </div>
            )}
 
-           {!ordinaryRecruiter && formData.department === 'HR' && formData.position === 'Member' &&
-            currentUser && ['Head', 'Vice Head', 'General President', 'Vice President'].includes(currentUser.role) &&
-            currentUser.department === 'HR' && (
+           {canAppointHR && formData.department === 'HR' && formData.role === 'Member' && formData.hrDesignation === 'Coordinator' && (
               <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
                 <Label className="pixel-font text-xs text-yellow-400">ASSIGN RESPONSIBILITY</Label>
                 <Select onValueChange={v => setFormData({...formData, hrResponsibility: v})}>
                   <SelectTrigger className="pixel-corners border-yellow-500 bg-background/50 h-9"><SelectValue placeholder="Select Dept to Manage" /></SelectTrigger>
                   <SelectContent className="pixel-corners border-yellow-500 bg-card">
-                    {['IT','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'].map(d => (
+                    {['IT','PM','PR-FR','Organization','Marketing','Multi-Media','Presentation'].map(d => (
                       <SelectItem key={d} value={d}>{d}</SelectItem>
                     ))}
                   </SelectContent>
@@ -573,21 +579,21 @@ export default function UsersPage() {
             if (!canFilter) return null;
             
             // Filter departments based on role
-            let departments = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
+            let departments = currentDepartments;
             
             if (currentUser?.role === 'Operation Director') {
-              departments = ['PR', 'FR', 'Logistics', 'PM'];
+              departments = operationDepartments;
             } else if (currentUser?.role === 'Creative Director') {
               departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
             } else if (!isHRHead && isTeamLeader && currentUser?.responsibleDepartments) {
-              departments = currentUser.responsibleDepartments;
+              departments = [...new Set(currentUser.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
             } else if (isHRCoordinator) {
               const parts = currentUser.title ? currentUser.title.split(' - ') : [];
               const dept = parts.length > 1 ? parts[1].trim() : null;
-              if (dept) departments = [dept];
+              if (dept) departments = [canonicalDepartment(dept)];
             } else if (!isHRHead && (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head' || (currentUser?.role === 'HR' && currentUser?.department !== 'HR')) && currentUser?.department) {
               // Direct Heads and department-specific HR Roles
-              departments = [currentUser?.department];
+              departments = [canonicalDepartment(currentUser.department)];
             }
             
             // Hide the department selector if they only have ONE department available
@@ -698,7 +704,7 @@ export default function UsersPage() {
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="border-blue-500/50 text-blue-400 pixel-corners font-mono text-[10px] uppercase bg-blue-500/5">
-                          Member
+                          {hrDesignation(u)}
                         </Badge>
                       )
                     ) : (
@@ -709,9 +715,7 @@ export default function UsersPage() {
                           u.department === 'Marketing' ? 'border-pink-500/50 text-pink-400 bg-pink-500/5' :
                           u.department === 'Presentation' ? 'border-orange-500/50 text-orange-400 bg-orange-500/5' :
                           u.department === 'PM' ? 'border-red-500/50 text-red-400 bg-red-500/5' :
-                          u.department === 'PR' ? 'border-green-500/50 text-green-400 bg-green-500/5' :
-                          u.department === 'Logistics' ? 'border-amber-500/50 text-amber-400 bg-amber-500/5' :
-                          u.department === 'FR' ? 'border-yellow-500/50 text-yellow-400 bg-yellow-500/5' :
+                          canonicalDepartment(u.department) === 'PR-FR' ? 'border-green-500/50 text-green-400 bg-green-500/5' :
                           u.department === 'Organization' ? 'border-blue-500/50 text-blue-400 bg-blue-500/5' :
                           'border-gray-500/50 text-gray-400 bg-gray-500/5'
                         }`}>
@@ -727,7 +731,7 @@ export default function UsersPage() {
                     <TableCell>
                       {u.position === 'Team Leader' && u.responsibleDepartments && u.responsibleDepartments.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
-                          {u.responsibleDepartments.map((dept: string) => (
+                          {hrResponsibilities(u).map((dept: string) => (
                             <Badge 
                               key={dept}
                               variant="secondary" 
@@ -739,14 +743,14 @@ export default function UsersPage() {
                         </div>
                       ) : u.title?.startsWith('HR Coordinator') ? (
                         <Badge variant="secondary" className="pixel-corners border-yellow-500 text-yellow-400 bg-yellow-500/10">
-                          {u.title.split(' - ')[1] || 'N/A'}
+                          {hrResponsibilities(u)[0] || 'N/A'}
                         </Badge>
                       ) : (
                         <span className="text-gray-500 text-xs">-</span>
                       )}
                     </TableCell>
                   )}
-                  <TableCell><Badge variant="outline" className="pixel-corners border-accent text-accent">{u.department}</Badge></TableCell>
+                  <TableCell><Badge variant="outline" className="pixel-corners border-accent text-accent">{canonicalDepartment(u.department)}</Badge></TableCell>
                   <TableCell className="text-white pixel-font">{u.hoursApproved === undefined ? '—' : `${formatMinutesToPseudoDecimal(u.hoursApproved)} HRS`}</TableCell>
                   <TableCell className="text-right flex items-center justify-end gap-2">
                     {/* Warning Button - HR department only */}
@@ -775,7 +779,7 @@ export default function UsersPage() {
                       // HR Coordinator: Show button for their assigned dept members
                       if (isHRCoordinator) {
                         const coordDept = currentUser?.title?.split(' - ')[1];
-                        return u.role === 'Member' && u.department === coordDept && (
+                        return u.role === 'Member' && sameDepartment(u.department, coordDept) && (
                           <Button 
                             variant="ghost" 
                             size="sm" 
@@ -790,7 +794,7 @@ export default function UsersPage() {
 
                       // Team Leader: Show button for members in their responsible departments
                       if (isTeamLeader && currentUser?.responsibleDepartments && currentUser.responsibleDepartments.length > 0) {
-                        return u.role === 'Member' && currentUser.responsibleDepartments.includes(u.department) && (
+                        return u.role === 'Member' && currentUser.responsibleDepartments.some(department => sameDepartment(department, u.department)) && (
                           <Button 
                             variant="ghost" 
                             size="sm" 
@@ -822,7 +826,7 @@ export default function UsersPage() {
                     })()}
 
                     {/* Delete Button */}
-                    {(!isHRHead || u.department === 'HR') && <Button variant="ghost" size="sm" onClick={() => setDeleteId(u.id)} className="text-destructive hover:text-white hover:bg-destructive pixel-corners">
+                    {currentUser?.role !== 'super_admin' && (!isHRHead || u.department === 'HR') && <Button variant="ghost" size="sm" onClick={() => setDeleteId(u.id)} className="text-destructive hover:text-white hover:bg-destructive pixel-corners">
                       <Trash2 className="h-4 w-4" />
                     </Button>}
                   </TableCell>

@@ -1,0 +1,23 @@
+'use strict';
+// Reuse reviewed transport/bootstrap only; do not run the historical test entry.
+const fs=require('fs'),path=require('path');
+const root=path.resolve(__dirname,'../../..'),privateDir=path.join(__dirname,'private/runtime');
+if(!fs.existsSync(privateDir))throw Error('Create owner-only runtime directory first');
+const sourceDir=path.join(root,'operations/final-master-stabilization/2026-10-24');
+let source=fs.readFileSync(path.join(sourceDir,'.runtime-full.cjs'),'utf8');
+const tail=source.indexOf(" stage='api-database';await require('./scenarios.cjs')");
+if(tail<0)throw Error('REVIEWED_RUNTIME_BOUNDARY_CHANGED');
+source=source.slice(0,tail);
+source=source.replace("const root=path.resolve(__dirname,'../../..')",`const root=${JSON.stringify(root)}`);
+source=source.replace("const prefix='enactus-completion-20261024'","const prefix='enactus-recovery-20261120'");
+source=source.replaceAll('enactus-completion-20261024','enactus-recovery-20261120');
+source=source.replaceAll('65471','65491').replaceAll('65472','65492').replaceAll('44134','44144').replaceAll('44135','44145');
+source=source.replace("const cat=JSON.parse",`const sourceDir=${JSON.stringify(sourceDir)};\nconst cat=JSON.parse`);
+source=source.replaceAll('fs.readFileSync(path.join(__dirname,','fs.readFileSync(path.join(sourceDir,');
+source=source.replace("stage='schema';sql(appSchema());",`stage='schema';sql(appSchema());sql(fs.readFileSync(path.join(root,'server/migrations/20261119-pr-fr/001-enum.sql'),'utf8'));`);
+source=source.replace("sql(fs.readFileSync(path.join(sourceDir,'api-only-security.proposal.sql'),'utf8'));",`sql(fs.readFileSync(path.join(sourceDir,'api-only-security.proposal.sql'),'utf8'));sql(fs.readFileSync(path.join(root,'server/migrations/20261119-pr-fr/002-merge.sql'),'utf8'));`);
+source=source.replace("const app=require(path.join(root,'server/dist/src/index.js')).default;","let app=require(path.join(root,'server/dist/src/index.js')).default;");
+source=source.replace("['pr','Member','PR']","['pr','Member','PR-FR']").replace("['otherhead','Head','PR']","['otherhead','Head','PR-FR']");
+source+=fs.readFileSync(path.join(__dirname,'runtime-control.tail.cjs'),'utf8');
+fs.writeFileSync(path.join(privateDir,'runtime.cjs'),source);
+console.log(JSON.stringify({status:'PREPARED',productionConnections:0,sourceBootstrap:'Reviewed historical transport;new task-specific scenarios',gateway:'http://127.0.0.1:65491',api:'http://127.0.0.1:44145/api',frontend:'http://127.0.0.1:44144'}));

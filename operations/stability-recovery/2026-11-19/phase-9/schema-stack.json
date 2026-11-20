@@ -1,0 +1,34 @@
+{
+  "engine": "PostgreSQL17.11",
+  "network": "none",
+  "auth": "table fixture;not GoTrue E2E",
+  "productionConnections": 0,
+  "passed": 6,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Manifest paths/hash/order are exact and production never includes fresh/fixture repair",
+      "status": "PASS"
+    },
+    {
+      "name": "Tracked base plus every ordered dependency installs on an empty real Postgres database",
+      "status": "PASS"
+    },
+    {
+      "name": "Expected tables/eight business RPCs and trigger ACL/owner boundary exist",
+      "status": "PASS"
+    },
+    {
+      "name": "Fresh application column types match the optional read-only production metadata snapshot",
+      "status": "PASS"
+    },
+    {
+      "name": "Source fields/minute conversions and future function execution remain compatible",
+      "status": "PASS"
+    },
+    {
+      "name": "Incremental migration reapplication is idempotent and preserves unrelated profile fields",
+      "status": "PASS"
+    }
+  ]
+}

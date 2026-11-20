@@ -1,0 +1,28 @@
+{
+  "at": "2026-11-19T21:50:05.461Z",
+  "method": "GET only",
+  "results": [
+    {
+      "project": "enactus-portal",
+      "status": "VERIFIED",
+      "projectPaused": false,
+      "production": {
+        "id": "dpl_J6mqJaw1gNhLnoTZwpMBPds2K9vz",
+        "url": "enactus-portal-31gmuub1i-hazemalmile7-5581s-projects.vercel.app",
+        "readyState": "READY",
+        "gitSha": "747f22a23126588284f2d1e7005940a29e60098a"
+      }
+    },
+    {
+      "project": "enactus-portal-server",
+      "status": "VERIFIED",
+      "projectPaused": false,
+      "production": {
+        "id": "dpl_Buc4g77b7UrSn9sHFhUbxzd4Yx9g",
+        "url": "enactus-portal-server-p1xlxuibr-hazemalmile7-5581s-projects.vercel.app",
+        "readyState": "READY",
+        "gitSha": "747f22a23126588284f2d1e7005940a29e60098a"
+      }
+    }
+  ]
+}

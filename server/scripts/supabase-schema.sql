@@ -1,6 +1,7 @@
 -- ============================================================
 -- ENACTUS PORTAL — Supabase PostgreSQL Schema
--- Run this ONCE in the Supabase SQL Editor before starting migration
+-- Fresh empty-database bootstrap only. Never apply to an existing production DB.
+-- Follow the reviewed incremental dependency/migration manifest separately.
 -- ============================================================
 
 -- ========================
@@ -13,7 +14,7 @@ CREATE TYPE user_role AS ENUM (
 
 CREATE TYPE user_department AS ENUM (
   'General', 'IT', 'HR', 'PM', 'PR', 'FR',
-  'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'
+  'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation', 'PR-FR'
 );
 
 CREATE TYPE user_position AS ENUM ('Member', 'Team Leader');

@@ -1,0 +1,36 @@
+{
+  "at": "2026-11-20T01:35:59.213Z",
+  "project": "yhmopobdjdnzdhflqooy",
+  "readOnly": true,
+  "productionWrites": 0,
+  "localCounterFunctionsInstalledInProduction": 0,
+  "departments": [
+    {
+      "id": "f2033fdd-adc4-469e-bf2c-b6d0e072abd7",
+      "name": "IT",
+      "total_hours": "120.00",
+      "member_count": 1,
+      "expected_minutes": "0",
+      "expected_members": 0
+    },
+    {
+      "id": "19ea7b69-921a-4f13-9e5a-14456a213e0b",
+      "name": "PR-FR",
+      "total_hours": "120.00",
+      "member_count": 1,
+      "expected_minutes": "0",
+      "expected_members": 0
+    }
+  ],
+  "squads": [
+    {
+      "id": "c078f0c9-fd9c-4b7e-bc53-52e39dd08029",
+      "name": "Frontend",
+      "department": "IT",
+      "total_hours": "120.00",
+      "member_count": 1,
+      "expected_minutes": "0",
+      "expected_members": 0
+    }
+  ]
+}

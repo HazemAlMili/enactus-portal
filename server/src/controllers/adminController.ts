@@ -2,6 +2,8 @@
 // Rewrote to use Supabase instead of Mongoose/MongoDB.
 
 import { Request, Response } from 'express';
+import { internalError } from '../lib/errorDiagnostics';
+import { rejectObserverMutation } from '../lib/observerAuthorization';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { parseHRInputToMinutes } from '../lib/timeUtils';
 import * as fs from 'fs';
@@ -13,7 +15,7 @@ import * as path from 'path';
 export const getSystemStats = async (req: Request, res: Response) => {
   try {
     const currentUser = (req as any).user;
-    const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
+    const isAdmin = currentUser?.role === 'super_admin';
     if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const supabase = getSupabaseAdmin();
@@ -101,8 +103,7 @@ export const getSystemStats = async (req: Request, res: Response) => {
       },
     });
   } catch (error) {
-    console.error('❌ Admin stats error:', error);
-    res.status(500).json({ message: 'Failed to fetch system statistics', error: String(error) });
+    internalError(res, 'getSystemStats', error, 'Failed to fetch system statistics');
   }
 };
 
@@ -110,9 +111,10 @@ export const getSystemStats = async (req: Request, res: Response) => {
  * POST /api/admin/cleanup-test-data
  */
 export const cleanupTestData = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const currentUser = (req as any).user;
-    const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
+    const isAdmin = currentUser?.role === 'super_admin';
     if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const supabase = getSupabaseAdmin();
@@ -156,8 +158,7 @@ export const cleanupTestData = async (req: Request, res: Response) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('❌ Admin cleanup error:', error);
-    res.status(500).json({ message: 'Failed to cleanup test data', error: String(error) });
+    internalError(res, 'cleanupTestData', error, 'Failed to cleanup test data');
   }
 };
 
@@ -165,9 +166,10 @@ export const cleanupTestData = async (req: Request, res: Response) => {
  * POST /api/admin/trigger-backup
  */
 export const triggerBackup = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const currentUser = (req as any).user;
-    const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
+    const isAdmin = currentUser?.role === 'super_admin';
     if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     res.json({
@@ -177,8 +179,7 @@ export const triggerBackup = async (req: Request, res: Response) => {
       tip: 'Connection string is in server/.env as SUPABASE_DIRECT_URL',
     });
   } catch (error) {
-    console.error('❌ Admin backup error:', error);
-    res.status(500).json({ message: 'Failed to trigger backup', error: String(error) });
+    internalError(res, 'triggerBackup', error, 'Failed to trigger backup');
   }
 };
 
@@ -193,9 +194,10 @@ export const triggerBackup = async (req: Request, res: Response) => {
  *   ?dryRun=false  — Apply fixes (default: true = preview only)
  */
 export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const currentUser = (req as any).user;
-    const isAdmin = (currentUser?.role === 'Head' && currentUser?.department === 'IT') || currentUser?.role === 'super_admin';
+    const isAdmin = currentUser?.role === 'super_admin';
     if (!isAdmin || currentUser?.is_test === true) return res.status(403).json({ message: 'Access denied. Admin only.' });
 
     const isLive = req.query.dryRun === 'false';
@@ -319,7 +321,6 @@ export const fixTaskApprovalLogs = async (req: Request, res: Response) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error('❌ Fix task-approval logs error:', error);
-    res.status(500).json({ message: 'Failed to fix task-approval logs', error: String(error) });
+    internalError(res, 'fixTaskApprovalLogs', error, 'Failed to fix task-approval logs');
   }
 };

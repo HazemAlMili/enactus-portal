@@ -1,0 +1,74 @@
+{
+  "mode": "Actual baseline TSX render/handlers with mocked React/API",
+  "sourceHead": "b8fe23754d0c2557cf8229c6d285129bb4bb83d7",
+  "modifiedDeveloperSourceAvailable": false,
+  "passed": 10,
+  "failed": 0,
+  "productionMutations": 0,
+  "tests": [
+    {
+      "name": "Root creating HR Head receives Coordinator/Team Leader position options",
+      "pass": true,
+      "observation": "Confirmed broad HR-only field gate;not a new schema field"
+    },
+    {
+      "name": "Choosing TL on an HR Head target forces responsibility validation",
+      "pass": true,
+      "observation": "Head creation can be diverted into TL-specific form validation"
+    },
+    {
+      "name": "HR Head ordinary HR Member creation hides position and responsibility controls",
+      "pass": true,
+      "observation": "Matches approved ordinary-Member-only recruitment policy",
+      "postedFields": {
+        "role": "Member",
+        "department": "HR",
+        "position": "Member",
+        "title": "",
+        "responsibleDepartments": []
+      }
+    },
+    {
+      "name": "Root Coordinator form cannot display ASSIGN RESPONSIBILITY",
+      "pass": true,
+      "observation": "Root fails role whitelist;non-root HR recruiters fail !ordinaryRecruiter"
+    },
+    {
+      "name": "Root Coordinator-labelled selection submits a plain HR Member",
+      "pass": true,
+      "observation": "No coordinator title is constructed without unreachable hrResponsibility input",
+      "postedFields": {
+        "role": "Member",
+        "department": "HR",
+        "position": "Member",
+        "title": "",
+        "responsibleDepartments": []
+      }
+    },
+    {
+      "name": "Existing valid Coordinator is displayed as Member in POSITION but keeps responsible IT",
+      "pass": true,
+      "observation": "Position badge ignores a valid Coordinator title;responsibility is not universally lost"
+    },
+    {
+      "name": "Plain HR Member correctly has no responsible department",
+      "pass": true,
+      "observation": "No assignment exists to render;not evidence of dropped DB fields"
+    },
+    {
+      "name": "Root TL assignment and existing TL display still carry responsibilities",
+      "pass": true,
+      "observation": "TL path itself is available to root;not all HR specializations are missing"
+    },
+    {
+      "name": "A valid Coordinator own profile does not display specialization or assignment",
+      "pass": true,
+      "observation": "Own-profile presentation omits Coordinator title even when API data is correct"
+    },
+    {
+      "name": "A valid TL own profile displays TL label but no assigned departments",
+      "pass": true,
+      "observation": "Own-profile presentation does not render responsibleDepartments"
+    }
+  ]
+}

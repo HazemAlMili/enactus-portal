@@ -1,0 +1,41 @@
+{
+  "engine": "Chromium1234 via Playwright1.65.1",
+  "realBrowser": true,
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "productionConnections": 0,
+  "passed": 2,
+  "failed": 3,
+  "tests": [
+    {
+      "name": "Desktop HR Head recruits a Coordinator using real browser/Auth/API and sees persisted responsibility",
+      "status": "PASS"
+    },
+    {
+      "name": "HR Vice appointment form separates Team Leader responsibilities and excludes retired departments",
+      "status": "FAIL",
+      "reason": "response.json: Protocol error (Network.getResponseBody): No resource with given identifier found\nResponse body is not available for a response that was navigated away from. Read response.body() before triggering any navigation."
+    },
+    {
+      "name": "Observer sees read-only Squad/Missions/Hours and IT Head retains Mission deployment",
+      "status": "PASS"
+    },
+    {
+      "name": "Mobile navigation opens from the right, closes on selection, and supports back/forward",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('link', { name: 'Identity', exact: true })\u001b[22m\n"
+    },
+    {
+      "name": "Director PR-FR/PM filters and Member profile/ranking render using actual requests",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText(/TOP/).first() to be visible\u001b[22m\n"
+    }
+  ],
+  "diagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpFailures": [],
+    "blockedExternal": []
+  }
+}

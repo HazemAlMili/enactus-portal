@@ -1,0 +1,13 @@
+{
+  "check": "client-types",
+  "startedAt": "2026-11-20T01:51:31.320Z",
+  "finishedAt": "2026-11-20T01:51:40.947Z",
+  "durationMs": 9626,
+  "exitCode": 0,
+  "signal": null,
+  "status": "PASS",
+  "cwd": "client",
+  "command": "node node_modules/typescript/bin/tsc --noEmit --incremental false",
+  "productionConfigurationOverridden": true,
+  "evidence": "client-types.log"
+}

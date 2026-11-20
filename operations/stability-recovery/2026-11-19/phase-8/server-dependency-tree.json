@@ -1,0 +1,167 @@
+{
+  "version": "1.0.0",
+  "name": "server",
+  "dependencies": {
+    "@vercel/node": {
+      "version": "5.10.2",
+      "resolved": "https://registry.npmjs.org/@vercel/node/-/node-5.10.2.tgz",
+      "overridden": false,
+      "dependencies": {
+        "@vercel/nft": {
+          "version": "1.10.0",
+          "resolved": "https://registry.npmjs.org/@vercel/nft/-/nft-1.10.0.tgz",
+          "overridden": false,
+          "dependencies": {
+            "glob": {
+              "version": "13.0.6",
+              "resolved": "https://registry.npmjs.org/glob/-/glob-13.0.6.tgz",
+              "overridden": false,
+              "dependencies": {
+                "minimatch": {
+                  "version": "10.2.6",
+                  "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz",
+                  "overridden": false
+                }
+              }
+            }
+          }
+        },
+        "ts-morph": {
+          "version": "12.0.0",
+          "resolved": "https://registry.npmjs.org/ts-morph/-/ts-morph-12.0.0.tgz",
+          "overridden": false,
+          "dependencies": {
+            "@ts-morph/common": {
+              "version": "0.11.1",
+              "resolved": "https://registry.npmjs.org/@ts-morph/common/-/common-0.11.1.tgz",
+              "overridden": false,
+              "dependencies": {
+                "minimatch": {
+                  "version": "3.1.5"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "axios": {
+      "version": "1.20.0",
+      "resolved": "https://registry.npmjs.org/axios/-/axios-1.20.0.tgz",
+      "overridden": false,
+      "dependencies": {
+        "follow-redirects": {
+          "version": "1.16.3",
+          "resolved": "https://registry.npmjs.org/follow-redirects/-/follow-redirects-1.16.3.tgz",
+          "overridden": false
+        }
+      }
+    },
+    "jest": {
+      "version": "30.2.0",
+      "resolved": "https://registry.npmjs.org/jest/-/jest-30.2.0.tgz",
+      "overridden": false,
+      "dependencies": {
+        "@jest/core": {
+          "version": "30.2.0",
+          "resolved": "https://registry.npmjs.org/@jest/core/-/core-30.2.0.tgz",
+          "overridden": false,
+          "dependencies": {
+            "@jest/reporters": {
+              "version": "30.2.0",
+              "resolved": "https://registry.npmjs.org/@jest/reporters/-/reporters-30.2.0.tgz",
+              "overridden": false,
+              "dependencies": {
+                "glob": {
+                  "version": "10.5.0",
+                  "resolved": "https://registry.npmjs.org/glob/-/glob-10.5.0.tgz",
+                  "overridden": false,
+                  "dependencies": {
+                    "minimatch": {
+                      "version": "9.0.9",
+                      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-9.0.9.tgz",
+                      "overridden": false
+                    }
+                  }
+                }
+              }
+            },
+            "jest-config": {
+              "version": "30.2.0",
+              "resolved": "https://registry.npmjs.org/jest-config/-/jest-config-30.2.0.tgz",
+              "overridden": false,
+              "dependencies": {
+                "glob": {
+                  "version": "10.5.0"
+                }
+              }
+            },
+            "jest-runtime": {
+              "version": "30.2.0",
+              "resolved": "https://registry.npmjs.org/jest-runtime/-/jest-runtime-30.2.0.tgz",
+              "overridden": false,
+              "dependencies": {
+                "glob": {
+                  "version": "10.5.0"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "nodemon": {
+      "version": "3.1.11",
+      "resolved": "https://registry.npmjs.org/nodemon/-/nodemon-3.1.11.tgz",
+      "overridden": false,
+      "dependencies": {
+        "minimatch": {
+          "version": "3.1.5",
+          "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-3.1.5.tgz",
+          "overridden": false
+        }
+      }
+    },
+    "ts-jest": {
+      "version": "29.4.6",
+      "resolved": "https://registry.npmjs.org/ts-jest/-/ts-jest-29.4.6.tgz",
+      "overridden": false,
+      "dependencies": {
+        "@jest/transform": {
+          "version": "30.2.0",
+          "resolved": "https://registry.npmjs.org/@jest/transform/-/transform-30.2.0.tgz",
+          "overridden": false,
+          "dependencies": {
+            "babel-plugin-istanbul": {
+              "version": "7.0.1",
+              "resolved": "https://registry.npmjs.org/babel-plugin-istanbul/-/babel-plugin-istanbul-7.0.1.tgz",
+              "overridden": false,
+              "dependencies": {
+                "test-exclude": {
+                  "version": "6.0.0",
+                  "resolved": "https://registry.npmjs.org/test-exclude/-/test-exclude-6.0.0.tgz",
+                  "overridden": false,
+                  "dependencies": {
+                    "glob": {
+                      "version": "7.2.3",
+                      "resolved": "https://registry.npmjs.org/glob/-/glob-7.2.3.tgz",
+                      "overridden": false,
+                      "dependencies": {
+                        "minimatch": {
+                          "version": "3.1.5"
+                        }
+                      }
+                    },
+                    "minimatch": {
+                      "version": "3.1.5"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

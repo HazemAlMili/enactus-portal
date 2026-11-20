@@ -1,6 +1,7 @@
 -- ============================================================
 -- ENACTUS PORTAL — Aggregate Sync Trigger
--- Run this ONCE in the Supabase SQL Editor
+-- Fresh bootstrap component, followed by the reviewed atomic/security package.
+-- Existing databases require an approved incremental migration, not this file.
 --
 -- Purpose:
 --   Automatically keeps profiles.hours_approved, profiles.points,
@@ -247,8 +248,8 @@ SELECT
 FROM (
   VALUES
     ('General'::user_department), ('IT'::user_department), ('HR'::user_department),
-    ('PM'::user_department), ('PR'::user_department), ('FR'::user_department),
-    ('Logistics'::user_department), ('Organization'::user_department),
+    ('PM'::user_department), ('PR-FR'::user_department),
+    ('Organization'::user_department),
     ('Marketing'::user_department), ('Multi-Media'::user_department),
     ('Presentation'::user_department)
 ) AS dept(name)

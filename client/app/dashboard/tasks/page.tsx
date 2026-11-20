@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { apiError } from '@/lib/apiError';
+import { sameDepartment } from '@/lib/departments';
 import api from '@/lib/api';
 import type { Task, User, TaskUpdates } from '@/types';
 type GroupedTask = Task & { assignedToList: Task['assignedTo'][]; individualTasks: Task[]; statusCounts: Record<string, number> };
@@ -212,7 +213,7 @@ export default function TasksPage() {
   // canManage: all HR dept Members (Coordinators + Team Leaders)
   const canManage = isTeamLeader || isHRCoordinator;
   
-  const canCreate = user && ['Head', 'Vice Head', 'HR', 'super_admin'].includes(user.role);
+  const canCreate = user && ['Head', 'Vice Head', 'HR'].includes(user.role);
   const isHeadView = user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role) || directorRoles.includes(user.role));
   const isStrictMember = user && user.role === 'Member';
   
@@ -467,7 +468,6 @@ export default function TasksPage() {
                             {user.department === 'IT' && (
                               <>
                                 <option value="Frontend">Frontend</option>
-                                <option value="UI/UX">UI/UX</option>
                               </>
                             )}
                             {user.department === 'Multi-Media' && (
@@ -604,7 +604,7 @@ interface TaskItemProps {
   handleDeleteTask: (id: string) => Promise<void>;
 }
 const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictMember, getStatusColor, user, updateStatus, handleEditTask, handleDeleteTask }: TaskItemProps) {
-    const viewOnly = ['General President', 'Vice President'].includes(user?.role || '') ||
+    const viewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') ||
         (user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator'));
     const [open, setOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
@@ -644,10 +644,10 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
     };
 
     if (!user) return null;
-    const canReview = user.role === 'super_admin' || (['Head', 'Vice Head'].includes(user.role) &&
-      (user.department === 'HR' ? task.department === 'HR' : [user.department, ...(user.responsibleDepartments || [])].includes(task.department)));
+    const canReview = (['Head', 'Vice Head'].includes(user.role) &&
+      (user.department === 'HR' ? task.department === 'HR' : [user.department, ...(user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))));
     const canEditReward = !viewOnly && (user.role === 'super_admin' || (['Head', 'Vice Head'].includes(user.role)
-      ? [user.department, ...(user.role === 'Head' && user.department === 'HR' ? [] : user.responsibleDepartments || [])].includes(task.department)
+      ? [user.department, ...(user.role === 'Head' && user.department === 'HR' ? [] : user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))
       : canCreate && task.assignedBy?.id === user.id));
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -797,7 +797,7 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
                         <div className="flex flex-col items-end">
                             <span className="text-accent pixel-font">REWARD: {task.taskHours || 0} HOURS</span>
                             {user?.role === 'super_admin' && (
-                                <span className="text-red-500 pixel-font text-[10px] mt-1">S-ADMIN OVERRIDE</span>
+                                <span className="text-gray-400 pixel-font text-[10px] mt-1">OBSERVATION ONLY</span>
                             )}
                         </div>
                     )}
@@ -811,10 +811,10 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
                     const isCreator = String(task.assignedBy?.id || task.assignedBy) === String(user?.id);
                     const isHead = ['Head', 'Vice Head'].includes(user?.role || '');
                     const headDepartments = [user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])];
-                    const isHeadOfDept = isHead && headDepartments.includes(task.department);
+                    const isHeadOfDept = isHead && headDepartments.some(department => sameDepartment(department, task.department));
                     const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
                     
-                    const managesThisTask = isTeamLeader && user?.responsibleDepartments?.includes(task.department);
+                    const managesThisTask = isTeamLeader && user?.responsibleDepartments?.some(department => sameDepartment(department, task.department));
 
                     const canEditDelete = !viewOnly && (isHead ? isHeadOfDept : (canCreate && isCreator) || managesThisTask) && !isEditMode;
 

@@ -1,6 +1,7 @@
 jest.mock('../lib/supabaseAdmin', () => ({ __esModule: true, default: jest.fn() }));
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { createUser } from '../controllers/userController';
+import { recruit } from '../lib/recruitment';
 import { invoke, mockSupabase, profile } from './helpers/mockSupabase';
 
 const body = { name: 'New Fixture', email: 'new-fixture@enactus.com', password: 'fixture-only-password', role: 'Member', department: 'IT', position: 'Member' };
@@ -41,9 +42,9 @@ describe('Recruitment mission fidelity',()=>{
     await invoke(createUser,profile(),body);
     expect(db.tables.tasks.filter(t=>t.assigned_to==='new-user').map(t=>t.title)).toEqual(['all']);
   });
-  test('matching teams and Team Leader positions remain eligible',async()=>{
+  test('Saga mission matching retains Team Leader and team eligibility independently of recruiter authorization',async()=>{
     const db=mockSupabase({profiles:[],tasks:[template('frontend',false,{team:'Frontend',target_position:'Team Leader'})]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-    await invoke(createUser,profile('caller',{role:'super_admin'}),{...body,team:'Frontend',position:'Team Leader',responsibleDepartments:['IT']});
+    await recruit(db as any,profile('caller'),{...body,team:'Frontend',position:'Team Leader',responsibleDepartments:['IT']});
     expect(db.tables.tasks.filter(t=>t.assigned_to==='new-user')).toHaveLength(1);
   });
   test.each(['select','insert'] as const)('does not report successful recruitment when template %s fails',async action=>{

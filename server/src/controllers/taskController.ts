@@ -2,6 +2,9 @@
 // Fully rewritten to use Supabase instead of Mongoose.
 
 import { Request, Response } from 'express';
+import { internalError, reportError } from '../lib/errorDiagnostics';
+import { rejectObserverMutation } from '../lib/observerAuthorization';
+import { canonicalDepartment, departmentReadScope, operationDepartments } from '../lib/departments';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { validate, createTaskSchema, updateTaskSchema } from '../lib/validation';
 import { randomUUID } from 'crypto';
@@ -15,7 +18,7 @@ const missionHeadDepartments = (user: any): string[] => [...new Set<string>([
   ...(user.department ? [user.department] : []),
   // The HR Head's Mission authority is explicitly limited to HR.
   ...(user.role === 'Head' && user.department === 'HR' ? [] : user.responsible_departments || []),
-])];
+].map(canonicalDepartment))];
 const missionReviewDepartments = (user: any): string[] => user.department === 'HR'
   ? ['HR'] : missionHeadDepartments(user);
 
@@ -24,6 +27,7 @@ const missionReviewDepartments = (user: any): string[] => user.department === 'H
  * Creates tasks for all matching members in the department.
  */
 export const createTask = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const validationResult = validate(createTaskSchema, req.body);
     if (!validationResult.success) {
@@ -58,7 +62,7 @@ export const createTask = async (req: Request, res: Response) => {
       .from('profiles')
       .select('id')
       .in('role', ['Member', 'HR'])
-      .eq('department', currentUser.department)
+      .in('department', departmentReadScope([currentUser.department]))
       .neq('id', currentUser.id);
 
     if (team) membersQuery = membersQuery.eq('team', team);
@@ -87,7 +91,7 @@ export const createTask = async (req: Request, res: Response) => {
       deadline: deadline || null,
       assigned_to: member.id,
       assigned_by: currentUser.id,
-      department: currentUser.department,
+      department: canonicalDepartment(currentUser.department),
       team: team || null,
       target_position: targetPosition || 'Both',
       task_hours: taskHours || 0,
@@ -104,8 +108,7 @@ export const createTask = async (req: Request, res: Response) => {
 
     res.status(201).json(tasks);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'createTask', error, 'Server Error');
   }
 };
 
@@ -144,28 +147,28 @@ export const getTasks = async (req: Request, res: Response) => {
     } else if (isHRCoordinator) {
       const coordDept = currentUser.title?.split(' - ')[1];
       const departments = coordDept ? [coordDept] : currentUser.responsible_departments || [];
-      query = query.in('department', departments);
+      query = query.in('department', departmentReadScope(departments));
     } else if (isHRTeamLeader) {
       if (viewMode === 'responsible') {
         // MISSIONS tab: show tasks from responsible depts only
-        query = query.in('department', currentUser.responsible_departments);
+        query = query.in('department', departmentReadScope(currentUser.responsible_departments));
       } else {
         // Main tasks page: ONLY their personal assigned tasks
         query = query.eq('assigned_to', userId);
       }
     } else if (isHRMember && viewMode === 'responsible' && currentUser.title?.split(' - ')[1]) {
       // Preserve the pre-existing read path for non-coordinator HR Members.
-      query = query.eq('department', currentUser.title.split(' - ')[1]);
+      query = query.in('department', departmentReadScope([currentUser.title.split(' - ')[1]]));
     } else if (userRole === 'Member') {
       query = query.eq('assigned_to', userId);
     } else if (userRole === 'Head' || userRole === 'Vice Head') {
-      query = query.in('department', missionHeadDepartments(currentUser));
+      query = query.in('department', departmentReadScope(missionHeadDepartments(currentUser)));
     } else if (userRole === 'HR') {
-      query = query.or(`assigned_to.eq.${userId},and(assigned_by.eq.${userId},department.eq.${userDept})`);
+      query = query.or(`assigned_to.eq.${userId},and(assigned_by.eq.${userId},department.in.(${departmentReadScope([userDept]).map(d => JSON.stringify(d)).join(',')}))`);
     } else if (['General President', 'Vice President'].includes(userRole)) {
       query = query.eq('department', 'PM');
     } else if (userRole === 'Operation Director') {
-      query = query.in('department', ['PR', 'FR', 'Logistics', 'PM']);
+      query = query.in('department', departmentReadScope(operationDepartments));
     } else if (userRole === 'Creative Director') {
       query = query.in('department', ['Marketing', 'Multi-Media', 'Presentation', 'Organization']);
     }
@@ -202,7 +205,7 @@ export const getTasks = async (req: Request, res: Response) => {
       title: t.title,
       description: t.description,
       status: t.status,
-      department: t.department,
+      department: canonicalDepartment(t.department),
       team: t.team,
       targetPosition: t.target_position,
       deadline: t.deadline,
@@ -219,8 +222,7 @@ export const getTasks = async (req: Request, res: Response) => {
 
     res.json(mappedTasks);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'getTasks', error, 'Server Error');
   }
 };
 
@@ -229,6 +231,7 @@ export const getTasks = async (req: Request, res: Response) => {
  * Update task status (submit / approve / reject).
  */
 export const updateTask = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
@@ -262,13 +265,13 @@ export const updateTask = async (req: Request, res: Response) => {
     const newStatus = validationResult.data.status;
     // Review is independent from creation, observation and legacy Reopen.
     if (['Completed', 'Rejected'].includes(newStatus || '') && currentUser.role !== 'super_admin' &&
-      (!isMissionHead(currentUser) || !missionReviewDepartments(currentUser).includes(task.department))) {
+      (!isMissionHead(currentUser) || !missionReviewDepartments(currentUser).includes(canonicalDepartment(task.department)))) {
       return res.status(403).json({ message: 'You are not authorized to review this task.' });
     }
     const personalWithdrawal = newStatus === 'Pending' && task.status === 'Submitted' && task.assigned_to === currentUser.id;
     const administrativeStatus = newStatus !== undefined && newStatus !== 'Submitted' && !personalWithdrawal;
     if (administrativeStatus && (currentUser.role === 'Member' ||
-      (isMissionHead(currentUser) && !missionHeadDepartments(currentUser).includes(task.department)))) {
+      (isMissionHead(currentUser) && !missionHeadDepartments(currentUser).includes(canonicalDepartment(task.department))))) {
       return res.status(403).json({ message: 'You are not authorized to review this task.' });
     }
 
@@ -293,7 +296,7 @@ export const updateTask = async (req: Request, res: Response) => {
     if (updateError) throw updateError;
     res.json(updated);
   } catch (error) {
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'updateTask', error);
   }
 };
 
@@ -307,6 +310,7 @@ export const updateTask = async (req: Request, res: Response) => {
  * Squad/Department aggregation is handled by the on_hour_log_change DB trigger.
  */
 export const editTask = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
@@ -319,7 +323,7 @@ export const editTask = async (req: Request, res: Response) => {
       .single();
 
     if (fetchError || !task) {
-      console.error('❌ editTask: Task not found', req.params.id, fetchError);
+      reportError('mission.lookup', fetchError);
       return res.status(404).json({ message: 'Task not found' });
     }
 
@@ -332,9 +336,9 @@ export const editTask = async (req: Request, res: Response) => {
     const isTeamLeader = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0;
     const isHead = isMissionHead(currentUser);
     const canEdit = (target: any) => !isMissionViewOnly(currentUser) && (isHead
-      ? missionHeadDepartments(currentUser).includes(target.department)
+      ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
       : target.assigned_by === currentUser.id || isSuperAdmin ||
-        (isTeamLeader && currentUser.responsible_departments.includes(target.department)));
+        (isTeamLeader && currentUser.responsible_departments.map(canonicalDepartment).includes(canonicalDepartment(target.department))));
 
     if (!canEdit(task)) {
       return res.status(403).json({ message: 'You are not authorized to edit this task.' });
@@ -370,7 +374,7 @@ export const editTask = async (req: Request, res: Response) => {
 
     const { data: siblings, error: siblingsError } = await siblingsQuery;
     if (siblingsError) {
-      console.error('❌ editTask: Failed to fetch siblings', siblingsError);
+      reportError('mission.siblings', siblingsError);
       throw siblingsError;
     }
     if (!siblings?.length) return res.status(404).json({ message: 'Task not found' });
@@ -389,8 +393,7 @@ export const editTask = async (req: Request, res: Response) => {
     if (updateError) throw updateError;
     res.json(updated);
   } catch (error: any) {
-    console.error('❌ editTask unhandled error:', error?.message || error);
-    res.status(500).json({ message: 'Server Error', error: error?.message });
+    internalError(res, 'editTask', error, 'Server Error');
   }
 };
 
@@ -399,6 +402,7 @@ export const editTask = async (req: Request, res: Response) => {
  * DELETE /api/tasks/:id
  */
 export const deleteTask = async (req: Request, res: Response) => {
+  if (rejectObserverMutation(req, res)) return;
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
@@ -419,9 +423,9 @@ export const deleteTask = async (req: Request, res: Response) => {
     const isTeamLeader = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0;
     const isHead = isMissionHead(currentUser);
     const canDelete = (target: any) => !isMissionViewOnly(currentUser) && (isHead
-      ? missionHeadDepartments(currentUser).includes(target.department)
+      ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
       : target.assigned_by === currentUser.id ||
-        (isTeamLeader && currentUser.responsible_departments.includes(target.department)));
+        (isTeamLeader && currentUser.responsible_departments.map(canonicalDepartment).includes(canonicalDepartment(target.department))));
 
     if (!canDelete(task)) {
       return res.status(403).json({ message: 'You are not authorized to delete this task.' });
@@ -450,7 +454,6 @@ export const deleteTask = async (req: Request, res: Response) => {
 
     res.json({ message: 'Task deleted successfully' });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server Error' });
+    internalError(res, 'deleteTask', error, 'Server Error');
   }
 };

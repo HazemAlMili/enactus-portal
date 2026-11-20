@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNotification } from "@/components/ui/notification";
 import { useTaskNotifications } from "@/hooks/useTaskNotifications";
 import { formatMinutesToPseudoDecimal } from "@/lib/timeUtils";
+import { hrDesignation } from "@/lib/hrIdentity";
+import { canonicalDepartment } from "@/lib/departments";
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = "force-dynamic";
@@ -24,6 +26,7 @@ interface User {
   department?: string;
   role: string;
   position?: "Member" | "Team Leader";
+  title?: string;
   hoursApproved?: number;
   tasksCompleted?: number;
   warnings?: Warning[];
@@ -118,11 +121,7 @@ export default function Dashboard() {
           <span className="bg-secondary/20 px-3 sm:px-4 py-2 rounded-none border border-secondary pixel-corners text-secondary text-sm sm:text-base truncate max-w-full">
             {user.role === "guest"
               ? "TRAINING"
-              : user.department === "HR" &&
-                  user.role === "Member" &&
-                  user.position
-                ? user.position
-                : user.role}
+              : hrDesignation(user)}
           </span>
           <span className="bg-primary/20 px-3 sm:px-4 py-2 rounded-none border border-primary pixel-corners text-sm sm:text-base truncate max-w-full">
             {user.role === "General President"
@@ -296,15 +295,13 @@ export default function Dashboard() {
                 IT: ["Building the future, pixel by pixel."],
                 HR: ["Human potential, unlocked."],
                 PM: ["Vision needs execution."],
-                PR: ["Stories that shape the world."],
-                FR: ["Fueling the impossible."],
-                Logistics: ["The backbone of operations."],
+                "PR-FR": ["Stories that shape the world."],
                 Organization: ["Order creates opportunity."],
                 Marketing: ["Ideas that spread, win."],
                 "Multi-Media": ["Reality, reimagined."],
                 Presentation: ["Impact through expression."],
               };
-              const deptQuotes = quotes[user.department || ""] || [
+              const deptQuotes = quotes[canonicalDepartment(user.department || "")] || [
                 "Making the world better, one action at a time.",
               ];
               return deptQuotes[0];

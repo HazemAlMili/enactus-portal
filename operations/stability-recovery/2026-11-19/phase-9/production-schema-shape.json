@@ -1,0 +1,745 @@
+{
+  "capturedAt": "2026-11-20T02:15:15.994Z",
+  "project": "yhmopobdjdnzdhflqooy",
+  "mode": "READ ONLY;metadata only;rolled back",
+  "columns": [
+    {
+      "table_name": "departments",
+      "column_name": "id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "departments",
+      "column_name": "member_count",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "departments",
+      "column_name": "name",
+      "udt_name": "user_department",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "departments",
+      "column_name": "total_hours",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "departments",
+      "column_name": "updated_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "amount",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "approved_by",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "date",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "description",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "is_test",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false"
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "status",
+      "udt_name": "hour_status",
+      "is_nullable": "NO",
+      "column_default": "'Pending'::hour_status"
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "task_id",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "updated_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "hour_logs",
+      "column_name": "user_id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "avatar",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "department",
+      "udt_name": "user_department",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "email",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "hours_approved",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "is_highboard",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "is_test",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "name",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "points",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "position",
+      "udt_name": "user_position",
+      "is_nullable": "YES",
+      "column_default": "'Member'::user_position"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "responsible_departments",
+      "udt_name": "_user_department",
+      "is_nullable": "YES",
+      "column_default": "'{}'::user_department[]"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "role",
+      "udt_name": "user_role",
+      "is_nullable": "NO",
+      "column_default": "'Member'::user_role"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "tasks_completed",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "team",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "updated_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "profiles",
+      "column_name": "warnings",
+      "udt_name": "jsonb",
+      "is_nullable": "YES",
+      "column_default": "'[]'::jsonb"
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "actor_id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "auth_user_id",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "canonical_email",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "is_test",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "lease_token",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "lease_until",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "mission_templates",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "payload_digest",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "profile_payload",
+      "udt_name": "jsonb",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "request_key",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "state",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": "'reserved'::text"
+    },
+    {
+      "table_name": "recruitment_operations",
+      "column_name": "updated_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "NO",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "squads",
+      "column_name": "department",
+      "udt_name": "user_department",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "squads",
+      "column_name": "id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "squads",
+      "column_name": "member_count",
+      "udt_name": "int4",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "squads",
+      "column_name": "name",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "squads",
+      "column_name": "total_hours",
+      "udt_name": "numeric",
+      "is_nullable": "NO",
+      "column_default": "0"
+    },
+    {
+      "table_name": "squads",
+      "column_name": "updated_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "assigned_by",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "assigned_to",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "created_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "deadline",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "department",
+      "udt_name": "user_department",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "description",
+      "udt_name": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "id",
+      "udt_name": "uuid",
+      "is_nullable": "NO",
+      "column_default": "gen_random_uuid()"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "is_test",
+      "udt_name": "bool",
+      "is_nullable": "NO",
+      "column_default": "false"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "resources_link",
+      "udt_name": "_text",
+      "is_nullable": "YES",
+      "column_default": "'{}'::text[]"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "score_value",
+      "udt_name": "int4",
+      "is_nullable": "YES",
+      "column_default": "50"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "status",
+      "udt_name": "task_status",
+      "is_nullable": "NO",
+      "column_default": "'Pending'::task_status"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "submission_link",
+      "udt_name": "_text",
+      "is_nullable": "YES",
+      "column_default": "'{}'::text[]"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "target_position",
+      "udt_name": "task_target_position",
+      "is_nullable": "YES",
+      "column_default": "'Both'::task_target_position"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "task_group_id",
+      "udt_name": "uuid",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "task_hours",
+      "udt_name": "numeric",
+      "is_nullable": "YES",
+      "column_default": "0"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "team",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": null
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "title",
+      "udt_name": "text",
+      "is_nullable": "YES",
+      "column_default": "'General Task'::text"
+    },
+    {
+      "table_name": "tasks",
+      "column_name": "updated_at",
+      "udt_name": "timestamptz",
+      "is_nullable": "YES",
+      "column_default": "now()"
+    }
+  ],
+  "functions": [
+    {
+      "name": "apply_task_delete_atomic",
+      "args": "p_task_id uuid, p_expected_tasks jsonb, p_group boolean",
+      "definer": false
+    },
+    {
+      "name": "apply_task_edit_atomic",
+      "args": "p_task_id uuid, p_expected_tasks jsonb, p_group boolean, p_changes jsonb, p_new_minutes numeric",
+      "definer": false
+    },
+    {
+      "name": "apply_task_status_atomic",
+      "args": "p_task_id uuid, p_expected_task jsonb, p_actor_id uuid, p_status text, p_set_submission_links boolean, p_submission_links jsonb",
+      "definer": false
+    },
+    {
+      "name": "finalize_recruitment_operation",
+      "args": "p_operation uuid, p_lease uuid, p_auth_user uuid",
+      "definer": false
+    },
+    {
+      "name": "handle_new_user",
+      "args": "",
+      "definer": true
+    },
+    {
+      "name": "mutate_hour_log_atomic",
+      "args": "p_operation text, p_log jsonb, p_expected jsonb",
+      "definer": false
+    },
+    {
+      "name": "recalculate_hours_atomic",
+      "args": "p_user_id uuid",
+      "definer": false
+    },
+    {
+      "name": "repair_task_hour_logs_atomic",
+      "args": "p_repairs jsonb",
+      "definer": false
+    },
+    {
+      "name": "reserve_recruitment_operation",
+      "args": "p_actor uuid, p_key uuid, p_digest text, p_profile jsonb, p_templates jsonb, p_test boolean, p_lease uuid",
+      "definer": false
+    },
+    {
+      "name": "rls_auto_enable",
+      "args": "",
+      "definer": true
+    },
+    {
+      "name": "set_updated_at",
+      "args": "",
+      "definer": false
+    },
+    {
+      "name": "sync_hour_log_aggregates",
+      "args": "",
+      "definer": true
+    },
+    {
+      "name": "sync_single_user_aggregates",
+      "args": "p_user_id uuid",
+      "definer": true
+    }
+  ],
+  "enums": [
+    {
+      "name": "hour_status",
+      "label": "Pending",
+      "sort": 1
+    },
+    {
+      "name": "hour_status",
+      "label": "Approved",
+      "sort": 2
+    },
+    {
+      "name": "hour_status",
+      "label": "Rejected",
+      "sort": 3
+    },
+    {
+      "name": "task_status",
+      "label": "Pending",
+      "sort": 1
+    },
+    {
+      "name": "task_status",
+      "label": "Submitted",
+      "sort": 2
+    },
+    {
+      "name": "task_status",
+      "label": "Completed",
+      "sort": 3
+    },
+    {
+      "name": "task_status",
+      "label": "Rejected",
+      "sort": 4
+    },
+    {
+      "name": "task_target_position",
+      "label": "Member",
+      "sort": 1
+    },
+    {
+      "name": "task_target_position",
+      "label": "Team Leader",
+      "sort": 2
+    },
+    {
+      "name": "task_target_position",
+      "label": "Both",
+      "sort": 3
+    },
+    {
+      "name": "user_department",
+      "label": "General",
+      "sort": 1
+    },
+    {
+      "name": "user_department",
+      "label": "IT",
+      "sort": 2
+    },
+    {
+      "name": "user_department",
+      "label": "HR",
+      "sort": 3
+    },
+    {
+      "name": "user_department",
+      "label": "PM",
+      "sort": 4
+    },
+    {
+      "name": "user_department",
+      "label": "PR",
+      "sort": 5
+    },
+    {
+      "name": "user_department",
+      "label": "FR",
+      "sort": 6
+    },
+    {
+      "name": "user_department",
+      "label": "Logistics",
+      "sort": 7
+    },
+    {
+      "name": "user_department",
+      "label": "Organization",
+      "sort": 8
+    },
+    {
+      "name": "user_department",
+      "label": "Marketing",
+      "sort": 9
+    },
+    {
+      "name": "user_department",
+      "label": "Multi-Media",
+      "sort": 10
+    },
+    {
+      "name": "user_department",
+      "label": "Presentation",
+      "sort": 11
+    },
+    {
+      "name": "user_department",
+      "label": "PR-FR",
+      "sort": 12
+    },
+    {
+      "name": "user_position",
+      "label": "Member",
+      "sort": 1
+    },
+    {
+      "name": "user_position",
+      "label": "Team Leader",
+      "sort": 2
+    },
+    {
+      "name": "user_role",
+      "label": "super_admin",
+      "sort": 0
+    },
+    {
+      "name": "user_role",
+      "label": "General President",
+      "sort": 1
+    },
+    {
+      "name": "user_role",
+      "label": "Vice President",
+      "sort": 2
+    },
+    {
+      "name": "user_role",
+      "label": "Operation Director",
+      "sort": 3
+    },
+    {
+      "name": "user_role",
+      "label": "Creative Director",
+      "sort": 4
+    },
+    {
+      "name": "user_role",
+      "label": "HR",
+      "sort": 5
+    },
+    {
+      "name": "user_role",
+      "label": "Head",
+      "sort": 6
+    },
+    {
+      "name": "user_role",
+      "label": "Vice Head",
+      "sort": 7
+    },
+    {
+      "name": "user_role",
+      "label": "Member",
+      "sort": 8
+    }
+  ]
+}

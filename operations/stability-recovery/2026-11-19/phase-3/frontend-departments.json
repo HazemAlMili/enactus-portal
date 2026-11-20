@@ -1,0 +1,47 @@
+{
+  "type": "Actual TSX render with mocked React/API;not browser E2E",
+  "passed": 10,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Squad board filters contain every current department and no retired selection",
+      "pass": true
+    },
+    {
+      "name": "legacy PR and FR members both appear under the PR-FR Squad filter and canonical labels",
+      "pass": true
+    },
+    {
+      "name": "ordinary HR recruiter receives only current recruitment departments",
+      "pass": true
+    },
+    {
+      "name": "IT Mission deployment removes UI/UX while retaining Frontend",
+      "pass": true
+    },
+    {
+      "name": "IT Squad team filter removes UI/UX while retaining Frontend",
+      "pass": true
+    },
+    {
+      "name": "Guild selector contains PR-FR GUILD without old guild choices",
+      "pass": true
+    },
+    {
+      "name": "Hours board filters use only current departments",
+      "pass": true
+    },
+    {
+      "name": "Operation Director users department choices are PR-FR/PM only",
+      "pass": true
+    },
+    {
+      "name": "Operation Director hours department choices are PR-FR/PM only",
+      "pass": true
+    },
+    {
+      "name": "Operation Director departments department choices are PR-FR/PM only",
+      "pass": true
+    }
+  ]
+}

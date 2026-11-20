@@ -1,0 +1,13 @@
+{
+  "check": "server-build",
+  "startedAt": "2026-11-20T02:05:09.624Z",
+  "finishedAt": "2026-11-20T02:05:29.804Z",
+  "durationMs": 20177,
+  "exitCode": 0,
+  "signal": null,
+  "status": "PASS",
+  "cwd": "server",
+  "command": "node node_modules/typescript/bin/tsc ",
+  "productionConfigurationOverridden": true,
+  "evidence": "server-build.log"
+}

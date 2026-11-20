@@ -1,0 +1,73 @@
+{
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "realPostgres": true,
+  "sdkMocks": false,
+  "productionConnections": 0,
+  "passed": 14,
+  "failed": 1,
+  "tests": [
+    {
+      "name": "successful HTTP recruitment persists Auth/profile/Mission and allows actual password login",
+      "status": "PASS"
+    },
+    {
+      "name": "completed retry retains UUID/history and exactly one Auth identity and assignment",
+      "status": "PASS"
+    },
+    {
+      "name": "duplicate new operation cannot replace a legitimate existing identity/profile",
+      "status": "PASS"
+    },
+    {
+      "name": "HR Head/Vice appointment persists coordinator through actual Auth and mapping",
+      "status": "PASS"
+    },
+    {
+      "name": "HR Head/Vice appointment persists leader through actual Auth and mapping",
+      "status": "PASS"
+    },
+    {
+      "name": "Auth creation failure retains reserved operation; same-key retry creates its predetermined UUID",
+      "status": "PASS"
+    },
+    {
+      "name": "profile finalization failure leaves a banned skeleton and zero assignments; retry preserves identity",
+      "status": "PASS"
+    },
+    {
+      "name": "Late Mission-copy failure rolls back an earlier inserted assignment/profile; activation response loss safely recovers",
+      "status": "PASS"
+    },
+    {
+      "name": "response loss after Auth commit is reconciled by the predetermined UUID",
+      "status": "PASS"
+    },
+    {
+      "name": "concurrent same-key requests converge on one active identity and one assignment",
+      "status": "PASS"
+    },
+    {
+      "name": "different-key requests for the same email cannot create duplicate accounts/assignments",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n\n1 !== 3\n"
+    },
+    {
+      "name": "canonical recruitment deliberately copies canonical and legacy department templates only",
+      "status": "PASS"
+    },
+    {
+      "name": "forbidden observer request creates no Auth, profile or journal record",
+      "status": "PASS"
+    },
+    {
+      "name": "forbidden ithead request creates no Auth, profile or journal record",
+      "status": "PASS"
+    },
+    {
+      "name": "forbidden headrole request creates no Auth, profile or journal record",
+      "status": "PASS"
+    }
+  ]
+}

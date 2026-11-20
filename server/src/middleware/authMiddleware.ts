@@ -5,6 +5,8 @@
 import { Request, Response, NextFunction } from 'express';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { authenticatedRequestLimiter, markAuthenticatedForRateLimit } from '../lib/requestLimits';
+import { rejectObserverRequest } from '../lib/observerAuthorization';
+import { reportError } from '../lib/errorDiagnostics';
 
 /**
  * Middleware to protect routes.
@@ -50,9 +52,11 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
     req.user = profile;
 
     markAuthenticatedForRateLimit(req, profile.id);
-    return authenticatedRequestLimiter(req, res, next);
+    return authenticatedRequestLimiter(req, res, () => {
+      if (!rejectObserverRequest(req, res)) next();
+    });
   } catch (error) {
-    console.error('Auth Middleware Error:', error);
+    reportError('auth.verify', error);
     res.status(401).json({ message: 'Not authorized, token failed' });
   }
 };
@@ -64,14 +68,9 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
 export const authorize = (...roles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = (req as any).user;
+    if (rejectObserverRequest(req, res)) return;
     
-    // 🔥 EMERGENCY BYPASS FOR SUPER ADMIN EMAIL
-    if (user?.email === 'admin@enactus.com') {
-      console.log(`🔓 Super Admin Bypass Triggered for: ${user.email}`);
-      return next();
-    }
-
-    console.log(`🔐 Auth Check: User=${user?.email}, Role=${user?.role}, RequiredRoles=[${roles}]`);
+    console.log('Authorization check', { role: user?.role, requiredRoles: roles });
 
     const isSuperAdmin = user?.role === 'super_admin';
     const isHRDepartment = user?.department === 'HR';
@@ -81,7 +80,7 @@ export const authorize = (...roles: string[]) => {
     const isAuthorized = isSuperAdmin || isAllowedRole || (isHRDepartment && roles.includes('HR'));
 
     if (!user || !isAuthorized) {
-      console.warn(`🛑 403 FORBIDDEN: User=${user?.email}, Role=${user?.role}, Dept=${user?.department}, AllowedRoles=[${roles}]`);
+      console.warn('Authorization denied', { role: user?.role, department: user?.department, requiredRoles: roles });
       // @ts-ignore
       return res.status(403).json({ 
         message: `Forbidden: User role ${user?.role} is not authorized.`,
@@ -105,12 +104,7 @@ export const authorizeHROnly = (req: Request, res: Response, next: NextFunction)
   if (!user) {
     return res.status(401).json({ message: 'Not authorized, no user found' });
   }
-
-  // 🔥 EMERGENCY BYPASS FOR SUPER ADMIN EMAIL
-  if (user?.email === 'admin@enactus.com') {
-    console.log(`🔓 Super Admin Bypass (HR Only) Triggered for: ${user.email}`);
-    return next();
-  }
+  if (rejectObserverRequest(req, res)) return;
 
   const isSuperAdmin = user?.role === 'super_admin';
   const isHRDepartment = user.department === 'HR';

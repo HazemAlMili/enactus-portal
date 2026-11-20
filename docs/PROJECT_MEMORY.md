@@ -6,7 +6,7 @@ Source baseline **2026-10-09 / `18b9ec5`**, not a new audit. Entry: AGENTS → t
 
 Chapter member/task/time/warning/ranking management. **Missions = tasks; guilds = departments; squad = roster/team view; agents/players = users**, not additional entities.
 
-Independent `client/` (Next.js 16.2.4 App Router, React 19.2.0, TypeScript/Tailwind 3) and `server/` (Express 5.2.1, TypeScript/Zod/Supabase SDK); root Zod package is not a workspace. `@/` means client root. Local React state + NotificationProvider; business logic in controllers, no separate service/ORM tier. [Architecture details](ARCHITECTURE.md).
+Independent `client/` (Next.js 16.4.5 App Router, React 19.2.0, TypeScript/Tailwind 3) and `server/` (Express 5.2.1, TypeScript/Zod/Supabase SDK); root Zod package is not a workspace. `@/` means client root. Local React state + NotificationProvider; business logic in controllers, no separate service/ORM tier. [Architecture details](ARCHITECTURE.md).
 
 **Flow:** direct browser Supabase Auth → `/auth/me` cached profile; proxy refreshes cookies. Axios bearer → `protect` verifies identity/reloads profiles → route/controller predicates → **service-role DB queries bypass RLS** → response/refetch. UI snapshot can remain stale. Member task polling is 30 seconds; no current Realtime, browser business-table queries, queue or cron.
 
@@ -29,6 +29,10 @@ Owner scope clarification later2026-10-24: email/OTP password recovery is not wa
 Tables: profiles/tasks/hour_logs; optional SQL squads/departments aggregates are not read by current controllers. [Workflows](FEATURE_MAP.md).
 
 ## Authorization and constraints
+
+2026-11-20 local counter recovery: profile membership/hour-source statement triggers take the existing shared mutex before row locks; a pinned internal definer trigger refreshes OLD/NEW department/team caches on creation/transfer/role/hour/delete. The owner explicitly approved that definer for Auth cascades; no Auth direct cache grant or business RPC added. Existing formulas/routines and private all-Member cache convention remain. Exact production three-row reconciliation is proposed only, not executed. [Local evidence/package](../server/migrations/20261120-aggregate-lifecycle/README.md).
+
+2026-11-20 local recovery: `observerAuthorization.ts` enforces super_admin observation-only business access in middleware and mutation controllers; own-password verification/session behavior remains. Privileged-email bypass and IT Head global maintenance inheritance are removed. Existing root reads/test boundaries remain; leadership provisioning is developer/operator-controlled outside the portal and is not executed here. Approved HR Head/Vice may appoint Member/Coordinator/Team Leader within HR, using existing title/position/responsibility fields; other recruiters retain ordinary-member rules. Shared HR presentation fixes Squad/own Profile/Dashboard without granting access. Prior Member-only HR Head/Vice specialty rules below are historical. No push/deploy/production write. [Recovery baseline/plan](../operations/stability-recovery/2026-11-19/BASELINE_AND_PLAN.md).
 
 2026-10-24 approved local continuation: ordinary HR-role/TL recruiters are Member/Member only with existing department rules; `organizationalScope.ts` intersects existing account/hour/private-history eligibility with backend roster scope (HR Head sensitive HR-only). Atomic `recalculate_hours_atomic` preserves fractional hours-only trigger points and shared writer lock. Normal own-password change now verifies currentPassword using a separate disposable session. P3/P3a API-only SQL removes recursive policies and browser grants; future postgres-owned function defaults are restricted globally, without changing existing Auth/extension ACLs or other owners' defaults. Explicit approvals/evidence: `operations/final-master-stabilization/2026-10-24/`. These are local dependencies, not production installation.
 

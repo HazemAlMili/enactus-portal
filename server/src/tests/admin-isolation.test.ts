@@ -17,7 +17,7 @@ describe.each(['super_admin','Head'])('Test administrator %s cannot enter the gl
   const result=await request(app)[method]('/api/admin/'+path).set('Authorization','Bearer fixture-token');expect(result.status).toBe(403);expect(db.writes).toEqual([]);expect(db.auth.admin.deleteUser).not.toHaveBeenCalled();
  });
 });
-test.each(['Head','super_admin'])('real stored administrator %s keeps stats route access',async role=>{
+test.each(['Head','super_admin'])('stats access distinguishes ordinary IT Head from diagnostic %s',async role=>{
  const db=mockSupabase({profiles:[profile('caller',{role,department:'IT',is_test:false})],tasks:[],hour_logs:[]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
- const result=await request(app).get('/api/admin/stats').set('Authorization','Bearer fixture-token');expect(result.status).toBe(200);expect(result.body.database.status).toBe('connected');
+ const result=await request(app).get('/api/admin/stats').set('Authorization','Bearer fixture-token');expect(result.status).toBe(role==='super_admin'?200:403);if(role==='super_admin')expect(result.body.database.status).toBe('connected');
 });

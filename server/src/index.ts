@@ -4,6 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import helmet from "helmet";
 import { coarseRequestLimiter } from "./lib/requestLimits";
+import { reportError } from "./lib/errorDiagnostics";
 
 dotenv.config();
 
@@ -163,7 +164,7 @@ app.use(
     const invalidJson = err?.type === 'entity.parse.failed' ||
       (err?.statusCode === 400 && err?.message === 'Invalid JSON');
     if (invalidJson) console.error('Invalid JSON request body');
-    else console.error("Global error handler caught:", err);
+    const traceId = invalidJson ? undefined : reportError('http.unhandled', err);
 
     // Re-apply CORS headers to error responses
     // This prevents 500 errors from being masked as CORS errors
@@ -183,7 +184,7 @@ app.use(
 
     res.status(invalidJson ? 400 : 500).json({
       message: invalidJson ? 'Invalid JSON request body' : "Internal server error",
-      error: !invalidJson && process.env.NODE_ENV === "development" ? err.message : undefined,
+      ...(!invalidJson ? { error: 'The request could not be completed. Please retry.', code: 'INTERNAL_ERROR', traceId } : {}),
     });
   },
 );

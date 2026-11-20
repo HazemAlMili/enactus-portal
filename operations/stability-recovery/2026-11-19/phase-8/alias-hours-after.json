@@ -1,0 +1,17 @@
+{
+  "realExpress": true,
+  "realAuth": true,
+  "realPostgrest": true,
+  "passed": 2,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "coordinator legacy scope grants canonical PR-FR",
+      "status": "PASS"
+    },
+    {
+      "name": "leader legacy scope grants canonical PR-FR",
+      "status": "PASS"
+    }
+  ]
+}

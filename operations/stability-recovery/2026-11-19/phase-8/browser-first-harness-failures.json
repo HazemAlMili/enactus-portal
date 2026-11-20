@@ -1,0 +1,42 @@
+{
+  "engine": "Chromium1234 via Playwright1.65.1",
+  "realBrowser": true,
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "productionConnections": 0,
+  "passed": 1,
+  "failed": 4,
+  "tests": [
+    {
+      "name": "Desktop HR Head recruits a Coordinator using real browser/Auth/API and sees persisted responsibility",
+      "status": "FAIL",
+      "reason": "The expression evaluated to a falsy value:\n\n  assert.ok((await row.innerText()).includes('HR Coordinator'))\n"
+    },
+    {
+      "name": "HR Vice appointment form separates Team Leader responsibilities and excludes retired departments",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'Team Leader'\n"
+    },
+    {
+      "name": "Observer sees read-only Squad/Missions/Hours and IT Head retains Mission deployment",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('COMMAND CENTER', { exact: true }) to be visible\u001b[22m\n"
+    },
+    {
+      "name": "Mobile navigation opens from the right, closes on selection, and supports back/forward",
+      "status": "FAIL",
+      "reason": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('link', { name: 'Identity', exact: true }) to be visible\u001b[22m\n"
+    },
+    {
+      "name": "Director PR-FR/PM filters and Member profile/ranking render using actual requests",
+      "status": "PASS"
+    }
+  ],
+  "diagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [],
+    "httpFailures": [],
+    "blockedExternal": []
+  }
+}

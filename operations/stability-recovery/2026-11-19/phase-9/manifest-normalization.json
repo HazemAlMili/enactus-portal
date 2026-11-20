@@ -1,0 +1,11 @@
+{
+  "passed": 1,
+  "failed": 0,
+  "normalization": "UTF8;CRLF to LF",
+  "tests": [
+    {
+      "name": "Manifest paths/hash/order are exact and production never includes fresh/fixture repair",
+      "status": "PASS"
+    }
+  ]
+}

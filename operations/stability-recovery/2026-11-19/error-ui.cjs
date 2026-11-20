@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('fs'),path=require('path'),vm=require('vm'),cp=require('child_process'),assert=require('assert/strict');
+const root=path.resolve(__dirname,'../../..'),req=require('module').createRequire(path.join(root,'client/package.json')),ts=req('typescript');
+function compile(source){const module={exports:{}};vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module,exports:module.exports,require:req});return module.exports;}
+const current=compile(fs.readFileSync(path.join(root,'client/lib/apiError.ts'),'utf8')).apiError;
+const old=compile(cp.execFileSync('git',['show','HEAD:client/lib/apiError.ts'],{cwd:root,encoding:'utf8'})).apiError;
+const secret='SYNTHETIC_DIAGNOSTIC_SECRET',traceId=require('crypto').randomUUID(),operationKey=require('crypto').randomUUID(),results=[];
+const error=(status,data)=>({isAxiosError:true,message:secret,config:{headers:{Authorization:secret}},response:{status,data}});
+function test(name,fn){try{fn();results.push({name,status:'PASS'});}catch(e){results.push({name,status:'FAIL',reason:e.message});}}
+test('Baseline helper leaked arbitrary provider response fields',()=>{assert.ok(JSON.stringify(old(error(500,{error:secret,sql:secret}))).includes(secret));});
+test('Unknown 500 strips raw messages, provider fields and request config',()=>{const actual=current(error(500,{error:secret,message:secret,sql:secret,config:{password:secret}}));assert.equal(JSON.stringify(actual).includes(secret),false);assert.equal(actual.response.status,500);});
+test('Retryable recruitment preserves only controlled message, trace and operation identity',()=>{const actual=current(error(500,{error:secret,code:'RECRUITMENT_INCOMPLETE',traceId,operationKey,retryable:true,debug:secret}));assert.equal(actual.response.data.traceId,traceId);assert.equal(actual.response.data.operationKey,operationKey);assert.equal(actual.response.data.retryable,true);assert.ok(actual.message.includes('identity is retained'));assert.equal(JSON.stringify(actual).includes(secret),false);});
+test('Known validation fields remain useful',()=>{const actual=current(error(400,{message:'Validation failed',errors:[{field:'department',message:'Invalid option'}]}));assert.equal(actual.response.data.errors[0].message,'Invalid option');});
+test('Credential-shaped 4xx details are redacted',()=>{for(const text of ['password='+secret,'postgres://'+secret,'Bearer '+secret])assert.equal(JSON.stringify(current(error(400,{error:text}))).includes(secret),false);});
+test('Network exception exposes no raw exception or arbitrary code',()=>{const actual=current({isAxiosError:true,message:secret,code:secret,config:{secret}});assert.equal(JSON.stringify(actual).includes(secret),false);});
+test('Unknown thrown objects and Error instances expose no internals',()=>{assert.equal(JSON.stringify(current(new Error(secret))).includes(secret),false);assert.equal(JSON.stringify(current({password:secret})).includes(secret),false);});
+test('Malformed trace IDs and unsupported server codes are dropped',()=>{const actual=current(error(500,{traceId:secret,operationKey:secret,code:secret}));assert.equal(JSON.stringify(actual).includes(secret),false);});
+const out={type:'Actual TypeScript helper,not browser E2E',passed:results.filter(r=>r.status==='PASS').length,failed:results.filter(r=>r.status==='FAIL').length,tests:results};fs.mkdirSync(path.join(__dirname,'phase-7'),{recursive:true});fs.writeFileSync(path.join(__dirname,'phase-7/frontend-errors.json'),JSON.stringify(out,null,2));console.log(JSON.stringify(out));if(out.failed)process.exitCode=1;

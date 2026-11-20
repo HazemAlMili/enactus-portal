@@ -1,0 +1,57 @@
+{
+  "engine": "Chromium1234 via Playwright1.65.1",
+  "realBrowser": true,
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "productionConnections": 0,
+  "passed": 8,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Desktop HR Head recruits a Coordinator using real browser/Auth/API and sees persisted responsibility",
+      "status": "PASS"
+    },
+    {
+      "name": "HR Vice appointment form separates Team Leader responsibilities and excludes retired departments",
+      "status": "PASS"
+    },
+    {
+      "name": "Observer sees read-only Squad/Missions/Hours and IT Head retains Mission deployment",
+      "status": "PASS"
+    },
+    {
+      "name": "Mobile navigation opens from the right, closes on selection, and supports back/forward",
+      "status": "PASS"
+    },
+    {
+      "name": "Director PR-FR/PM filters and Member profile/ranking render using actual requests",
+      "status": "PASS"
+    },
+    {
+      "name": "Browser Mission deployment, Member submission and Head approval refresh persistent rewards",
+      "status": "PASS"
+    },
+    {
+      "name": "Browser Coordinator grants independent hours and persisted table refreshes after reload",
+      "status": "PASS"
+    },
+    {
+      "name": "Browser own password change, logout and fresh login preserve identity",
+      "status": "PASS"
+    }
+  ],
+  "diagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "httpFailures": [
+      {
+        "path": "http://127.0.0.1:65491/auth/v1/logout",
+        "status": 403
+      }
+    ],
+    "blockedExternal": []
+  }
+}

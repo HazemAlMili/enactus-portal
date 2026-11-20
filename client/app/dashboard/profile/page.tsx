@@ -10,6 +10,8 @@ import type { LucideIcon } from 'lucide-react';
 import Image from 'next/image';
 import api from '@/lib/api';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
+import { hrDesignation, hrResponsibilities } from '@/lib/hrIdentity';
+import { canonicalDepartment } from '@/lib/departments';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -21,6 +23,8 @@ interface UserProfile {
   role: string;
   department: string;
   position?: 'Member' | 'Team Leader';
+  title?: string;
+  responsibleDepartments?: string[];
   level: number;
   tasksCompleted: number;
   hoursApproved: number;
@@ -236,7 +240,7 @@ export default function ProfilePage() {
                 
                              {/* Avatar Section with Actions */}
                  <div className="shrink-0 relative flex flex-col items-center gap-3">
-                     <input type="file" id="avatar-upload" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading} />
+                     <input type="file" id="avatar-upload" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading || profile.role === 'super_admin'} />
                      
                      <div className={`w-32 h-32 bg-black/50 pixel-corners flex items-center justify-center border-2 ${roleColor} relative overflow-hidden`}>
                           {profile.avatar ? (
@@ -256,10 +260,10 @@ export default function ProfilePage() {
                      </div>
                      
                      <Badge className={`pixel-corners pixel-font text-[10px] px-3 py-1 bg-black border ${roleColor}`}>
-                         {profile.department === 'HR' && profile.role === 'Member' && profile.position ? profile.position : profile.role}
+                         {hrDesignation(profile)}
                      </Badge>
 
-                     <div className="flex gap-2">
+                     {profile.role !== 'super_admin' && <div className="flex gap-2">
                         <button onClick={() => document.getElementById('avatar-upload')?.click()} disabled={uploading} className="group pixel-corners bg-secondary/10 hover:bg-secondary/20 border border-secondary/30 hover:border-secondary/50 p-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed" title="Change avatar">
                           <svg className="w-4 h-4 text-secondary group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -273,6 +277,7 @@ export default function ProfilePage() {
                           </button>
                         )}
                      </div>
+                     }
                  </div>
 
                 {/* Info Section */}
@@ -294,6 +299,13 @@ export default function ProfilePage() {
                              </div>
                         </div>
 
+                        {profile.department === 'HR' && profile.role === 'Member' && hrResponsibilities(profile).length > 0 && (
+                          <div className="text-xs font-mono text-secondary border border-secondary/20 bg-secondary/5 p-3 pixel-corners">
+                            {profile.title && <p className="mb-1">{profile.title}</p>}
+                            <p>RESPONSIBLE FOR: {hrResponsibilities(profile).join(', ')}</p>
+                          </div>
+                        )}
+
                         {/* Department Quote */}
                         <div className="mt-4 pt-4 border-t border-white/10">
                            <p className="text-secondary/80 font-mono text-xs italic">
@@ -302,14 +314,12 @@ export default function ProfilePage() {
                                     'IT': "Building the future, pixel by pixel.",
                                     'HR': "Human potential, unlocked.",
                                     'PM': "Vision needs execution.",
-                                    'PR': "Stories that shape the world.",
-                                    'FR': "Fueling the impossible.",
-                                    'Logistics': "The backbone of operations.",
+                                    'PR-FR': "Stories that shape the world.",
                                     'Organization': "Order creates opportunity.",
                                     'Marketing': "Ideas that spread, win.",
                                     'Multi-Media': "Reality, reimagined.",
                                     'Presentation': "Impact through expression."
-                                 }[profile.department] || "We make change happen."
+                                 }[canonicalDepartment(profile.department)] || "We make change happen."
                               }&quot;
                            </p>
                         </div>

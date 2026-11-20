@@ -1,0 +1,23 @@
+# Owner-controlled release review
+
+Local outcome: READY FOR OWNER REVIEW. This is not production deployment/public reopening approval.
+
+Git:repositoryD:/E-Portal/enactus-portal,branchmain,HEADb8fe23754d0c2557cf8229c6d285129bb4bb83d7. Initial tree/index clean;current64source/doc/test/package files modified/new,all task-owned. No stage/commit/push/stash/reset. Git diff whitespace check passes. See FILES_CHANGED.md and phase-9/changed-files.json. Previously verified atomic Mission/hour/recruitment/reward protections are retained; no test removed/skipped. Success contracts and time/formula semantics are preserved. Unexpected500responses add safe metadata;policy changes are the exact owner decisions.
+
+Local gates:612backend assertions,44focused frontend/helper checks,27real PostgreSQL scenarios,56actual-service scenarios and8browser journeys pass. Types/lint/builds pass. Final post-cleanup client build is recorded under phase-9-final/. Client audit0findings;server0Critical/High,12Moderate build/test findings with documented limits. Test coverage is risk-based,not all permutations. E2E_COVERAGE_MATRIX.md separates current,retained and excluded evidence.
+
+Database dependencies:existing eight business RPCs/journal/security package must remain installed. New release order and exact hashes are in server/migrations/manifest.json and README.md. Three new incremental files are local tested proposals only. Two new internal triggers'functions do not add a public business RPC. Production cache reconciliation remains separately approval-gated,excluded from automatic installation. Never apply historical bootstrap or fixture-reconcile SQL to production.
+
+Production verification:Vercel GET evidence at task baseline found both projectsREADY/not paused at747f22a23126588284f2d1e7005940a29e60098a,not these uncommitted files. A later read-only PostgreSQL metadata snapshot still shows72columns/13public functions/unchanged role structure/PR-FR Enum;the two new lifecycle functions are absent. Read-only counter preview at01:35:59UTC20Novfound exactly three stale caches120minutes/1Member versus source0/0. All production SQL transactions were READ ONLY/ROLLBACK;no data/security/account/deployment change. Platform settings/Advisors/current backupPITR and complete vendor backport posture remain unverified,not inferred from local Docker17.11.
+
+## Exact next owner actions
+
+1. Review actual diff/new files and owner policy matrix. Select app/docs/tests/migrations/package locks for Git. Root operations is ignored:select individual sanitized reports/evidence deliberately if wanted;never force-add the directory/private runtime/browser credentials/node_modules. Original developer source remains unavailable;this is the explicitly authorized new implementation from its description.
+2. Complete provider patch/backup review. Current17.6/vendor security rollup needs review before release;do not blindly upgrade the platform. Obtain fresh protected full backup and verify isolated restore/key recovery. October's restore is historical.
+3. Approve the exact current production migration hashes and writer freeze separately. Confirm projectref,the current RPC/ACL prerequisites,no unfinished legacy recruitment and no unresolved predecessor-Head collision. Do not run the developer's extended rename SQL.
+4. After approval,apply PR-FR001and commit separately,PR-FR002then lifecycle001,read-only validation. Approve/recheck the exact-three-row cache data proposal separately. Changed source/UUID/value guards stop for review;never bypass them or run global recalc/reset/repair.
+5. Owner commits/pushes reviewed source and deploys both frontend/backend from the same chosen SHA after database dependencies. Old747f22ais not the release candidate. No automatic resume/security weakening/signup change or public launch is implied.
+6. Use specifically authorized hosted smoke accounts/actions:login,observer403,IT Head scope,HR Head/Vice Coordinator/TL flow,PR-FR filters,recruitretry,Mission→hours→Profile/rank,cache consistency. Approve production writes/cleanup separately;never reuse old synthetic-account authorization for different accounts.
+7. Monitor controlled trace/stage errors and recruitment journal states;verify caches/source,Auth activation and legitimate permissions. Retain backup/preimages and rollback plan. Do not restore broad grants or drop immutable journal histories to recover.
+
+Local test cleanup removes only labeled task containers/internal network and child Next process;unrelated Docker services are preserved. Final proof is phase-9/local-cleanup.json. No user action is needed to finish a local password form;the current synthetic browser change/relogin already passed.

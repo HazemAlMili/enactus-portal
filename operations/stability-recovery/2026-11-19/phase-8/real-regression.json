@@ -1,0 +1,84 @@
+{
+  "realExpress": true,
+  "realSupabaseAuth": true,
+  "realPostgrest": true,
+  "realPostgres": true,
+  "sdkMocks": false,
+  "productionConnections": 0,
+  "passed": 18,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "All 21 supported synthetic roles/identities authenticate through real Auth and protected profile",
+      "status": "PASS"
+    },
+    {
+      "name": "Unauthenticated and forged bearer requests fail before data access",
+      "status": "PASS"
+    },
+    {
+      "name": "head roster remains member-only and department restricted",
+      "status": "PASS"
+    },
+    {
+      "name": "vicehead roster remains member-only and department restricted",
+      "status": "PASS"
+    },
+    {
+      "name": "coordinator roster remains member-only and department restricted",
+      "status": "PASS"
+    },
+    {
+      "name": "operation roster remains member-only and department restricted",
+      "status": "PASS"
+    },
+    {
+      "name": "HR Head cross-department observation omits private attributes",
+      "status": "PASS"
+    },
+    {
+      "name": "Test partition never crosses roster or missions",
+      "status": "PASS"
+    },
+    {
+      "name": "Concurrent warnings both persist and do not change hours/points/ranking source",
+      "status": "PASS"
+    },
+    {
+      "name": "Warning department and observer restrictions retain persistence",
+      "status": "PASS"
+    },
+    {
+      "name": "Warning removal and insights reflect persisted state",
+      "status": "PASS"
+    },
+    {
+      "name": "Avatar own update/delete persists; observer and arbitrary cross-user assignment stay blocked",
+      "status": "PASS"
+    },
+    {
+      "name": "History/ranking/dashboard source read same persistent minute totals",
+      "status": "PASS"
+    },
+    {
+      "name": "Authorized real recalculation preserves approved fractional formula and repeated totals",
+      "status": "PASS"
+    },
+    {
+      "name": "Wrong current password leaves same account credentials unchanged",
+      "status": "PASS"
+    },
+    {
+      "name": "A disposable real session signs out and can log in again as the same UUID",
+      "status": "PASS"
+    },
+    {
+      "name": "Direct authenticated tables/RPCs remain denied while Auth works",
+      "status": "PASS"
+    },
+    {
+      "name": "Only observer has diagnostics; business-maintenance POSTs have no portal actor",
+      "status": "PASS"
+    }
+  ]
+}

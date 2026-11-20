@@ -1,0 +1,20 @@
+{
+  "phase": "BEFORE",
+  "defectReproduced": true,
+  "deleteHttpStatus": 200,
+  "profileAbsent": true,
+  "stored": {
+    "total_hours": 120,
+    "member_count": 1
+  },
+  "expected": {
+    "total_hours": 0,
+    "member_count": 0
+  },
+  "rootCause": "Profile deletion loses department/team before cascaded hour-log refresh;no profile lifecycle aggregate trigger",
+  "realExpress": true,
+  "realAuth": true,
+  "realPostgrest": true,
+  "realPostgres": true,
+  "productionConnections": 0
+}

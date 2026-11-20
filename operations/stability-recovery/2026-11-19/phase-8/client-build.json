@@ -1,0 +1,13 @@
+{
+  "check": "client-build",
+  "startedAt": "2026-11-20T01:55:17.120Z",
+  "finishedAt": "2026-11-20T01:56:04.148Z",
+  "durationMs": 47029,
+  "exitCode": 0,
+  "signal": null,
+  "status": "PASS",
+  "cwd": "client",
+  "command": "node node_modules/next/dist/bin/next build",
+  "productionConfigurationOverridden": true,
+  "evidence": "client-build.log"
+}

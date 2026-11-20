@@ -8,12 +8,12 @@ const router = express.Router();
  * Admin Routes - System Monitoring & Management
  * 
  * SECURITY: All routes protected by JWT auth + Admin role check
- * Real-profile super_admin or IT Head only; test profiles cannot use global maintenance.
+ * Real-profile super_admin diagnostic reads only. No in-portal maintenance operator.
  */
 
 // Check stored admin role and the real/test boundary before global operations.
 const authorizeAdmin = (req: any, res: any, next: any) => {
-  const isAdmin = (req.user?.role === 'Head' && req.user?.department === 'IT') || req.user?.role === 'super_admin';
+  const isAdmin = req.user?.role === 'super_admin';
   
   if (!isAdmin || req.user?.is_test === true) {
     return res.status(403).json({ 

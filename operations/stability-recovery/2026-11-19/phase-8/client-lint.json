@@ -1,0 +1,13 @@
+{
+  "check": "client-lint",
+  "startedAt": "2026-11-20T01:56:36.462Z",
+  "finishedAt": "2026-11-20T01:57:15.092Z",
+  "durationMs": 38628,
+  "exitCode": 1,
+  "signal": null,
+  "status": "FAIL",
+  "cwd": "client",
+  "command": "node node_modules/eslint/bin/eslint.js . --format json --output-file client-eslint.json",
+  "productionConfigurationOverridden": true,
+  "evidence": "client-lint.log"
+}

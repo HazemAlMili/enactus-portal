@@ -42,11 +42,11 @@ describe('Post-reset six leadership accounts, synthetic state',()=>{
     {role:'General President',department:undefined},
     {role:'Head',department:'HR'},
     {role:'Member',department:'IT'},
-  ])('IT super_admin can use established onboarding for $role / $department',async target=>{
+  ])('observation-only super_admin cannot onboard $role / $department',async target=>{
     const {app,db}=fixture();
     const r=await request(app).post('/api/users').auth('lead-0',{type:'bearer'}).send({name:'Synthetic recruit',email:'synthetic-recruit@enactus.com',password:'fixture-only-secret',position:'Member',...target});
-    expect(r.status).toBe(201);expect(r.body.role).toBe(target.role);
-    expect(db.tables.profiles.find(p=>p.id==='new-user')).toMatchObject({role:target.role,department:target.department||null,is_test:false});
+    expect(r.status).toBe(403);expect(db.auth.admin.createUser).not.toHaveBeenCalled();expect(db.writes).toEqual([]);
+    expect(db.tables.profiles.find(p=>p.id==='new-user')).toBeUndefined();
     expect(db.tables.tasks).toEqual([]);
   });
   test.each(['Operation Director','Creative Director','Member'])('%s retains representative action denials',async role=>{

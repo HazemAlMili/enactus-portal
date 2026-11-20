@@ -2,6 +2,8 @@
 // Auth controller using Supabase Auth — no more bcrypt/JWT.
 
 import { Request, Response } from 'express';
+import { internalError } from '../lib/errorDiagnostics';
+import { canonicalDepartment } from '../lib/departments';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { createClient } from '@supabase/supabase-js';
 
@@ -71,11 +73,7 @@ export const changePassword = async (req: Request, res: Response) => {
     console.log(`✅ Password changed successfully for user: ${(req as any).user?.name}`);
     res.json({ message: 'Password changed successfully', success: true });
   } catch (error) {
-    console.error('Change password error:', error);
-    res.status(500).json({
-      message: 'Server error during password change',
-      error: error instanceof Error ? error.message : String(error)
-    });
+    internalError(res, 'changePassword', error, 'Server error during password change');
   }
 };
 
@@ -89,11 +87,11 @@ export function mapProfile(profile: any) {
     name: profile.name,
     email: profile.email,
     role: profile.role,
-    title: profile.title,
-    department: profile.department,
+    title: profile.title?.replace(/^HR Coordinator - (PR|FR)$/, 'HR Coordinator - PR-FR') ?? profile.title,
+    department: canonicalDepartment(profile.department),
     team: profile.team,
     position: profile.position || 'Member',
-    responsibleDepartments: profile.responsible_departments || [],
+    responsibleDepartments: [...new Set<string>((profile.responsible_departments || []).map(canonicalDepartment))],
     hoursApproved: profile.hours_approved || 0,
     tasksCompleted: profile.tasks_completed || 0,
     avatar: profile.avatar,

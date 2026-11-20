@@ -1,0 +1,68 @@
+{
+  "engine": "PostgreSQL17,actual SQL;Auth table fixture only",
+  "network": "none",
+  "passed": 15,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "merge PR preserves identity/minutes/points and canonical totals",
+      "pass": true
+    },
+    {
+      "name": "merge FR preserves identity/minutes/points and canonical totals",
+      "pass": true
+    },
+    {
+      "name": "merge PR+FR preserves identity/minutes/points and canonical totals",
+      "pass": true
+    },
+    {
+      "name": "merge PR-FR preserves identity/minutes/points and canonical totals",
+      "pass": true
+    },
+    {
+      "name": "merge PR+FR+PR-FR preserves identity/minutes/points and canonical totals",
+      "pass": true
+    },
+    {
+      "name": "duplicate squad names preserve all legacy IDs and the existing canonical ID",
+      "pass": true
+    },
+    {
+      "name": "responsibilities deduplicate in order; legacy title changes; email and all journal fields remain identical",
+      "pass": true
+    },
+    {
+      "name": "unfinished reserved legacy job blocks atomically",
+      "pass": true
+    },
+    {
+      "name": "unfinished auth_created legacy job blocks atomically",
+      "pass": true
+    },
+    {
+      "name": "unfinished finalized legacy job blocks atomically",
+      "pass": true
+    },
+    {
+      "name": "unfinished needs_reconciliation legacy job blocks atomically",
+      "pass": true
+    },
+    {
+      "name": "ambiguous combined Head scopes require a decision without changing records",
+      "pass": true
+    },
+    {
+      "name": "late task-write failure rolls back earlier profile/department changes; retry then succeeds",
+      "pass": true
+    },
+    {
+      "name": "enum prerequisite commits separately on a genuinely old Enum",
+      "pass": true
+    },
+    {
+      "name": "migration leaves constraints/functions/policies/grants unchanged and client reads denied",
+      "pass": true
+    }
+  ]
+}

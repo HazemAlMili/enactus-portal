@@ -3,6 +3,7 @@
 // Import hooks and API
 import { useState, useEffect } from 'react';
 import { apiError } from '@/lib/apiError';
+import { departments as currentDepartments, operationDepartments, canonicalDepartment } from '@/lib/departments';
 import api from '@/lib/api';
 import type { User, HourLog } from '@/types';
 import { useRouter } from 'next/navigation';
@@ -77,7 +78,7 @@ export default function HoursPage() {
 
     // Set default department for Directors
     if (u.role === 'Operation Director') {
-      setSelectedDept('PR'); // Default to first assigned department
+      setSelectedDept('PR-FR'); // Default to first assigned department
     } else if (u.role === 'Creative Director') {
       setSelectedDept('Marketing'); // Default to first assigned department
     }
@@ -249,7 +250,7 @@ export default function HoursPage() {
     }
   };
 
-  const canGrant = user && (user.role === 'HR' || user.department === 'HR' || user.role === 'super_admin' || (user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator'))); // HR check includes Coord
+  const canGrant = user && user.role !== 'super_admin' && (user.role === 'HR' || user.department === 'HR' || (user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator'))); // HR check includes Coord
   const isMember = user && (user.role === 'Member' || user.role === 'guest');
   
   // Show form if canGrant (HR) OR isMember (Self-Log)
@@ -404,14 +405,14 @@ export default function HoursPage() {
             if (!canFilter) return null;
             
             // Filter departments based on role
-            let departments = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
+            let departments = currentDepartments;
             
             if (user?.role === 'Operation Director') {
-              departments = ['PR', 'FR', 'Logistics', 'PM'];
+              departments = operationDepartments;
             } else if (user?.role === 'Creative Director') {
               departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
             } else if (isTeamLeader && user?.responsibleDepartments) {
-              departments = user.responsibleDepartments;
+              departments = [...new Set(user.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
             }
             
             return (

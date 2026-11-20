@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { apiError } from '@/lib/apiError';
+import { departments as currentDepartments, operationDepartments, canonicalDepartment } from '@/lib/departments';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import type { User, Task, TaskUpdates } from '@/types';
@@ -36,7 +37,7 @@ export default function DepartmentsPage() {
   const [selectedTeam, setSelectedTeam] = useState<string>('All');
 
   const SUB_TEAMS: Record<string, string[]> = {
-    'IT': ['Frontend', 'UI/UX'],
+    'IT': ['Frontend'],
     'Multi-Media': ['Graphics', 'Photography'],
     'Presentation': ['Presentation', 'Script Writing'],
   };
@@ -78,7 +79,7 @@ export default function DepartmentsPage() {
             const coordDept = u.title?.split(' - ')[1] || u.responsibleDepartments?.[0];
             if (coordDept) setSelectedDept(coordDept);
         } else if (u.role === 'Operation Director') {
-            setSelectedDept('PR');
+            setSelectedDept('PR-FR');
         } else if (u.role === 'Creative Director') {
             setSelectedDept('Marketing');
         }
@@ -100,7 +101,7 @@ export default function DepartmentsPage() {
   const isHead = user && ['Head', 'Vice Head'].includes(user.role);
   const headDepartments = isHead ? [...new Set([user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])])] : [];
   const coordinatorDepartments = isHRCoordinator ? (user?.title?.split(' - ')[1] ? [user.title.split(' - ')[1]] : user?.responsibleDepartments || []) : [];
-  const missionViewOnly = ['General President', 'Vice President'].includes(user?.role || '') || isHRCoordinator;
+  const missionViewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') || isHRCoordinator;
   const canManage = !!user && !missionViewOnly && ((user.role !== 'Member' && user.role !== 'guest') || isTeamLeader);
   const isLocked = (!isHRHead && isHead && headDepartments.length === 1) || (isHRCoordinator && coordinatorDepartments.length <= 1);
   
@@ -184,7 +185,7 @@ export default function DepartmentsPage() {
     const groups = users
       .filter((u: User) => u.role === 'Member')
       .reduce((acc: Record<string, User[]>, u: User) => {
-        const dept = u.department || 'Unassigned';
+        const dept = canonicalDepartment(u.department || 'Unassigned');
         if (!acc[dept]) acc[dept] = [];
         acc[dept].push(u);
         return acc;
@@ -238,7 +239,7 @@ export default function DepartmentsPage() {
 
     // Sub-group by department
     return Array.from(grouped.values()).reduce((acc: Record<string, Task[]>, t: Task) => {
-      const dept = t.department || 'General';
+      const dept = canonicalDepartment(t.department || 'General');
       if (!acc[dept]) acc[dept] = [];
       acc[dept].push(t);
       return acc;
@@ -294,13 +295,13 @@ export default function DepartmentsPage() {
     return Object.values(displayedTaskGroups).reduce((sum, deptTasks) => sum + (deptTasks?.length || 0), 0);
   }, [displayedTaskGroups]);
 
-  let allDepartments = ['IT','HR','PM','PR','FR','Logistics','Organization','Marketing','Multi-Media','Presentation'];
+  let allDepartments = currentDepartments;
   if (user?.role === 'Operation Director') {
-    allDepartments = ['PR', 'FR', 'Logistics', 'PM'];
+    allDepartments = operationDepartments;
   } else if (user?.role === 'Creative Director') {
     allDepartments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
   } else if (!isHRHead && user?.department === 'HR' && user?.position === 'Team Leader' && user?.responsibleDepartments) {
-    allDepartments = user.responsibleDepartments;
+    allDepartments = [...new Set(user.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
   }
 
   const getStatusColor = useCallback((status: string) => {
@@ -340,7 +341,7 @@ export default function DepartmentsPage() {
                 {allDepartments.filter(dept => isHead && !isHRHead ? headDepartments.includes(dept) : isHRCoordinator ? coordinatorDepartments.includes(dept) : true).map(dept => {
                   const shortName = ({
                     'Organization': 'ORG', 'Marketing': 'MKT',
-                    'Multi-Media': 'MM', 'Presentation': 'PRES', 'Logistics': 'LOG'
+                    'Multi-Media': 'MM', 'Presentation': 'PRES'
                   } as Record<string, string>)[dept] || dept;
                   return <SelectItem key={dept} value={dept}>{shortName} GUILD</SelectItem>;
                 })}

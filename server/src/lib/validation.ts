@@ -35,7 +35,7 @@ export const createTaskSchema = z.object({
   resourcesLink: z.array(urlSchema).max(10, "Maximum 10 resource links allowed").optional(),
   deadline: z.string().datetime().optional(),
   taskHours: z.number().min(0).max(100).optional(),
-  team: z.string().optional(),
+  team: z.string().refine(team => team !== 'UI/UX', 'UI/UX is retired for new Missions.').optional(),
   targetPosition: z.enum(['Member', 'Team Leader', 'Both']).optional().default('Both'),
 });
 
@@ -70,10 +70,10 @@ export const loginSchema = credentialsSchema;
 export const createUserSchema = credentialsSchema.extend({
   name: z.string().min(3, "Full name must be at least 3 characters").max(50),
   role: z.enum(['General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR', 'Head', 'Vice Head', 'Member']),
-  department: z.enum(['General', 'IT', 'HR', 'PM', 'PR', 'FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation']).optional(),
+  department: z.enum(['General', 'IT', 'HR', 'PM', 'PR-FR', 'PR', 'FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation']).optional(), // Legacy values are accepted only for completed-operation replay in the controller.
   team: z.string().max(50).optional(),
   position: z.enum(['Member', 'Team Leader']).optional().default('Member'),
-  responsibleDepartments: z.array(z.enum(['IT', 'HR', 'PM', 'PR', 'FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'])).optional(), // For Team Leaders managing multiple departments
+  responsibleDepartments: z.array(z.enum(['IT', 'HR', 'PM', 'PR', 'FR', 'PR-FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'])).optional(), // For Team Leaders managing multiple departments
   title: z.string().max(100).optional(),
 });
 
