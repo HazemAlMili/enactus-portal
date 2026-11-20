@@ -1,0 +1,102 @@
+{
+  "actualTsx": true,
+  "reactAndApiMocked": true,
+  "passed": 16,
+  "failed": 6,
+  "tests": [
+    {
+      "name": "HR in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Head in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice Head in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "General President in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice President in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Coordinator has no Recalc control",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   key: undefined,\n+   props: {\n+     children: [\n+       {\n+         key: undefined,\n+         props: {\n+           className: 'w-3 h-3 '\n+         },\n+         type: 'RefreshCcw'\n+       },\n+       'RECALC TOTAL'\n+     ],\n+     className: 'h-6 px-2 text-[10px] pixel-font text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10 gap-1.5',\n+     disabled: false,\n+     onClick: [AsyncFunction: handleRecalculate],\n+     size: 'sm',\n+     title: 'Fix total hours by re-summing all approved logs',\n+     variant: 'ghost'\n+   },\n+   type: 'Button'\n+ }\n- undefined\n"
+    },
+    {
+      "name": "HR Team Leader has no Recalc control",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   key: undefined,\n+   props: {\n+     children: [\n+       {\n+         key: undefined,\n+         props: {\n+           className: 'w-3 h-3 '\n+         },\n+         type: 'RefreshCcw'\n+       },\n+       'RECALC TOTAL'\n+     ],\n+     className: 'h-6 px-2 text-[10px] pixel-font text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10 gap-1.5',\n+     disabled: false,\n+     onClick: [AsyncFunction: handleRecalculate],\n+     size: 'sm',\n+     title: 'Fix total hours by re-summing all approved logs',\n+     variant: 'ghost'\n+   },\n+   type: 'Button'\n+ }\n- undefined\n"
+    },
+    {
+      "name": "ordinary HR Member has no Recalc control",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   key: undefined,\n+   props: {\n+     children: [\n+       {\n+         key: undefined,\n+         props: {\n+           className: 'w-3 h-3 '\n+         },\n+         type: 'RefreshCcw'\n+       },\n+       'RECALC TOTAL'\n+     ],\n+     className: 'h-6 px-2 text-[10px] pixel-font text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10 gap-1.5',\n+     disabled: false,\n+     onClick: [AsyncFunction: handleRecalculate],\n+     size: 'sm',\n+     title: 'Fix total hours by re-summing all approved logs',\n+     variant: 'ghost'\n+   },\n+   type: 'Button'\n+ }\n- undefined\n"
+    },
+    {
+      "name": "Head IT has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice Head IT has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "observer General has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "observer HR has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Operation Director has no Recalc control",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   key: undefined,\n+   props: {\n+     children: [\n+       {\n+         key: undefined,\n+         props: {\n+           className: 'w-3 h-3 '\n+         },\n+         type: 'RefreshCcw'\n+       },\n+       'RECALC TOTAL'\n+     ],\n+     className: 'h-6 px-2 text-[10px] pixel-font text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10 gap-1.5',\n+     disabled: false,\n+     onClick: [AsyncFunction: handleRecalculate],\n+     size: 'sm',\n+     title: 'Fix total hours by re-summing all approved logs',\n+     variant: 'ghost'\n+   },\n+   type: 'Button'\n+ }\n- undefined\n"
+    },
+    {
+      "name": "Creative Director has no Recalc control",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ {\n+   key: undefined,\n+   props: {\n+     children: [\n+       {\n+         key: undefined,\n+         props: {\n+           className: 'w-3 h-3 '\n+         },\n+         type: 'RefreshCcw'\n+       },\n+       'RECALC TOTAL'\n+     ],\n+     className: 'h-6 px-2 text-[10px] pixel-font text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10 gap-1.5',\n+     disabled: false,\n+     onClick: [AsyncFunction: handleRecalculate],\n+     size: 'sm',\n+     title: 'Fix total hours by re-summing all approved logs',\n+     variant: 'ghost'\n+   },\n+   type: 'Button'\n+ }\n- undefined\n"
+    },
+    {
+      "name": "General President outside HR keeps existing form visibility",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice President outside HR keeps existing form visibility",
+      "status": "PASS"
+    },
+    {
+      "name": "Recalc is absent until an authorized actor selects a member",
+      "status": "PASS"
+    },
+    {
+      "name": "Coordinator keeps the existing Grant Rewards button",
+      "status": "PASS"
+    },
+    {
+      "name": "Team Leader keeps the existing Grant Rewards button",
+      "status": "PASS"
+    },
+    {
+      "name": "Recalc is explicitly a non-submit button inside the hours form",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'button'\n"
+    },
+    {
+      "name": "Recalc handler requests only recalculation and preserves the target/API contract",
+      "status": "PASS"
+    },
+    {
+      "name": "A failed recalculation shows the existing error without submitting a grant",
+      "status": "PASS"
+    }
+  ]
+}

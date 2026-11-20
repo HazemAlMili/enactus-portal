@@ -1,0 +1,32 @@
+{
+  "at": "2026-11-20T15:14:45.570Z",
+  "head": "df282d2931b2c7a798007a9e83470c94a0927a98",
+  "total": {
+    "passed": 803,
+    "failed": 1,
+    "skipped": 0
+  },
+  "gates": [
+    {
+      "check": "server-build",
+      "status": "PASS"
+    },
+    {
+      "check": "client-build",
+      "status": "PASS"
+    },
+    {
+      "check": "client-types",
+      "status": "PASS"
+    },
+    {
+      "check": "client-lint",
+      "status": "PASS"
+    },
+    {
+      "check": "server-lint",
+      "status": "PASS"
+    }
+  ],
+  "followUp": "Recalc finding fixed by subsequent focused change;historical counts are not new executions"
+}

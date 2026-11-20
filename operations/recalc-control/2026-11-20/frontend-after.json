@@ -1,0 +1,96 @@
+{
+  "actualTsx": true,
+  "reactAndApiMocked": true,
+  "passed": 22,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "HR in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Head in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice Head in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "General President in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice President in HR retains the existing Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Coordinator has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "HR Team Leader has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "ordinary HR Member has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Head IT has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice Head IT has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "observer General has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "observer HR has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Operation Director has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "Creative Director has no Recalc control",
+      "status": "PASS"
+    },
+    {
+      "name": "General President outside HR keeps existing form visibility",
+      "status": "PASS"
+    },
+    {
+      "name": "Vice President outside HR keeps existing form visibility",
+      "status": "PASS"
+    },
+    {
+      "name": "Recalc is absent until an authorized actor selects a member",
+      "status": "PASS"
+    },
+    {
+      "name": "Coordinator keeps the existing Grant Rewards button",
+      "status": "PASS"
+    },
+    {
+      "name": "Team Leader keeps the existing Grant Rewards button",
+      "status": "PASS"
+    },
+    {
+      "name": "Recalc is explicitly a non-submit button inside the hours form",
+      "status": "PASS"
+    },
+    {
+      "name": "Recalc handler requests only recalculation and preserves the target/API contract",
+      "status": "PASS"
+    },
+    {
+      "name": "A failed recalculation shows the existing error without submitting a grant",
+      "status": "PASS"
+    }
+  ]
+}

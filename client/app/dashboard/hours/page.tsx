@@ -251,6 +251,10 @@ export default function HoursPage() {
   };
 
   const canGrant = user && user.role !== 'super_admin' && (user.role === 'HR' || user.department === 'HR' || (user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator'))); // HR check includes Coord
+  const canRecalculate = user && (
+    ['HR', 'General President', 'Vice President'].includes(user.role) ||
+    (user.department === 'HR' && ['Head', 'Vice Head'].includes(user.role))
+  );
   const isMember = user && (user.role === 'Member' || user.role === 'guest');
   
   // Show form if canGrant (HR) OR isMember (Self-Log)
@@ -281,8 +285,9 @@ export default function HoursPage() {
                 <div className="flex justify-between items-center">
                   <label className="text-xs text-primary pixel-font">PLAYER SEARCH</label>
                   {/* Recalculate Button for HR/Board */}
-                  {canGrant && targetUserId && (
-                    <Button 
+                  {canRecalculate && targetUserId && (
+                    <Button
+                      type="button"
                       onClick={handleRecalculate}
                       disabled={isRecalculating}
                       variant="ghost" 

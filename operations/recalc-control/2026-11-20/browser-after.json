@@ -1,0 +1,38 @@
+{
+  "realBrowser": true,
+  "realExpress": true,
+  "realAuth": true,
+  "realPostgrest": true,
+  "realPostgres": true,
+  "mockedHttp": false,
+  "productionConnections": 0,
+  "passed": 5,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "coordinator hides Recalc,retains grant,and forged recalculation is403 with no persisted change",
+      "status": "PASS"
+    },
+    {
+      "name": "hrtl hides Recalc,retains grant,and forged recalculation is403 with no persisted change",
+      "status": "PASS"
+    },
+    {
+      "name": "hr recalculates with HTTP200 and unchanged stored totals;filled form submits no grant",
+      "status": "PASS"
+    },
+    {
+      "name": "hrhead recalculates with HTTP200 and unchanged stored totals;filled form submits no grant",
+      "status": "PASS"
+    },
+    {
+      "name": "hrvice recalculates with HTTP200 and unchanged stored totals;filled form submits no grant",
+      "status": "PASS"
+    }
+  ],
+  "diagnostics": {
+    "pageErrors": [],
+    "httpFailures": [],
+    "blockedExternal": []
+  }
+}
