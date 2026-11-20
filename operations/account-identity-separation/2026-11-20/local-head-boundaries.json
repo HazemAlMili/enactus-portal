@@ -1,0 +1,10 @@
+{
+  "syntheticOnly": true,
+  "action": "head-boundaries",
+  "headRole": "Head",
+  "headDepartment": "IT",
+  "diagnosticStats": 403,
+  "recruitment": 403,
+  "missionCreation": 201,
+  "rootBusinessWrite": 403
+}

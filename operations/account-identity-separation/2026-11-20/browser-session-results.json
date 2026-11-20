@@ -1,0 +1,38 @@
+{
+  "actualBrowser": true,
+  "realSupabaseAuth": true,
+  "realExpress": true,
+  "realPostgrest": true,
+  "mockedHttp": false,
+  "productionConnections": 0,
+  "passed": 6,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Typing admin email without a session keeps password required and issues no login grant",
+      "status": "PASS"
+    },
+    {
+      "name": "First observer login uses password; returning with verified same-account cookies needs no new password grant",
+      "status": "PASS"
+    },
+    {
+      "name": "Fresh backend demotion to Head IT invalidates stale observer UI and restores password without entering",
+      "status": "PASS"
+    },
+    {
+      "name": "Revoked Auth session between render and submit cannot use the old continuation state",
+      "status": "PASS"
+    },
+    {
+      "name": "A Member with forged Auth user_metadata super_admin still gets normal password input",
+      "status": "PASS"
+    },
+    {
+      "name": "Ordinary Head IT retains own-department Mission creation and has no root stats/recruitment grant",
+      "status": "PASS"
+    }
+  ],
+  "expectedHttpFailures": [],
+  "consoleErrors": []
+}

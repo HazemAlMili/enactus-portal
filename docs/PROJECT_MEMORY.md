@@ -4,6 +4,8 @@ Source baseline **2026-10-09 / `18b9ec5`**, not a new audit. Entry: AGENTS → t
 
 ## Mental model
 
+20November subsequent approved account operation: Kareem's existing identity is Head/IT;the separate superadmin@enactus.com profile is super_admin/General,Auth banned until observer code is released. UUID/password/13recruitment histories are preserved;no schema/deploy/activation. New approved local LoginForm continuation uses fresh Auth.getUser plus /auth/me same-identity/current-role proof on render and submit;no hardcoded password/email-only login. Production's old Head-IT special maintenance remains until matching backend deployment. [Account separation](../operations/account-identity-separation/2026-11-20/PRODUCTION_RESULT.json).
+
 Chapter member/task/time/warning/ranking management. **Missions = tasks; guilds = departments; squad = roster/team view; agents/players = users**, not additional entities.
 
 Independent `client/` (Next.js 16.4.5 App Router, React 19.2.0, TypeScript/Tailwind 3) and `server/` (Express 5.2.1, TypeScript/Zod/Supabase SDK); root Zod package is not a workspace. `@/` means client root. Local React state + NotificationProvider; business logic in controllers, no separate service/ORM tier. [Architecture details](ARCHITECTURE.md).

@@ -1,0 +1,29 @@
+{
+  "at": "2026-11-20T14:24:07.182Z",
+  "mode": "READ ONLY;rolled back",
+  "accounts": [
+    {
+      "id": "214bde9b-1cd0-4c2d-a706-3a192480b800",
+      "email": "kareem.mohamed@enactus.com",
+      "role": "Head",
+      "department": "IT",
+      "title": "IT Head",
+      "is_highboard": true,
+      "metadata_role": "Head",
+      "banned": false
+    },
+    {
+      "id": "1bf5390f-3382-4738-bae1-caf574a51cd5",
+      "email": "superadmin@enactus.com",
+      "role": "super_admin",
+      "department": "General",
+      "title": "System Observer",
+      "is_highboard": false,
+      "metadata_role": "super_admin",
+      "banned": true
+    }
+  ],
+  "newRootSessions": 0,
+  "retainedRecruitmentOperations": 13,
+  "deploymentPerformed": false
+}

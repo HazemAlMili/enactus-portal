@@ -1,0 +1,75 @@
+{
+  "kind": "Actual TS helper/TSX handlers with mocked Auth/API/React;not browser E2E",
+  "passed": 17,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Verified Auth and current stored role for same identity allow continuation",
+      "status": "PASS"
+    },
+    {
+      "name": "No session fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Expired session fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Metadata cannot grant role fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Wrong profile UUID fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Different profile email fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Demoted Head IT fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing Auth email fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Missing backend email fails closed",
+      "status": "PASS"
+    },
+    {
+      "name": "Switched account cannot satisfy previous expected UUID/email",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend network/401 failure leaves credentials required",
+      "status": "PASS"
+    },
+    {
+      "name": "Known verified matching observer hides the input and rechecks before continuing",
+      "status": "PASS"
+    },
+    {
+      "name": "Stale UI after expiry restores password field without navigating or password fallback request",
+      "status": "PASS"
+    },
+    {
+      "name": "Stale UI after role change restores password field without navigating or password fallback request",
+      "status": "PASS"
+    },
+    {
+      "name": "Stale UI after account switch restores password field without navigating or password fallback request",
+      "status": "PASS"
+    },
+    {
+      "name": "Typed admin email without verified session cannot skip password",
+      "status": "PASS"
+    },
+    {
+      "name": "Different typed email still requires normal password authentication",
+      "status": "PASS"
+    }
+  ]
+}

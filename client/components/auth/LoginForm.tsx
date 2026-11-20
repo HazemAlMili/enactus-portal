@@ -1,8 +1,10 @@
 "use client";
 
 // Import hooks and API
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase";
+import { verifyObserverSession, type VerifiedObserverSession } from "@/lib/observerSession";
+import type { User } from "@/types";
 import { useRouter } from "next/navigation";
 import { playClick, playSuccess, playError } from "@/lib/sounds";
 import { motion } from "framer-motion";
@@ -24,7 +26,18 @@ export default function LoginForm() {
   const [passwordError, setPasswordError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [observerSession, setObserverSession] = useState<VerifiedObserverSession | null>(null);
   const router = useRouter();
+  const canContinueSession = observerSession?.email === email.trim().toLowerCase();
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+    void verifyObserverSession(supabase.auth, async () => (
+      await (await import("@/lib/api")).default.get<User>("/auth/me")
+    ).data).then(session => { if (active) setObserverSession(session); });
+    return () => { active = false; };
+  }, []);
 
   // Validate email domain
   const validateEmail = (email: string) => {
@@ -64,7 +77,7 @@ export default function LoginForm() {
 
 
     const isEmailValid = validateEmail(cleanEmail);
-    const isPasswordValid = validatePassword(cleanPassword);
+    const isPasswordValid = canContinueSession || validatePassword(cleanPassword);
 
     if (!isEmailValid || !isPasswordValid) return;
 
@@ -76,19 +89,29 @@ export default function LoginForm() {
     try {
       const supabase = createClient();
 
-      // Sign in with Supabase Auth
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password: cleanPassword,
-      });
-
-      if (authError) throw authError;
-
-      // Fetch the full profile from public.profiles via the API
-      // (which validates the Supabase JWT using the protect middleware)
-      const { data: profile } = await (
-        await import("@/lib/api")
-      ).default.get("/auth/me");
+      let profile: User;
+      if (canContinueSession && observerSession) {
+        // Recheck on submit: an expired, switched or demoted session must fail closed.
+        const verified = await verifyObserverSession(supabase.auth, async () => (
+          await (await import("@/lib/api")).default.get<User>("/auth/me")
+        ).data, { id: observerSession.id, email: cleanEmail });
+        if (!verified) {
+          setObserverSession(null);
+          setPassword("");
+          setError("Session is no longer available. Enter your password to sign in.");
+          setIsLoading(false);
+          return;
+        }
+        profile = verified.profile;
+      } else {
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: cleanPassword,
+        });
+        if (authError) throw authError;
+        const response = await (await import("@/lib/api")).default.get<User>("/auth/me");
+        profile = response.data;
+      }
 
       // Store profile in sessionStorage for dashboard layout backward-compat
       sessionStorage.setItem("user", JSON.stringify(profile));
@@ -223,7 +246,7 @@ export default function LoginForm() {
                     </div>
 
                     {/* Password Input */}
-                    {(
+                    {!canContinueSession && (
                       <div className="space-y-2">
                         <Label
                           htmlFor="password"
@@ -277,6 +300,12 @@ export default function LoginForm() {
                           </motion.p>
                         )}
                       </div>
+                    )}
+
+                    {canContinueSession && (
+                      <p role="status" className="text-primary text-xs pixel-font">
+                        VERIFIED SESSION — CONTINUE WITHOUT RE-ENTERING YOUR PASSWORD
+                      </p>
                     )}
 
                     {/* Error Message Display */}

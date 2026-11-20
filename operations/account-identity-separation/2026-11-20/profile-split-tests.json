@@ -1,0 +1,43 @@
+{
+  "engine": "PostgreSQL17",
+  "auth": "table fixture only;not Auth E2E",
+  "network": "none",
+  "productionWrites": 0,
+  "proposalSha256": "b1bc917dbd192b858919d20dc7c9e9de783393fd231f14d85cebcd050598e84c",
+  "passed": 8,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "No explicit account-operation marker means no profile/Auth/history mutation",
+      "status": "PASS"
+    },
+    {
+      "name": "Approved split preserves both UUIDs and all history/credentials, and remains idempotent",
+      "status": "PASS"
+    },
+    {
+      "name": "Another IT Head fails atomically before either profile changes",
+      "status": "PASS"
+    },
+    {
+      "name": "Pending recruitment fails atomically before either profile changes",
+      "status": "PASS"
+    },
+    {
+      "name": "Foreign marker fails atomically before either profile changes",
+      "status": "PASS"
+    },
+    {
+      "name": "Premature root activation fails atomically before either profile changes",
+      "status": "PASS"
+    },
+    {
+      "name": "Null existing department fails atomically before either profile changes",
+      "status": "PASS"
+    },
+    {
+      "name": "Changed existing role fails atomically before either profile changes",
+      "status": "PASS"
+    }
+  ]
+}

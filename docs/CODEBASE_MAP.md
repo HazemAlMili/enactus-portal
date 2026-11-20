@@ -1,5 +1,7 @@
 # Codebase map
 
+20November observer login continuation: [observerSession](../client/lib/observerSession.ts): verifyObserverSession validates Auth.getUser against protected /auth/me and the expected UUID/email/current super_admin role. [LoginForm](../client/components/auth/LoginForm.tsx) uses it for an existing same-account session and rechecks before continuing. Ordinary/first login still requires a password.
+
 2026-11-20 recovery navigation: [schema/dependency manifest](../server/migrations/manifest.json), [fresh versus incremental runbook](../server/migrations/README.md), [SQL stack test](../server/migrations/test-schema-stack.cjs). Authorization helpers: `server/src/lib/observerAuthorization.ts`, `hrRecruitmentPolicy.ts`, `departments.ts`; safe diagnostics:`errorDiagnostics.ts`. Browser presentation helpers:`client/lib/hrIdentity.ts`, `departments.ts`, `apiError.ts`. [Local recovery reports](../operations/stability-recovery/2026-11-19/BASELINE_AND_PLAN.md).
 
 Navigation baseline **2026-10-09 / `18b9ec5`**, not a new audit. Search aliases, select a row, classify actual impact, then inspect mapped source/dependencies first. Documentation links are optional question routes, not a list to load. Use AGENTS' sufficiency check before each additional file; expand for new risks/dependencies without a file-count limit. Impact hints are not exhaustive. API paths omit `/api`; family names resolve to exact routers/controllers below (no separate services).

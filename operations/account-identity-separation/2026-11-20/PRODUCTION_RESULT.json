@@ -1,0 +1,40 @@
+{
+  "at": "2026-11-20T14:09:07.856Z",
+  "mode": "OWNER_APPROVED_STAGED_OPERATION",
+  "newRootActivated": false,
+  "productionDeployment": false,
+  "stage": "completed_banned_until_release",
+  "completed": true,
+  "profiles": [
+    {
+      "id": "214bde9b-1cd0-4c2d-a706-3a192480b800",
+      "name": "Kareem Mohamed",
+      "email": "kareem.mohamed@enactus.com",
+      "role": "Head",
+      "department": "IT",
+      "position": "Member",
+      "title": "IT Head",
+      "is_highboard": true,
+      "is_test": false,
+      "responsible_departments": "{}"
+    },
+    {
+      "id": "1bf5390f-3382-4738-bae1-caf574a51cd5",
+      "name": "Super Admin",
+      "email": "superadmin@enactus.com",
+      "role": "super_admin",
+      "department": "General",
+      "position": "Member",
+      "title": "System Observer",
+      "is_highboard": false,
+      "is_test": false,
+      "responsible_departments": "{}"
+    }
+  ],
+  "existingPasswordUnchanged": true,
+  "retainedJournalCount": 13,
+  "newRootBanned": true,
+  "finishedAt": "2026-11-20T14:09:10.932Z",
+  "uuidDistinct": true,
+  "mainCodeUnchanged": true
+}

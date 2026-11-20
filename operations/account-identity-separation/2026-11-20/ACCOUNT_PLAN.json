@@ -1,0 +1,24 @@
+{
+  "project": "yhmopobdjdnzdhflqooy",
+  "existingId": "214bde9b-1cd0-4c2d-a706-3a192480b800",
+  "existingEmail": "kareem.mohamed@enactus.com",
+  "newId": "1bf5390f-3382-4738-bae1-caf574a51cd5",
+  "newEmail": "superadmin@enactus.com",
+  "existingTarget": {
+    "role": "Head",
+    "department": "IT",
+    "title": "IT Head",
+    "is_highboard": true
+  },
+  "newTarget": {
+    "name": "Super Admin",
+    "role": "super_admin",
+    "department": "General",
+    "position": "Member",
+    "title": "System Observer",
+    "is_highboard": false,
+    "is_test": false,
+    "responsible_departments": []
+  },
+  "newRootBannedUntilObserverRelease": true
+}

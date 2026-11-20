@@ -2,6 +2,8 @@
 
 ## Current local recovery — 2026-11-20
 
+Subsequent exact production account operation approved/executed20November: kareem.mohamed@enactus.com is now role Head /department IT,with existing UUID/password/history retained. Separate superadmin@enactus.com is role super_admin /department General and remains banned until release. Local Head IT permissions are the same as other department Heads;no Root grant follows email/title. The old deployed747f22a still has its known Head-IT maintenance exception until the owner publishes the branch;account separation does not change deployed code. [Operation evidence](../operations/account-identity-separation/2026-11-20/PRODUCTION_RESULT.json).
+
 Owner-approved super_admin is now observation-only for organizational data. Fresh-profile middleware rejects non-read business requests, and every business mutation controller independently rejects that role before dependencies. Existing authorized diagnostic/business reads and test partitions remain; own-password self-service remains an identity operation, with its existing verification. Avatar writes are unavailable to the observer. The historical privileged-email middleware bypass is removed.
 
 Head + IT follows ordinary Head rules and cannot access global Admin routes/controllers. Only a real super_admin can read `/admin/stats`; neither root nor Head IT can call maintenance POSTs. No replacement in-portal maintenance or leadership-provisioning role is granted. The owner provisions board/Head/Vice externally through a controlled developer/operator Auth/database workflow, outside this task's execution.
