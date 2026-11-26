@@ -62,7 +62,7 @@ describe('Owner-confirmed member-only Squad scope', () => {
   test.each([
     ['Operation Director', {}, ['pr-member']], ['Creative Director', {}, ['marketing-member']],
     ['HR', { email: 'hr-it@enactus.com' }, ['it-member', 'it-ui']],
-    ['Member', { department: 'HR', position: 'Team Leader', responsible_departments: ['PR'] }, ['hr-leader', 'pr-member']],
+    ['Member', { department: 'HR', position: 'Team Leader', responsible_departments: ['PR'] }, ['pr-member']],
     ['Member', { department: 'HR', title: 'HR Coordinator - IT', position: 'Member' }, ['it-member', 'it-ui']],
     ['Member', { department: 'IT', position: 'Member' }, []],
   ])('preserves existing %s responsibility scope (%j)', async (role, overrides, expected) => {

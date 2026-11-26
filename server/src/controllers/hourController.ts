@@ -132,8 +132,7 @@ export const getHours = async (req: Request, res: Response) => {
     const dept = currentUser.department;
 
     if (role === 'Member' && dept === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0) {
-      userIds = await getProfileIds({ department: currentUser.responsible_departments });
-      if (!userIds.includes(currentUser.id)) userIds.push(currentUser.id);
+      userIds = await getProfileIds({ department: departmentReadScope(currentUser.responsible_departments) });
     } else if (dept === 'HR' && role === 'Member') {
       if (currentUser.title?.startsWith('HR Coordinator')) {
         const coordDept = currentUser.title.split(' - ')[1];

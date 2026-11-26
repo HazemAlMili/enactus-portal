@@ -136,8 +136,7 @@ export const getUsers = async (req: Request, res: Response) => {
       currentUser?.position === 'Team Leader' &&
       currentUser?.responsible_departments?.length > 0
     ) {
-      const depts = departmentReadScope(currentUser.responsible_departments).map((d: string) => `"${d}"`).join(',');
-      query = query.or(`department.in.(${depts}),id.eq.${currentUser.id}`);
+      query = query.in('department', departmentReadScope(currentUser.responsible_departments));
     } else if (role === 'Member' && dept === 'HR' && currentUser?.title?.startsWith('HR Coordinator')) {
       const coordDept = currentUser.title.split(' - ')[1];
       if (coordDept) {
