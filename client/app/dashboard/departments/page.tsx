@@ -262,9 +262,20 @@ export default function DepartmentsPage() {
   }, [groupedTasks, selectedTask]);
 
   const displayedUserGroups = useMemo(() => {
-    const baseGroups = selectedDept === 'All'
+    let baseGroups = selectedDept === 'All'
       ? groupedUsers
       : { [selectedDept]: groupedUsers[selectedDept] || [] };
+
+    if (selectedDept === 'All' && isTeamLeader && user?.responsibleDepartments) {
+      const allowedDepts = new Set(user.responsibleDepartments.map(canonicalDepartment));
+      const scopedGroups: Record<string, User[]> = {};
+      Object.entries(baseGroups).forEach(([dept, members]) => {
+        if (allowedDepts.has(dept)) {
+          scopedGroups[dept] = members;
+        }
+      });
+      baseGroups = scopedGroups;
+    }
 
     if (selectedTeam === 'All') return baseGroups;
 
@@ -273,12 +284,23 @@ export default function DepartmentsPage() {
       filtered[dept] = members.filter(m => m.team === selectedTeam);
     });
     return filtered;
-  }, [selectedDept, groupedUsers, selectedTeam]);
+  }, [selectedDept, groupedUsers, selectedTeam, isTeamLeader, user?.responsibleDepartments]);
 
   const displayedTaskGroups = useMemo(() => {
-    const baseGroups = selectedDept === 'All'
+    let baseGroups = selectedDept === 'All'
       ? groupedTasks
       : { [selectedDept]: groupedTasks[selectedDept] || [] };
+
+    if (selectedDept === 'All' && isTeamLeader && user?.responsibleDepartments) {
+      const allowedDepts = new Set(user.responsibleDepartments.map(canonicalDepartment));
+      const scopedGroups: Record<string, Task[]> = {};
+      Object.entries(baseGroups).forEach(([dept, tasks]) => {
+        if (allowedDepts.has(dept)) {
+          scopedGroups[dept] = tasks;
+        }
+      });
+      baseGroups = scopedGroups;
+    }
 
     if (selectedTeam === 'All') return baseGroups;
 
@@ -288,7 +310,7 @@ export default function DepartmentsPage() {
         filtered[dept] = tasks.filter(t => t.team === selectedTeam);
     });
     return filtered;
-  }, [selectedDept, groupedTasks, selectedTeam]);
+  }, [selectedDept, groupedTasks, selectedTeam, isTeamLeader, user?.responsibleDepartments]);
 
   // Total mission count for the CURRENTLY FILTERED view
   const displayedMissionCount = useMemo(() => {
