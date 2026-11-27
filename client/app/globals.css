@@ -45,29 +45,66 @@
     @apply border-border;
   }
 
+  /* Golden #FFBF10 Text Selection */
+  ::selection {
+    background-color: #FFBF10 !important;
+    color: #050914 !important;
+    text-shadow: none !important;
+  }
+
+  ::-moz-selection {
+    background-color: #FFBF10 !important;
+    color: #050914 !important;
+    text-shadow: none !important;
+  }
+
+  /* Cosmic Dark Browser Autofill Styling */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px #08122c inset !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    caret-color: #FFBF10 !important;
+    border-color: rgba(255, 191, 16, 0.45) !important;
+    transition: background-color 5000s ease-in-out 0s !important;
+  }
+
+  html,
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-inter), 'Inter', sans-serif;
+    font-family: var(--font-orbitron), var(--font-arabic), var(--font-inter), 'Orbitron', sans-serif;
     /* Add subtle grid pattern */
     background-image: radial-gradient(rgba(157, 0, 255, 0.1) 1px, transparent 1px);
     background-size: 30px 30px;
   }
 
+  /* Enforce Orbitron across all headings, inputs, and buttons */
   h1,
   h2,
   h3,
   h4,
+  h5,
+  h6,
   .pixel-font {
-    font-family: var(--font-pixel), 'Press Start 2P', monospace, cursive;
+    font-family: var(--font-orbitron), var(--font-arabic), var(--font-inter), 'Orbitron', sans-serif;
     text-transform: uppercase;
-    line-height: 1.5;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
   }
 
-  /* 📱 Responsive pixel font sizing for better mobile readability */
+  input,
+  button,
+  select,
+  textarea {
+    font-family: var(--font-orbitron), var(--font-arabic), var(--font-inter), 'Orbitron', sans-serif;
+  }
+
+  /* 📱 Responsive font sizing for mobile */
   @media (max-width: 640px) {
     .pixel-font {
-      line-height: 1.6;
-      letter-spacing: -0.02em;
+      line-height: 1.5;
+      letter-spacing: 0.04em;
     }
   }
 }

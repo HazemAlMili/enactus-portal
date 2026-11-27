@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Press_Start_2P } from "next/font/google";
+import { Inter, Press_Start_2P, Orbitron, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import CloudBackground from "@/components/layout/CloudBackground";
 import { NotificationProvider } from "@/components/ui/notification";
@@ -21,6 +21,24 @@ const pressStart2P = Press_Start_2P({
   preload: true,
 });
 
+// Load Orbitron for cosmic space typography (all weights)
+const orbitron = Orbitron({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  display: "swap",
+  variable: "--font-orbitron",
+  preload: true,
+});
+
+// Arabic fallback font
+const ibmPlexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-arabic",
+  preload: true,
+});
+
 export const metadata: Metadata = {
   title: "Enactus Portal",
   description: "Enactus Chapter Management System",
@@ -34,7 +52,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${inter.variable} ${pressStart2P.variable} ${inter.className}`}
+        className={`${orbitron.variable} ${ibmPlexArabic.variable} ${inter.variable} ${pressStart2P.variable} ${orbitron.className}`}
       >
         <NotificationProvider>
           <CloudBackground />

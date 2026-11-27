@@ -2,13 +2,18 @@
 "use client";
 import { useEffect, useState } from "react";
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 
 interface Cloud { id: number; top: number; left: number; scale: number; opacity: number; duration: number; delay: number }
 
 export default function CloudBackground() {
+  const pathname = usePathname();
   const [clouds, setClouds] = useState<Cloud[]>([]);
 
   useEffect(() => {
+    // If on login/root page, SpaceBackground handles the cosmic background
+    if (pathname === '/') return;
+
     const frame = requestAnimationFrame(() => {
     // Generate random cloud data on the client side
     const cloudCount = 10;
@@ -30,7 +35,10 @@ export default function CloudBackground() {
     setClouds(generatedClouds);
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [pathname]);
+
+  // Don't render clouds on the root login page
+  if (pathname === '/') return null;
 
   return (
     <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">

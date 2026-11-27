@@ -19,7 +19,23 @@ const config = {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['var(--font-orbitron)', 'var(--font-arabic)', 'var(--font-inter)', 'sans-serif'],
+        orbitron: ['var(--font-orbitron)', 'sans-serif'],
+        arabic: ['var(--font-arabic)', 'sans-serif'],
+        mono: ['var(--font-orbitron)', 'monospace'],
+        pixel: ['var(--font-orbitron)', 'monospace'],
+      },
       colors: {
+        space: {
+          obsidian: '#02040A',
+          dark: '#030610',
+          deep: '#070F26',
+          navy: '#0F1E4A',
+          royal: '#152C6E',
+          yellow: '#FFBF10',
+          accent: '#FFD700',
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
