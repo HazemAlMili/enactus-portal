@@ -198,3 +198,29 @@
     height: 6px;
   }
 }
+
+/* Route-Scoped Cosmic Space Scrollbar (Overview only) */
+.cosmic-scrollbar::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.cosmic-scrollbar::-webkit-scrollbar-track {
+  background: #02040a;
+  border-left: 1px solid rgba(255, 191, 16, 0.14);
+}
+
+.cosmic-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 191, 16, 0.35);
+  border: 2px solid #02040a;
+  border-radius: 9999px;
+}
+
+.cosmic-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #ffbf10;
+  border-color: #02040a;
+}
+
+.cosmic-scrollbar::-webkit-scrollbar-corner {
+  background: #02040a;
+}

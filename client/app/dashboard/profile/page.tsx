@@ -12,6 +12,7 @@ import api from '@/lib/api';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 import { hrDesignation, hrResponsibilities } from '@/lib/hrIdentity';
 import { canonicalDepartment } from '@/lib/departments';
+import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -54,7 +55,7 @@ export default function ProfilePage() {
         setProfile(res.data);
         setError(null);
       } catch (caught) {
-      const err = apiError(caught);
+        const err = apiError(caught);
         console.error("❌ Failed to fetch profile:", err);
         const errorMessage = err.response?.data?.message || err.message || 'Failed to load profile';
         setError(errorMessage);
@@ -69,15 +70,14 @@ export default function ProfilePage() {
     fetchProfile();
   }, [router]);
 
-
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     // Limit to 4MB to reflect reasonable Base64 payload for MongoDB (16MB doc limit)
-    if (file.size > 4 * 1024 * 1024) { 
-        showMessage('error', 'Image too large. Max 4MB.');
-        return;
+    if (file.size > 4 * 1024 * 1024) {
+      showMessage('error', 'Image too large. Max 4MB.');
+      return;
     }
 
     setUploading(true);
@@ -86,23 +86,23 @@ export default function ProfilePage() {
       try {
         const base64 = reader.result as string;
         console.log('📤 Uploading avatar, size:', base64.length, 'chars');
-        
+
         const res = await api.put('/users/avatar', { avatar: base64 });
         console.log('✅ Avatar uploaded successfully');
-        
+
         setProfile(res.data);
-        
+
         // Update sessionStorage with new avatar
         const storedUser = JSON.parse(sessionStorage.getItem('user') || '{}');
         storedUser.avatar = res.data.avatar;
         sessionStorage.setItem('user', JSON.stringify(storedUser));
-        
+
         showMessage('success', 'Avatar updated successfully!');
       } catch (caught) {
-      const err = apiError(caught);
+        const err = apiError(caught);
         console.error("❌ Upload failed:", err);
         console.error("Error response:", err.response?.data);
-        
+
         const errorMsg = err.response?.data?.message || err.message || 'Upload failed';
         showMessage('error', `Upload failed: ${errorMsg}`);
       } finally {
@@ -119,20 +119,20 @@ export default function ProfilePage() {
 
   const handleDeleteAvatar = async () => {
     setShowDeleteConfirm(false); // Close confirmation dialog
-    
+
     setUploading(true);
     try {
       // Send null avatar to delete it
       const res = await api.put('/users/avatar', { avatar: null });
       console.log('✅ Avatar deleted successfully');
-      
+
       setProfile(res.data);
-      
+
       // Update sessionStorage
       const storedUser = JSON.parse(sessionStorage.getItem('user') || '{}');
       storedUser.avatar = null;
-     sessionStorage.setItem('user', JSON.stringify(storedUser));
-      
+      sessionStorage.setItem('user', JSON.stringify(storedUser));
+
       showMessage('success', 'Avatar deleted successfully!');
     } catch (caught) {
       const err = apiError(caught);
@@ -145,45 +145,50 @@ export default function ProfilePage() {
   };
 
   if (loading) {
-      return (
-          <div className="flex h-[80vh] items-center justify-center">
-              <div className="text-secondary pixel-font animate-pulse">LOADING IDENTITY RECORD...</div>
-          </div>
-      );
+    return (
+      <div className="flex h-[80vh] items-center justify-center">
+        <div className="font-orbitron text-xs sm:text-sm tracking-[0.22em] text-[#FFBF10] uppercase animate-pulse">
+          LOADING IDENTITY RECORD...
+        </div>
+      </div>
+    );
   }
 
   // Show error state instead of blank screen!
   if (error || !profile) {
     return (
-      <div className="flex h-[80vh] items-center justify-center">
-        <Card className="bg-card border-2 border-destructive pixel-corners max-w-md">
-          <CardHeader>
-            <CardTitle className="text-destructive pixel-font">ERROR: ACCESS DENIED</CardTitle>
+      <div className="flex h-[80vh] items-center justify-center p-4">
+        <Card className="relative backdrop-blur-2xl bg-[#0B1638]/85 border border-red-500/45 shadow-[0_0_45px_rgba(239,68,68,0.2)] rounded-2xl max-w-md w-full overflow-hidden py-0">
+          <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-red-400/70 to-transparent pointer-events-none" />
+          <CardHeader className="pt-6 pb-3 border-b border-red-500/20">
+            <CardTitle className="font-orbitron text-base tracking-[0.14em] text-red-400 uppercase">
+              ERROR: ACCESS DENIED
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-white/80 pixel-font text-sm">
+          <CardContent className="space-y-4 pt-5 pb-6">
+            <p className="text-slate-200 font-orbitron text-xs sm:text-sm leading-relaxed">
               {error || 'Profile data not available'}
             </p>
-            <div className="p-3 bg-destructive/10 border border-destructive/30 pixel-corners">
-              <p className="text-xs font-mono text-white/60">
+            <div className="p-3.5 bg-red-950/40 border border-red-500/30 rounded-xl space-y-1">
+              <p className="text-[11px] font-orbitron text-slate-400">
                 Debug Info:
               </p>
-              <p className="text-xs font-mono text-white/80">
+              <p className="text-xs font-orbitron text-slate-200">
                 • Token: {sessionStorage.getItem('user') ? 'Session: Present' : 'Session: Missing'}
               </p>
-              <p className="text-xs font-mono text-white/80">
+              <p className="text-xs font-orbitron text-slate-200">
                 • User Storage: {sessionStorage.getItem('user') ? 'Present' : 'Missing'}
               </p>
-              <p className="text-xs font-mono text-white/80">
+              <p className="text-xs font-orbitron text-slate-200">
                 • Profile Data: {profile ? 'Loaded' : 'Not Loaded'}
               </p>
             </div>
-            <p className="text-xs text-white/60 pixel-font">
+            <p className="text-xs text-slate-400 font-orbitron">
               Redirecting to login in 2 seconds...
             </p>
             <button
               onClick={() => router.push('/')}
-              className="w-full pixel-corners bg-primary hover:bg-primary/80 text-white px-4 py-2 pixel-font text-xs"
+              className="w-full rounded-lg bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] px-4 py-2.5 font-orbitron font-bold tracking-[0.14em] text-xs uppercase transition-all shadow-[0_0_20px_rgba(255,191,16,0.3)]"
             >
               GO TO LOGIN NOW
             </button>
@@ -201,317 +206,380 @@ export default function ProfilePage() {
   const hoursPerLevel = 10;
   const hoursEquivalent = Math.floor((profile.hoursApproved || 0) / 60);
   const rawLevel = Math.floor(hoursEquivalent / hoursPerLevel) + 1;
-  
+
   const displayLevel = isBoss ? "99+" : rawLevel;
   const levelTitle = isBoss ? "BOSS STATUS" : `CLEARANCE LEVEL ${displayLevel}`;
-  
+
   // Progress Bar: Bosses always 100%, Members calculated based on 10 Hours cycle
   const currentLevelProgress = isBoss ? 100 : (hoursEquivalent % hoursPerLevel) / hoursPerLevel * 100;
-  
+
   // Hours Display: Bosses show 100+, Members show pseudo-decimal
   const displayHours = profile.hoursApproved;
-  
-  // Dynamic Role Colors
-  const roleColor = ['Head', 'Vice Head', 'General President', 'Vice President'].includes(profile.role) ? 'text-yellow-500 border-yellow-500' : 
-                    ['Operation Director', 'Creative Director'].includes(profile.role) ? 'text-purple-500 border-purple-500' :
-                    profile.role === 'HR' ? 'text-pink-500 border-pink-500' : 'text-blue-400 border-blue-400';
+
+  // Dynamic Role Colors translated to Cosmic Palette
+  const roleColor = ['Head', 'Vice Head', 'General President', 'Vice President'].includes(profile.role)
+    ? 'text-[#FFBF10] border-[#FFBF10]/60'
+    : ['Operation Director', 'Creative Director'].includes(profile.role)
+      ? 'text-blue-300 border-blue-400/60'
+      : profile.role === 'HR'
+        ? 'text-amber-300 border-amber-400/60'
+        : 'text-blue-300 border-blue-400/50';
 
   return (
     <>
-    <div className="max-w-6xl mx-auto space-y-6 p-4 md:p-8">
-      
-      {/* Page Title */}
-      <div className="flex items-center gap-3 border-b border-primary/20 pb-4">
-        <div className="p-2 bg-primary/10 rounded pixel-corners shrink-0">
-            <User className="w-5 h-5 sm:w-6 sm:h-6 text-secondary" />
+      <div className="max-w-6xl mx-auto space-y-6 p-2 sm:p-4 md:p-6">
+
+        {/* Page Title */}
+        <div className="flex items-center gap-3.5 border-b border-[#FFBF10]/20 pb-5">
+          <div className="p-2.5 bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-xl shrink-0 shadow-[0_0_16px_rgba(255,191,16,0.15)]">
+            <User className="w-5 h-5 sm:w-6 sm:h-6 text-[#FFBF10]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-orbitron text-xl sm:text-2xl font-extrabold tracking-[0.16em] text-white uppercase drop-shadow-[0_0_18px_rgba(255,255,255,0.28)] truncate">
+              OPERATIVE PROFILE
+            </h1>
+            <p className="font-orbitron text-[10px] sm:text-xs tracking-[0.18em] text-slate-300/75 uppercase mt-1 truncate">
+              PERSONNEL FILE #{profile.id.slice(-6).toUpperCase()}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl pixel-font text-white glow-text truncate">OPERATIVE PROFILE</h1>
-            <p className="text-gray-500 font-mono text-[10px] sm:text-xs truncate">PERSONNEL FILE #{profile.id.slice(-6).toUpperCase()}</p>
-        </div>
-      </div>
 
-      {/* MAIN IDENTITY BANNER */}
-      <Card className="bg-card border-l-4 border-l-secondary border-y border-r border-primary/20 pixel-corners overflow-hidden relative shadow-lg shadow-black/50">
-           {/* Background Deco */}
-           <div className="absolute top-0 right-0 p-32 bg-secondary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
-           
-           <CardContent className="p-6 md:p-8 flex flex-col md:flex-row gap-8 items-center md:items-start text-center md:text-left z-10 relative">
-                
-                             {/* Avatar Section with Actions */}
-                 <div className="shrink-0 relative flex flex-col items-center gap-3">
-                     <input type="file" id="avatar-upload" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading || profile.role === 'super_admin'} />
-                     
-                     <div className={`w-32 h-32 bg-black/50 pixel-corners flex items-center justify-center border-2 ${roleColor} relative overflow-hidden`}>
-                          {profile.avatar ? (
-                              <Image unoptimized width={128} height={128} src={profile.avatar} alt="Avatar" className="w-full h-full object-cover" />
-                          ) : (
-                              <User className={`w-16 h-16 ${roleColor.split(' ')[0]}`} />
-                          )}
-                          {!uploading && <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/10 to-transparent h-[20%] w-full animate-scanline pointer-events-none" />}
-                          {uploading && (
-                            <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
-                              <div className="flex flex-col items-center gap-2">
-                                <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                <span className="text-xs pixel-font text-white">UPLOADING...</span>
-                              </div>
-                            </div>
-                          )}
-                     </div>
-                     
-                     <Badge className={`pixel-corners pixel-font text-[10px] px-3 py-1 bg-black border ${roleColor}`}>
-                         {hrDesignation(profile)}
-                     </Badge>
+        {/* MAIN IDENTITY BANNER */}
+        <Card className={`${COSMIC_CLASSES.card} py-0`}>
+          {/* Top Specular Edge Highlight */}
+          <div className={COSMIC_CLASSES.cardSpecular} />
+          {/* Background Atmospheric Glow */}
+          <div className="absolute top-0 right-0 p-32 bg-[#FFBF10]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
 
-                     {profile.role !== 'super_admin' && <div className="flex gap-2">
-                        <button onClick={() => document.getElementById('avatar-upload')?.click()} disabled={uploading} className="group pixel-corners bg-secondary/10 hover:bg-secondary/20 border border-secondary/30 hover:border-secondary/50 p-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed" title="Change avatar">
-                          <svg className="w-4 h-4 text-secondary group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                          </svg>
-                        </button>
-                        {profile.avatar && (
-                          <button onClick={() => setShowDeleteConfirm(true)} disabled={uploading} className="group pixel-corners bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 hover:border-red-500/50 p-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed" title="Delete avatar">
-                            <svg className="w-4 h-4 text-red-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        )}
-                     </div>
-                     }
-                 </div>
+          <CardContent className="p-6 md:p-8 flex flex-col md:flex-row gap-8 items-center md:items-start text-center md:text-left z-10 relative">
 
-                {/* Info Section */}
-                <div className="flex-1 space-y-4 w-full min-w-0">
-                     <div className="space-y-1">
-                        <h2 className="text-2xl sm:text-3xl pixel-font text-white tracking-wide uppercase break-words">{profile.name}</h2>
-                        <div className="flex flex-wrap gap-4 justify-center md:justify-start text-xs font-mono text-gray-400">
-                             <div className="flex items-center gap-1.5">
-                                <Briefcase className="w-3 h-3 text-secondary" /> 
-                                {profile.department} DEPT
-                             </div>
-                             <div className="flex items-center gap-1.5">
-                                <Mail className="w-3 h-3 text-secondary" /> 
-                                {profile.email}
-                             </div>
-                             <div className="flex items-center gap-1.5">
-                                <Shield className="w-3 h-3 text-green-400" /> 
-                                ACTIVE STATUS
-                             </div>
-                        </div>
+            {/* Avatar Section with Actions */}
+            <div className="shrink-0 relative flex flex-col items-center gap-3">
+              <input
+                type="file"
+                id="avatar-upload"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageUpload}
+                disabled={uploading || profile.role === 'super_admin'}
+              />
 
-                        {profile.department === 'HR' && profile.role === 'Member' && hrResponsibilities(profile).length > 0 && (
-                          <div className="text-xs font-mono text-secondary border border-secondary/20 bg-secondary/5 p-3 pixel-corners">
-                            {profile.title && <p className="mb-1">{profile.title}</p>}
-                            <p>RESPONSIBLE FOR: {hrResponsibilities(profile).join(', ')}</p>
-                          </div>
-                        )}
-
-                        {/* Department Quote */}
-                        <div className="mt-4 pt-4 border-t border-white/10">
-                           <p className="text-secondary/80 font-mono text-xs italic">
-                              &quot;{
-                                 {
-                                    'IT': "Building the future, pixel by pixel.",
-                                    'HR': "Human potential, unlocked.",
-                                    'PM': "Vision needs execution.",
-                                    'PR-FR': "Stories that shape the world.",
-                                    'Organization': "Order creates opportunity.",
-                                    'Marketing': "Ideas that spread, win.",
-                                    'Multi-Media': "Reality, reimagined.",
-                                    'Presentation': "Impact through expression."
-                                 }[canonicalDepartment(profile.department)] || "We make change happen."
-                              }&quot;
-                           </p>
-                        </div>
-                     </div>
-
-                     {/* HOURS Progress Section */}
-                     <div className="bg-black/20 p-4 pixel-corners border border-white/5 space-y-2">
-                         <div className="flex justify-between items-end">
-                              <span className="text-xs font-bold text-secondary pixel-font">{levelTitle}</span>
-                              <span className="text-[10px] font-mono text-gray-400">
-                                {isBoss ? "MAX LEVEL ACQUIRED" : `${formatMinutesToPseudoDecimal(displayHours || 0)} / ${Math.ceil((hoursEquivalent + 0.01)/hoursPerLevel) * hoursPerLevel} HRS`}
-                              </span>
-                         </div>
-                         <div className="h-3 w-full bg-gray-900 border border-primary/20 rounded-full overflow-hidden relative">
-                              <div 
-                                 className="h-full bg-gradient-to-r from-secondary to-blue-500 relative"
-                                 style={{ width: `${currentLevelProgress}%` }}
-                              >
-                                  <div className="absolute inset-0 bg-white/20 w-full h-full animate-pulse" />
-                              </div>
-                         </div>
-                         <p className="text-[10px] text-gray-500 font-mono text-right">
-                            {isBoss ? "BOSS STATUS ACTIVE" : `${(hoursPerLevel - (hoursEquivalent % hoursPerLevel))} HOURS UNTIL PROMOTION`}
-                         </p>
-                     </div>
-                </div>
-           </CardContent>
-      </Card>
-
-
-      {/* SECURITY ACTIONS */}
-      <Card className="bg-card border-2 border-primary/20 pixel-corners shadow-lg hover:border-secondary/40 transition-colors">
-        <CardHeader className="border-b border-primary/10">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-secondary/10 rounded pixel-corners shrink-0">
-              <Shield className="w-5 h-5 text-secondary" />
-            </div>
-            <CardTitle className="pixel-font text-white text-sm sm:text-base">SECURITY</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-6">
-          <div className="space-y-3">
-            {/* Password Row - Responsive */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 sm:p-4 bg-black/20 pixel-corners border border-primary/10 hover:border-secondary/30 transition-colors group">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-secondary/10 rounded pixel-corners group-hover:bg-secondary/20 transition-colors shrink-0">
-                  <KeyRound className="w-4 h-4 sm:w-5 sm:h-5 text-secondary" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs sm:text-sm pixel-font text-white">PASSWORD</p>
-                  <p className="text-[10px] sm:text-xs text-gray-400 font-mono truncate">Last changed: Not available</p>
-                </div>
-              </div>
-              <button
-                onClick={() => router.push('/dashboard/change-password')}
-                className="pixel-corners bg-secondary hover:bg-secondary/80 text-white px-4 py-2 pixel-font text-xs sm:text-sm transition-all hover:scale-105 active:scale-95 w-full sm:w-auto shrink-0"
-              >
-                CHANGE
-              </button>
-            </div>
-            
-            {/* Account Secured Notice - Responsive */}
-            <div className="p-3 bg-green-500/5 border border-green-500/20 pixel-corners">
-              <div className="flex items-start gap-2">
-                <Lock className="w-3 h-3 sm:w-4 sm:h-4 text-green-400 mt-0.5 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] sm:text-xs pixel-font text-green-400">ACCOUNT SECURED</p>
-                  <p className="text-[9px] sm:text-[10px] text-gray-400 font-mono mt-1 break-words">Your account is protected with encrypted credentials</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* STATS HUD - MEMBERS ONLY */}
-      {profile.role === 'Member' && (
-          <div className="grid grid-cols-1 gap-4">
-              <StatCard icon={Trophy} label="MISSIONS COMPLETED" value={profile.tasksCompleted} color="text-yellow-400" bg="bg-yellow-400/5" border="border-yellow-400/20" />
-          </div>
-      )}
-
-    </div>
-
-    {/* Custom Notification Popup Overlay */}
-    {showNotification && notification && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-        <div className="bg-card border-4 border-primary pixel-corners shadow-2xl max-w-md w-full animate-in zoom-in-95 duration-200">
-          {/* Header */}
-          <div className={`p-4 border-b-2 border-primary/20 ${
-            notification.type === 'success' ? 'bg-green-500/10' : 'bg-red-500/10'
-          }`}>
-            <h3 className="text-lg pixel-font text-white tracking-wider">
-              {notification.type === 'success' ? 'SUCCESS' : 'ERROR'}
-            </h3>
-          </div>
-
-          {/* Body */}
-          <div className="p-6">
-            <div className="flex items-start gap-4">
-              <div className={`p-3 rounded-full ${
-                notification.type === 'success' ? 'bg-green-500/20' : 'bg-red-500/20'
-              }`}>
-                {notification.type === 'success' ? (
-                  <CheckCircle className="w-8 h-8 text-green-400" />
+              <div className={`w-32 h-32 bg-[#02040A]/85 rounded-2xl flex items-center justify-center border-2 ${roleColor} relative overflow-hidden shadow-[0_0_24px_rgba(255,191,16,0.16)]`}>
+                {profile.avatar ? (
+                  <Image unoptimized width={128} height={128} src={profile.avatar} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
-                  <AlertCircle className="w-8 h-8 text-red-400" />
+                  <User className={`w-16 h-16 ${roleColor.split(' ')[0]}`} />
+                )}
+                {uploading && (
+                  <div className="absolute inset-0 bg-[#02040A]/85 flex items-center justify-center">
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-6 h-6 border-2 border-[#FFBF10]/30 border-t-[#FFBF10] rounded-full animate-spin" />
+                      <span className="text-[10px] font-orbitron tracking-[0.14em] text-white uppercase">UPLOADING...</span>
+                    </div>
+                  </div>
                 )}
               </div>
-              <div className="flex-1 pt-2">
-                <p className={`text-base pixel-font ${
-                  notification.type === 'success' ? 'text-green-400' : 'text-red-400'
+
+              <Badge className={`rounded-full font-orbitron text-[10px] font-bold tracking-[0.14em] px-3.5 py-1 bg-[#02040A]/85 border ${roleColor} uppercase`}>
+                {hrDesignation(profile)}
+              </Badge>
+
+              {profile.role !== 'super_admin' && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => document.getElementById('avatar-upload')?.click()}
+                    disabled={uploading}
+                    className="group rounded-lg bg-[#FFBF10]/10 hover:bg-[#FFBF10]/20 border border-[#FFBF10]/35 hover:border-[#FFBF10]/65 p-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-1 focus-visible:ring-[#FFBF10] focus-visible:outline-none"
+                    title="Change avatar"
+                  >
+                    <svg className="w-4 h-4 text-[#FFBF10] group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                  </button>
+                  {profile.avatar && (
+                    <button
+                      onClick={() => setShowDeleteConfirm(true)}
+                      disabled={uploading}
+                      className="group rounded-lg bg-red-950/50 hover:bg-red-900/65 border border-red-500/40 hover:border-red-400/70 p-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-1 focus-visible:ring-red-400 focus-visible:outline-none"
+                      title="Delete avatar"
+                    >
+                      <svg className="w-4 h-4 text-red-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Info Section */}
+            <div className="flex-1 space-y-5 w-full min-w-0">
+              <div className="space-y-2.5">
+                <h2 className="font-orbitron text-2xl sm:text-3xl font-extrabold text-white tracking-[0.1em] uppercase break-words drop-shadow-[0_0_20px_rgba(255,255,255,0.25)]">
+                  {profile.name}
+                </h2>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center md:justify-start text-xs font-orbitron text-slate-300">
+                  <div className="flex items-center gap-1.5">
+                    <Briefcase className="w-3.5 h-3.5 text-[#FFBF10] shrink-0" />
+                    <span>{profile.department} DEPT</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Mail className="w-3.5 h-3.5 text-[#FFBF10] shrink-0" />
+                    <span className="break-all">{profile.email}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-emerald-300">
+                    <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>ACTIVE STATUS</span>
+                  </div>
+                </div>
+
+                {profile.department === 'HR' && profile.role === 'Member' && hrResponsibilities(profile).length > 0 && (
+                  <div className="text-xs font-orbitron text-[#FFBF10] border border-[#FFBF10]/30 bg-[#FFBF10]/5 p-3 rounded-xl mt-2">
+                    {profile.title && <p className="mb-1">{profile.title}</p>}
+                    <p>RESPONSIBLE FOR: {hrResponsibilities(profile).join(', ')}</p>
+                  </div>
+                )}
+
+                {/* Department Quote */}
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <p className="text-[#FFBF10]/85 font-orbitron text-xs tracking-[0.08em] italic">
+                    &quot;{
+                      {
+                        'IT': "Building the future, pixel by pixel.",
+                        'HR': "Human potential, unlocked.",
+                        'PM': "Vision needs execution.",
+                        'PR-FR': "Stories that shape the world.",
+                        'Organization': "Order creates opportunity.",
+                        'Marketing': "Ideas that spread, win.",
+                        'Multi-Media': "Reality, reimagined.",
+                        'Presentation': "Impact through expression."
+                      }[canonicalDepartment(profile.department)] || "We make change happen."
+                    }&quot;
+                  </p>
+                </div>
+              </div>
+
+              {/* HOURS Progress Section */}
+              <div className="bg-[#02040A]/65 p-4 sm:p-5 rounded-xl border border-white/10 space-y-2.5 shadow-[inset_0_1px_4px_rgba(0,0,0,0.6)]">
+                <div className="flex justify-between items-end gap-2">
+                  <span className="text-xs sm:text-sm font-bold text-[#FFBF10] font-orbitron tracking-[0.14em] uppercase">
+                    {levelTitle}
+                  </span>
+                  <span className="text-[10px] sm:text-xs font-orbitron text-slate-300 tracking-[0.1em]">
+                    {isBoss ? "MAX LEVEL ACQUIRED" : `${formatMinutesToPseudoDecimal(displayHours || 0)} / ${Math.ceil((hoursEquivalent + 0.01) / hoursPerLevel) * hoursPerLevel} HRS`}
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={Math.round(currentLevelProgress)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={levelTitle}
+                  className={COSMIC_CLASSES.progressTrack}
+                >
+                  <div
+                    className={COSMIC_CLASSES.progressFill}
+                    style={{ width: `${currentLevelProgress}%` }}
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/30 to-transparent rounded-full" />
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-400 font-orbitron tracking-[0.12em] text-right uppercase">
+                  {isBoss ? "BOSS STATUS ACTIVE" : `${(hoursPerLevel - (hoursEquivalent % hoursPerLevel))} HOURS UNTIL PROMOTION`}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* SECURITY ACTIONS */}
+        <Card className={`${COSMIC_CLASSES.card} py-0`}>
+          <div className={COSMIC_CLASSES.cardSpecular} />
+          <CardHeader className="border-b border-white/10 pt-5 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-xl shrink-0">
+                <Shield className="w-5 h-5 text-[#FFBF10]" />
+              </div>
+              <CardTitle className="font-orbitron font-extrabold tracking-[0.16em] text-white text-sm sm:text-base uppercase">
+                SECURITY
+              </CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="p-4 sm:p-6">
+            <div className="space-y-3">
+              {/* Password Row - Responsive */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 sm:p-4 bg-[#02040A]/65 rounded-xl border border-white/10 hover:border-[#FFBF10]/35 transition-colors group">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-[#FFBF10]/10 border border-[#FFBF10]/25 rounded-lg group-hover:bg-[#FFBF10]/20 transition-colors shrink-0">
+                    <KeyRound className="w-4 h-4 sm:w-5 sm:h-5 text-[#FFBF10]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-sm font-orbitron font-bold tracking-[0.12em] text-white uppercase">
+                      PASSWORD
+                    </p>
+                    <p className="text-[10px] sm:text-xs text-slate-400 font-orbitron mt-0.5 truncate">
+                      Last changed: Not available
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => router.push('/dashboard/change-password')}
+                  className="rounded-lg bg-[#FFBF10] hover:bg-[#FFD043] active:scale-[0.99] text-[#02040A] px-5 py-2.5 font-orbitron font-extrabold tracking-[0.14em] text-xs uppercase transition-all shadow-[0_0_20px_rgba(255,191,16,0.3)] hover:shadow-[0_0_28px_rgba(255,191,16,0.5)] w-full sm:w-auto shrink-0 focus-visible:ring-2 focus-visible:ring-[#FFBF10]"
+                >
+                  CHANGE
+                </button>
+              </div>
+
+              {/* Account Secured Notice - Responsive */}
+              <div className="p-3.5 bg-emerald-950/35 border border-emerald-500/35 rounded-xl">
+                <div className="flex items-start gap-2.5">
+                  <Lock className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] sm:text-xs font-orbitron font-bold tracking-[0.14em] text-emerald-300 uppercase">
+                      ACCOUNT SECURED
+                    </p>
+                    <p className="text-[10px] sm:text-xs text-slate-300/80 font-orbitron mt-1 break-words">
+                      Your account is protected with encrypted credentials
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* STATS HUD - MEMBERS ONLY */}
+        {profile.role === 'Member' && (
+          <div className="grid grid-cols-1 gap-4">
+            <StatCard
+              icon={Trophy}
+              label="MISSIONS COMPLETED"
+              value={profile.tasksCompleted}
+            />
+          </div>
+        )}
+
+      </div>
+
+      {/* Custom Notification Popup Overlay */}
+      {showNotification && notification && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className={`relative backdrop-blur-2xl bg-[#0B1638]/95 border rounded-2xl shadow-[0_0_55px_rgba(2,4,10,0.95)] max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200 ${
+            notification.type === 'success' ? 'border-emerald-400/50' : 'border-red-500/50'
+          }`}>
+            <div className={`absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent ${
+              notification.type === 'success' ? 'via-emerald-400/70' : 'via-red-400/70'
+            } to-transparent pointer-events-none`} />
+
+            {/* Header */}
+            <div className={`p-4 border-b border-white/10 ${
+              notification.type === 'success' ? 'bg-emerald-500/10' : 'bg-red-500/10'
+            }`}>
+              <h3 className="text-base sm:text-lg font-orbitron font-bold text-white tracking-[0.16em] uppercase">
+                {notification.type === 'success' ? 'SUCCESS' : 'ERROR'}
+              </h3>
+            </div>
+
+            {/* Body */}
+            <div className="p-6">
+              <div className="flex items-start gap-4">
+                <div className={`p-3 rounded-full ${
+                  notification.type === 'success' ? 'bg-emerald-500/20' : 'bg-red-500/20'
                 }`}>
-                  {notification.text}
-                </p>
+                  {notification.type === 'success' ? (
+                    <CheckCircle className="w-7 h-7 text-emerald-400" />
+                  ) : (
+                    <AlertCircle className="w-7 h-7 text-red-400" />
+                  )}
+                </div>
+                <div className="flex-1 pt-1.5">
+                  <p className={`text-sm font-orbitron tracking-[0.06em] ${
+                    notification.type === 'success' ? 'text-emerald-300' : 'text-red-300'
+                  }`}>
+                    {notification.text}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* Footer */}
-          <div className="p-4 border-t-2 border-primary/20 flex justify-end">
-            <button
-              onClick={() => setShowNotification(false)}
-              className="pixel-corners bg-secondary hover:bg-secondary/80 text-white px-6 py-2 pixel-font text-sm transition-all hover:scale-105 active:scale-95"
-            >
-              OK
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
-
-    {/* Delete Confirmation Dialog */}
-    {showDeleteConfirm && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-        <div className="bg-card border-4 border-red-500 pixel-corners shadow-2xl max-w-md w-full animate-in zoom-in-95 duration-200">
-          {/* Header */}
-          <div className="p-4 border-b-2 border-red-500/20 bg-red-500/10">
-            <h3 className="text-lg pixel-font text-white tracking-wider">⚠️  CONFIRM DELETE</h3>
-          </div>
-
-          {/* Body */}
-          <div className="p-6">
-            <div className="flex items-start gap-4">
-              <div className="p-3 rounded-full bg-red-500/20">
-                <AlertCircle className="w-8 h-8 text-red-400" />
-              </div>
-              <div className="flex-1 pt-2">
-                <p className="text-base pixel-font text-red-400">
-                  Are you sure you want to delete your avatar?
-                </p>
-                <p className="text-sm text-gray-400 mt-2 font-mono">
-                  This action cannot be undone.
-                </p>
-              </div>
+            {/* Footer */}
+            <div className="p-4 border-t border-white/10 flex justify-end">
+              <button
+                onClick={() => setShowNotification(false)}
+                className="rounded-lg bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] px-6 py-2 font-orbitron font-bold tracking-[0.14em] text-xs uppercase transition-all shadow-[0_0_18px_rgba(255,191,16,0.3)]"
+              >
+                OK
+              </button>
             </div>
           </div>
+        </div>
+      )}
 
-          {/* Footer */}
-          <div className="p-4 border-t-2 border-red-500/20 flex justify-end gap-3">
-            <button
-              onClick={() => setShowDeleteConfirm(false)}
-              className="pixel-corners bg-gray-500/10 hover:bg-gray-500/20 border border-gray-500/30 hover:border-gray-500/50 text-white px-6 py-2 pixel-font text-sm transition-all hover:scale-105 active:scale-95"
-            >
-              CANCEL
-            </button>
-            <button
-              onClick={handleDeleteAvatar}
-              className="pixel-corners bg-red-500 hover:bg-red-600 text-white px-6 py-2 pixel-font text-sm transition-all hover:scale-105 active:scale-95"
-            >
-              DELETE
-            </button>
+      {/* Delete Confirmation Dialog */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="relative backdrop-blur-2xl bg-[#0B1638]/95 border border-red-500/50 rounded-2xl shadow-[0_0_55px_rgba(239,68,68,0.25)] max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-red-400/70 to-transparent pointer-events-none" />
+
+            {/* Header */}
+            <div className="p-4 border-b border-red-500/20 bg-red-500/10">
+              <h3 className="text-base sm:text-lg font-orbitron font-bold text-white tracking-[0.14em] uppercase">
+                ⚠️ CONFIRM DELETE
+              </h3>
+            </div>
+
+            {/* Body */}
+            <div className="p-6">
+              <div className="flex items-start gap-4">
+                <div className="p-3 rounded-full bg-red-500/20">
+                  <AlertCircle className="w-7 h-7 text-red-400" />
+                </div>
+                <div className="flex-1 pt-1">
+                  <p className="text-sm font-orbitron text-red-300 leading-relaxed">
+                    Are you sure you want to delete your avatar?
+                  </p>
+                  <p className="text-xs text-slate-400 mt-2 font-orbitron">
+                    This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-red-500/20 flex justify-end gap-3">
+              <button
+                onClick={() => setShowDeleteConfirm(false)}
+                className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/20 text-slate-200 px-5 py-2 font-orbitron font-bold tracking-[0.12em] text-xs uppercase transition-all"
+              >
+                CANCEL
+              </button>
+              <button
+                onClick={handleDeleteAvatar}
+                className="rounded-lg bg-red-600 hover:bg-red-500 text-white px-5 py-2 font-orbitron font-bold tracking-[0.12em] text-xs uppercase transition-all shadow-[0_0_18px_rgba(239,68,68,0.3)]"
+              >
+                DELETE
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    )}
-  </>
+      )}
+    </>
   );
 }
 
-function StatCard({ icon: Icon, label, value, color, bg, border }: { icon: LucideIcon, label: string, value: string | number, color: string, bg: string, border: string }) {
-    return (
-        <Card className={`border ${border} ${bg} pixel-corners transition-all hover:scale-[1.02] cursor-default`}>
-            <CardContent className="p-4 flex flex-col items-center text-center gap-2">
-                <div className={`p-2 rounded-full bg-black/20 ${color}`}>
-                   <Icon className="w-5 h-5" />
-                </div>
-                <div>
-                    <div className="text-2xl pixel-font text-white">{value}</div>
-                    <div className="text-[9px] font-bold text-gray-400 tracking-widest uppercase mt-1">{label}</div>
-                </div>
-            </CardContent>
-        </Card>
-    );
+function StatCard({ icon: Icon, label, value }: { icon: LucideIcon, label: string, value: string | number }) {
+  return (
+    <Card className={`${COSMIC_CLASSES.card} py-0 cursor-default hover:border-[#FFBF10]/55 transition-colors`}>
+      <div className={COSMIC_CLASSES.cardSpecular} />
+      <CardContent className="p-5 flex flex-col items-center text-center gap-2.5">
+        <div className="p-2.5 rounded-full bg-[#FFBF10]/10 border border-[#FFBF10]/30 text-[#FFBF10]">
+          <Icon className="w-5 h-5" />
+        </div>
+        <div>
+          <div className="text-2xl font-orbitron font-extrabold text-white tracking-[0.1em]">{value}</div>
+          <div className="text-[10px] font-orbitron font-bold text-slate-300/80 tracking-[0.18em] uppercase mt-1">{label}</div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }

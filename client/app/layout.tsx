@@ -50,9 +50,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body
         className={`${orbitron.variable} ${ibmPlexArabic.variable} ${inter.variable} ${pressStart2P.variable} ${orbitron.className}`}
+        suppressHydrationWarning
       >
         <NotificationProvider>
           <CloudBackground />

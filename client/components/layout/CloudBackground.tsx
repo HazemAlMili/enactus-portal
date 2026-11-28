@@ -9,10 +9,12 @@ interface Cloud { id: number; top: number; left: number; scale: number; opacity:
 export default function CloudBackground() {
   const pathname = usePathname();
   const [clouds, setClouds] = useState<Cloud[]>([]);
+  // Cosmic Space routes use SpaceBackground instead of pixel-art clouds
+  const isCosmicRoute = pathname === '/' || pathname === '/dashboard' || pathname === '/dashboard/tasks' || pathname === '/dashboard/profile' || pathname === '/dashboard/change-password' || pathname === '/dashboard/leaderboard';
 
   useEffect(() => {
-    // If on login/root page, SpaceBackground handles the cosmic background
-    if (pathname === '/') return;
+    // If on cosmic routes, SpaceBackground handles the space environment
+    if (isCosmicRoute) return;
 
     const frame = requestAnimationFrame(() => {
     // Generate random cloud data on the client side
@@ -35,10 +37,10 @@ export default function CloudBackground() {
     setClouds(generatedClouds);
     });
     return () => cancelAnimationFrame(frame);
-  }, [pathname]);
+  }, [isCosmicRoute]);
 
-  // Don't render clouds on the root login page
-  if (pathname === '/') return null;
+  // Don't render clouds on cosmic routes (Login & Overview)
+  if (isCosmicRoute) return null;
 
   return (
     <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
