@@ -1,27 +1,42 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Building } from "lucide-react";
+import { COSMIC_CLASSES } from "@/lib/cosmicTheme";
 
 /**
- * Departments Loading Skeleton - Shows instantly for Speed Index < 1s
+ * Departments Loading Skeleton - Cosmic Space Design System
  */
 export default function DepartmentsLoading() {
-  // Simulate 3 departments with 4 members each
   const departments = ['IT', 'HR', 'PM'];
   const membersPerDept = 4;
 
   return (
-    <div className="space-y-8 w-full max-w-full overflow-hidden">
+    <div className="space-y-8 w-full max-w-full overflow-hidden p-1">
       {/* Header Skeleton */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-card p-6 border-b-4 border-b-primary pixel-corners">
-        <div className="min-w-0">
-          <h2 className="text-2xl md:text-3xl text-white pixel-font text-glow">GUILD HALL</h2>
-          <p className="text-gray-400 font-mono text-xs mt-2">VIEW ACTIVE AGENTS AND STATS</p>
+      <div className={`${COSMIC_CLASSES.card} flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-5 sm:p-6`}>
+        <div className={COSMIC_CLASSES.cardSpecular} />
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="p-2.5 bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-xl shrink-0">
+            <Building className="w-5 h-5 sm:w-6 sm:h-6 text-[#FFBF10]" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-orbitron text-xl sm:text-2xl md:text-3xl font-extrabold tracking-[0.16em] text-white uppercase">
+              GUILD HALL
+            </h2>
+            <p className="font-orbitron text-[10px] sm:text-xs tracking-[0.14em] text-[#FFBF10]/80 uppercase mt-1">
+              VIEW ACTIVE AGENTS AND DEPARTMENT MISSIONS
+            </p>
+          </div>
         </div>
-        
+
         {/* Dropdown Skeleton */}
-        <div className="w-full md:w-48 shrink-0">
-          <div className="h-10 bg-background/50 border border-secondary pixel-corners animate-pulse" />
+        <div className="w-full md:w-52 shrink-0">
+          <div className="h-10 bg-[#060B19]/90 border border-[#FFBF10]/30 rounded-lg animate-pulse" />
         </div>
+      </div>
+
+      {/* Tab Switcher Skeleton */}
+      <div className="flex gap-3 px-1">
+        <div className="h-10 w-28 bg-[#0F1E4A]/80 border border-[#FFBF10]/50 rounded-lg animate-pulse" />
+        <div className="h-10 w-28 bg-[#0B1638]/60 border border-white/15 rounded-lg animate-pulse" />
       </div>
 
       {/* Departments Skeleton */}
@@ -30,32 +45,29 @@ export default function DepartmentsLoading() {
           <div key={dept} className="space-y-4">
             {/* Department Header Skeleton */}
             <div className="flex flex-wrap items-center gap-4">
-              <Badge className="bg-accent/50 text-white pixel-font pixel-corners text-lg px-4 py-1 whitespace-nowrap animate-pulse">
+              <div className={`${COSMIC_CLASSES.badgeGold} animate-pulse`}>
                 {dept} GUILD
-              </Badge>
-              <div className="h-1 bg-white/20 flex-1 pixel-corners min-w-[50px]" />
+              </div>
+              <div className="h-[1px] bg-gradient-to-r from-[#FFBF10]/40 via-blue-400/20 to-transparent flex-1 min-w-[50px]" />
             </div>
 
             {/* Members Grid Skeleton */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[...Array(membersPerDept)].map((_, idx) => (
-                <Card key={idx} className="bg-card border-2 border-white/10 pixel-corners min-w-0">
-                  <CardHeader className="pb-2">
-                    <div className="flex justify-between items-start">
-                      {/* Name Skeleton */}
-                      <div className="h-4 w-24 bg-white/20 pixel-corners animate-pulse" />
-                      {/* Role Skeleton */}
-                      <div className="h-3 w-12 bg-white/10 pixel-corners animate-pulse" />
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex justify-between items-end border-t border-white/5 pt-2 mt-1">
-                      <span className="text-xs text-secondary font-mono">HOURS:</span>
-                      {/* Hours Skeleton */}
-                      <div className="h-6 w-8 bg-primary/30 pixel-corners animate-pulse" />
-                    </div>
-                  </CardContent>
-                </Card>
+                <div
+                  key={idx}
+                  className="relative backdrop-blur-2xl bg-[#0B1638]/70 border border-[#FFBF10]/20 rounded-2xl p-5 flex items-center gap-4 overflow-hidden"
+                >
+                  <div className="w-1 h-12 bg-[#FFBF10]/30 rounded-full animate-pulse" />
+                  <div className="flex-1 space-y-2.5 min-w-0">
+                    <div className="h-4 w-32 bg-white/15 rounded-md animate-pulse" />
+                    <div className="h-3 w-20 bg-white/10 rounded-md animate-pulse" />
+                  </div>
+                  <div className="flex flex-col items-center pl-4 border-l border-white/10 min-w-[80px] gap-1.5">
+                    <span className="text-[9px] text-slate-400 font-orbitron tracking-[0.16em] uppercase">HOURS</span>
+                    <div className="h-6 w-10 bg-[#FFBF10]/20 rounded-md animate-pulse" />
+                  </div>
+                </div>
               ))}
             </div>
           </div>
@@ -64,7 +76,7 @@ export default function DepartmentsLoading() {
 
       {/* Loading message */}
       <div className="text-center">
-        <p className="text-white/40 pixel-font text-xs animate-pulse">
+        <p className="text-slate-300/60 font-orbitron text-xs tracking-[0.2em] uppercase animate-pulse">
           LOADING GUILD DATA...
         </p>
       </div>
