@@ -378,7 +378,7 @@ export default function ProfilePage() {
                   className={COSMIC_CLASSES.progressTrack}
                 >
                   <div
-                    className={COSMIC_CLASSES.progressFill}
+                    className="h-full bg-[#FFBF10] rounded-full relative transition-all duration-1000 shadow-[0_0_16px_rgba(255,191,16,0.55)]"
                     style={{ width: `${currentLevelProgress}%` }}
                   >
                     <div className="absolute inset-0 bg-gradient-to-b from-white/30 to-transparent rounded-full" />
