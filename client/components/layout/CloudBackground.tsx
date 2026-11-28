@@ -10,7 +10,7 @@ export default function CloudBackground() {
   const pathname = usePathname();
   const [clouds, setClouds] = useState<Cloud[]>([]);
   // Cosmic Space routes use SpaceBackground instead of pixel-art clouds
-  const isCosmicRoute = pathname === '/' || pathname === '/dashboard' || pathname === '/dashboard/tasks' || pathname === '/dashboard/profile' || pathname === '/dashboard/change-password' || pathname === '/dashboard/leaderboard';
+  const isCosmicRoute = pathname === '/' || pathname === '/dashboard' || pathname === '/dashboard/tasks' || pathname === '/dashboard/profile' || pathname === '/dashboard/change-password' || pathname === '/dashboard/leaderboard' || pathname === '/dashboard/hours' || pathname === '/dashboard/users';
 
   useEffect(() => {
     // If on cosmic routes, SpaceBackground handles the space environment

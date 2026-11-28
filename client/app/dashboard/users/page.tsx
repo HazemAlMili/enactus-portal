@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useNotification } from '@/components/ui/notification';
+import { playClickSound } from '@/lib/sounds';
 
 
 // Force dynamic rendering - disable Next.js caching
@@ -320,413 +321,499 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-card p-6 border-l-4 border-l-accent pixel-corners">
-        <h2 className="text-2xl text-white pixel-font text-glow">SQUAD ROSTER</h2>
-        
-        {/* Add Member Dialog (Modal) - ONLY HR can recruit */}
-        {(() => {
-          const isHR = currentUser?.role !== 'super_admin' && currentUser?.department === 'HR' &&
-                      (currentUser?.role === 'Head' || 
-                       currentUser?.role === 'Vice Head' || 
-                       currentUser?.role === 'HR' ||
-                       (currentUser?.role === 'Member' && (currentUser?.title?.startsWith('HR Coordinator') || currentUser?.position === 'Team Leader')));
-          
-          if (!isHR) return null; // Directors and other roles cannot recruit
-          
-          return (
-        <Dialog open={isOpen} onOpenChange={changeRecruitDialog}>
-          <DialogTrigger asChild>
-            <Button className="w-full md:w-auto bg-secondary text-secondary-foreground hover:bg-yellow-500 pixel-corners pixel-font">
-              <UserPlus className="mr-2 h-4 w-4" />
-              RECRUIT PLAYER
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="pixel-corners border-2 border-primary bg-card max-w-md md:max-w-2xl overflow-y-auto max-h-[95vh]">
-        <DialogHeader>
-          <DialogTitle className="pixel-font text-primary">NEW PLAYER ENTRY</DialogTitle>
-          <DialogDescription className="sr-only">Enter the new account details and its authorized department.</DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-          <div className="space-y-2 md:col-span-2">
-            <Label className="pixel-font text-xs">PLAYER NAME</Label>
-            <Input className="pixel-corners bg-background/50 border-primary h-9" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
-          </div>
-          <div className="space-y-2">
-            <Label className="pixel-font text-xs">EMAIL</Label>
-            <div className="flex items-center h-9">
-              <Input 
-                placeholder="USERNAME"
-                className="pixel-corners bg-background/50 border-primary h-9 rounded-r-none border-r-0 flex-1" 
-                value={formData.email} 
-                onChange={e => setFormData({...formData, email: e.target.value.split('@')[0]})} 
-              />
-              <div className="h-9 px-3 bg-primary/20 border-2 border-primary border-l-0 flex items-center justify-center pixel-corners rounded-l-none text-[15px] font-mono text-primary font-bold">
-                @enactus.com
-              </div>
+    <div className="relative min-h-full space-y-6 pb-12">
+      {/* Top Header Card — Cosmic Glassmorphic */}
+      <div className="relative rounded-2xl bg-[#0B132B]/80 backdrop-blur-xl border border-[#FFBF10]/30 shadow-[0_0_45px_rgba(255,191,16,0.12)] p-6 z-10 overflow-hidden">
+        {/* Specular Top Edge Highlight */}
+        <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FFBF10]/60 to-transparent pointer-events-none" />
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#FFBF10] animate-pulse" />
+              <span className="text-[11px] font-orbitron font-semibold uppercase tracking-[0.2em] text-[#FFBF10]">
+                ENACTUS PORTAL // SQUAD ROSTER
+              </span>
             </div>
-          </div>
-          <div className="space-y-2">
-            <Label className="pixel-font text-xs">PASSWORD</Label>
-            <Input className="pixel-corners bg-background/50 border-primary h-9" type="password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
-          </div>
-          
-          <div className="space-y-2">
-            <Label className="pixel-font text-xs">CLASS (ROLE)</Label>
-            <Select 
-                onValueChange={v => setFormData({...formData, role: v, position: 'Member', hrDesignation: 'Member', hrResponsibility: '', title: '', responsibleDepartments: []})}
-                defaultValue={formData.role}
-                disabled={ordinaryRecruiter}
-            >
-              <SelectTrigger className="pixel-corners border-primary bg-background/50 h-9"><SelectValue /></SelectTrigger>
-              <SelectContent className="pixel-corners border-primary bg-card">
-                <SelectItem value="Member">Member</SelectItem>
-                {!ordinaryRecruiter && (
-                    <>
-                        <SelectItem value="Vice Head">Vice Head</SelectItem>
-                        <SelectItem value="Head">Head</SelectItem>
-                        <SelectItem value="HR">HR</SelectItem>
-                        {currentUser?.role === 'super_admin' && ['General President', 'Vice President', 'Operation Director', 'Creative Director'].map(role => <SelectItem key={role} value={role}>{role}</SelectItem>)}
-                    </>
-                )}
-              </SelectContent>
-            </Select>
+            <h1 className="text-xl md:text-2xl font-orbitron font-bold text-white tracking-[0.16em] uppercase mt-1 drop-shadow-[0_0_20px_rgba(255,255,255,0.25)]">
+              SQUAD ROSTER
+            </h1>
+            <p className="text-xs text-slate-300 mt-1 font-normal tracking-wide">
+              View, search, and monitor chapter squad members across departments and guilds.
+            </p>
           </div>
 
-          <div className="space-y-2">
-            <Label className="pixel-font text-xs">DEPARTMENT</Label>
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Member Count Pill */}
+            <div className="px-3.5 py-1.5 rounded-full bg-[#060B19]/80 border border-[#FFBF10]/30 text-[#FFBF10] text-[11px] font-orbitron font-semibold tracking-wider flex items-center gap-2 shadow-[0_0_15px_rgba(255,191,16,0.15)]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span>{filteredUsers.length} MEMBERS</span>
+            </div>
+
+            {/* Add Member Dialog (Modal) - ONLY HR can recruit */}
+            {(() => {
+              const isHR = currentUser?.role !== 'super_admin' && currentUser?.department === 'HR' &&
+                          (currentUser?.role === 'Head' || 
+                           currentUser?.role === 'Vice Head' || 
+                           currentUser?.role === 'HR' ||
+                           (currentUser?.role === 'Member' && (currentUser?.title?.startsWith('HR Coordinator') || currentUser?.position === 'Team Leader')));
+              
+              if (!isHR) return null; // Directors and other roles cannot recruit
+              
+              return (
+                <Dialog open={isOpen} onOpenChange={changeRecruitDialog}>
+                  <DialogTrigger asChild>
+                    <Button 
+                      onClick={() => playClickSound()}
+                      className="w-full sm:w-auto bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] font-orbitron font-bold text-xs uppercase tracking-[0.16em] rounded-lg h-9 px-4 shadow-[0_0_20px_rgba(255,191,16,0.25)] transition-all"
+                    >
+                      <UserPlus className="mr-2 h-4 w-4" />
+                      RECRUIT PLAYER
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="rounded-2xl border border-[#FFBF10]/30 bg-[#0B132B]/95 backdrop-blur-2xl max-w-md md:max-w-2xl overflow-y-auto max-h-[95vh] text-white shadow-2xl">
+                    <DialogHeader>
+                      <DialogTitle className="font-orbitron font-bold text-base text-[#FFBF10] tracking-wider uppercase">
+                        NEW PLAYER ENTRY
+                      </DialogTitle>
+                      <DialogDescription className="sr-only">Enter the new account details and its authorized department.</DialogDescription>
+                    </DialogHeader>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
+                      <div className="space-y-2 md:col-span-2">
+                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">PLAYER NAME</Label>
+                        <Input 
+                          className="rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-mono text-sm h-10 focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 [color-scheme:dark]" 
+                          value={formData.name} 
+                          onChange={e => setFormData({...formData, name: e.target.value})} 
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">EMAIL</Label>
+                        <div className="flex items-center h-10">
+                          <Input 
+                            placeholder="USERNAME"
+                            className="rounded-l-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-mono text-sm h-10 rounded-r-none border-r-0 flex-1 focus:border-[#FFBF10] [color-scheme:dark]" 
+                            value={formData.email} 
+                            onChange={e => setFormData({...formData, email: e.target.value.split('@')[0]})} 
+                          />
+                          <div className="h-10 px-3 bg-[#FFBF10]/15 border border-[#FFBF10]/35 border-l-0 flex items-center justify-center rounded-r-lg text-xs font-orbitron text-[#FFBF10] font-semibold">
+                            @enactus.com
+                          </div>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">PASSWORD</Label>
+                        <Input 
+                          className="rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-mono text-sm h-10 focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 [color-scheme:dark]" 
+                          type="password" 
+                          value={formData.password} 
+                          onChange={e => setFormData({...formData, password: e.target.value})} 
+                        />
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">CLASS (ROLE)</Label>
+                        <Select 
+                            onValueChange={v => {
+                              playClickSound();
+                              setFormData({...formData, role: v, position: 'Member', hrDesignation: 'Member', hrResponsibility: '', title: '', responsibleDepartments: []});
+                            }}
+                            defaultValue={formData.role}
+                            disabled={ordinaryRecruiter}
+                        >
+                          <SelectTrigger className="w-full rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-orbitron text-xs h-10 focus:border-[#FFBF10]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-white font-orbitron text-xs shadow-2xl">
+                            <SelectItem value="Member" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Member</SelectItem>
+                            {!ordinaryRecruiter && (
+                                <>
+                                    <SelectItem value="Vice Head" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Vice Head</SelectItem>
+                                    <SelectItem value="Head" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Head</SelectItem>
+                                    <SelectItem value="HR" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">HR</SelectItem>
+                                    {currentUser?.role === 'super_admin' && ['General President', 'Vice President', 'Operation Director', 'Creative Director'].map(role => (
+                                      <SelectItem key={role} value={role} className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">{role}</SelectItem>
+                                    ))}
+                                </>
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">DEPARTMENT</Label>
+                        <Select 
+                            onValueChange={v => {
+                              playClickSound();
+                              setFormData({...formData, department: v, position: 'Member', hrDesignation: 'Member', hrResponsibility: '', title: '', responsibleDepartments: []});
+                            }}
+                            value={formData.department}
+                            disabled={recruitDepartments.length <= 1}
+                        >
+                          <SelectTrigger className="w-full rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-orbitron text-xs h-10 focus:border-[#FFBF10]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-white font-orbitron text-xs shadow-2xl">
+                            {recruitDepartments.map(d => (
+                                 <SelectItem key={d} value={d} className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">{d}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      {formData.department === 'HR' && formData.role === 'Member' && canAppointHR && (
+                        <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
+                          <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">POSITION</Label>
+                          <Select 
+                              onValueChange={v => {
+                                playClickSound();
+                                setFormData({...formData, hrDesignation: v, position: v === 'Team Leader' ? 'Team Leader' : 'Member', hrResponsibility: '', title: '', responsibleDepartments: []});
+                              }}
+                              value={formData.hrDesignation}
+                          >
+                            <SelectTrigger className="w-full rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-orbitron text-xs h-10 focus:border-[#FFBF10]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-white font-orbitron text-xs shadow-2xl">
+                              <SelectItem value="Member" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Member</SelectItem>
+                              <SelectItem value="Coordinator" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">HR Coordinator</SelectItem>
+                              <SelectItem value="Team Leader" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Team Leader</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+
+                      {/* Multi-Department Selector for Team Leaders */}
+                      {canAppointHR && formData.role === 'Member' && formData.department === 'HR' && formData.position === 'Team Leader' && (
+                        <div className="space-y-2 md:col-span-2 animate-in fade-in slide-in-from-top-2">
+                          <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">RESPONSIBLE DEPARTMENTS</Label>
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-[#060B19]/80 border border-[#FFBF10]/20 rounded-xl">
+                            {['IT','PM','PR-FR','Organization','Marketing','Multi-Media','Presentation'].map(dept => {
+                              const isSelected = formData.responsibleDepartments.includes(dept);
+                              
+                              return (
+                                <button
+                                  key={dept}
+                                  type="button"
+                                  onClick={() => {
+                                    playClickSound();
+                                    const newDepts = isSelected
+                                      ? formData.responsibleDepartments.filter(d => d !== dept)
+                                      : [...formData.responsibleDepartments, dept];
+                                    setFormData({...formData, responsibleDepartments: newDepts});
+                                  }}
+                                  className={`
+                                    px-3 py-2 text-xs font-orbitron rounded-lg transition-all border
+                                    ${isSelected 
+                                      ? 'bg-[#FFBF10]/20 text-[#FFBF10] border-[#FFBF10] font-bold shadow-[0_0_10px_rgba(255,191,16,0.2)]' 
+                                      : 'bg-[#060B19]/50 text-slate-400 border-slate-700/60 hover:border-[#FFBF10]/40 hover:text-white'}
+                                  `}
+                                >
+                                  {dept}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {formData.responsibleDepartments.length > 0 && (
+                            <p className="text-xs text-[#FFBF10] font-orbitron">
+                              ✓ Selected: {formData.responsibleDepartments.join(', ')}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {(formData.department === 'IT' || formData.department === 'Multi-Media' || formData.department === 'Presentation') && (
+                        <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+                          <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">TEAM </Label>
+                          <Select 
+                            onValueChange={v => {
+                              playClickSound();
+                              setFormData({...formData, team: v});
+                            }} 
+                            value={formData.team}
+                          >
+                            <SelectTrigger className="w-full rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-orbitron text-xs h-10 focus:border-[#FFBF10]">
+                              <SelectValue placeholder="No Team" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-white font-orbitron text-xs shadow-2xl">
+                              {formData.department === 'IT' && (
+                                <SelectItem value="Frontend" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Frontend</SelectItem>
+                              )}
+                              {formData.department === 'Multi-Media' && (
+                                <>
+                                  <SelectItem value="Graphics" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Graphics</SelectItem>
+                                  <SelectItem value="Photography" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Photography</SelectItem>
+                                </>
+                              )}
+                              {formData.department === 'Presentation' && (
+                                <>
+                                  <SelectItem value="Presentation" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Presentation</SelectItem>
+                                  <SelectItem value="Script Writing" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Script Writing</SelectItem>
+                                </>
+                              )}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+
+                      {canAppointHR && formData.department === 'HR' && formData.role === 'Member' && formData.hrDesignation === 'Coordinator' && (
+                        <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
+                          <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">ASSIGN RESPONSIBILITY</Label>
+                          <Select onValueChange={v => {
+                            playClickSound();
+                            setFormData({...formData, hrResponsibility: v});
+                          }}>
+                            <SelectTrigger className="w-full rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-orbitron text-xs h-10 focus:border-[#FFBF10]">
+                              <SelectValue placeholder="Select Dept to Manage" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-white font-orbitron text-xs shadow-2xl">
+                              {['IT','PM','PR-FR','Organization','Marketing','Multi-Media','Presentation'].map(d => (
+                                <SelectItem key={d} value={d} className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">{d}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+
+                      <div className="md:col-span-2 pt-2">
+                        {!recruitDepartments.length && <p className="text-xs text-yellow-400 font-orbitron mb-2">No authorized recruitment department is assigned.</p>}
+                        <Button 
+                          onClick={() => {
+                            playClickSound();
+                            handleCreate();
+                          }} 
+                          disabled={!recruitDepartments.includes(formData.department)} 
+                          className="w-full rounded-lg bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] font-orbitron font-bold text-xs uppercase tracking-[0.16em] h-11 shadow-[0_0_20px_rgba(255,191,16,0.25)] transition-all"
+                        >
+                          CONFIRM RECRUIT
+                        </Button>
+                      </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              );
+            })()}
+
+            {/* Delete Confirmation Modal */}
+            <Dialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
+              <DialogContent className="rounded-2xl border border-red-500/40 bg-[#0B132B]/95 backdrop-blur-2xl max-w-sm text-center text-white shadow-2xl">
+                <DialogHeader>
+                  <DialogTitle className="font-orbitron text-red-400 text-lg uppercase tracking-wider font-bold animate-pulse">
+                    CONFIRM TERMINATION
+                  </DialogTitle>
+                  <DialogDescription className="sr-only">Review the recruitment validation warning.</DialogDescription>
+                </DialogHeader>
+                <div className="py-4 text-slate-300 font-mono text-sm">
+                  <p>DELETE THIS PLAYER?</p>
+                  <p className="text-xs text-slate-400 mt-1">THIS ACTION CANNOT BE UNDONE.</p>
+                </div>
+                <div className="flex gap-3 justify-center mt-2">
+                  <Button 
+                    variant="ghost" 
+                    onClick={() => {
+                      playClickSound();
+                      setDeleteId(null);
+                    }} 
+                    className="rounded-lg text-slate-400 hover:text-white font-orbitron text-xs"
+                  >
+                    CANCEL
+                  </Button>
+                  <Button 
+                    variant="destructive" 
+                    onClick={() => {
+                      playClickSound();
+                      confirmDelete();
+                    }} 
+                    className="rounded-lg bg-red-600 hover:bg-red-500 font-orbitron font-bold text-xs uppercase tracking-wider shadow-[0_0_15px_rgba(239,68,68,0.4)]"
+                  >
+                    DESTROY
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+      </div>
+       
+      {/* FILTERS & TOOLS */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <Input 
+          placeholder="SEARCH BY NAME..." 
+          value={nameFilter}
+          onChange={e => setNameFilter(e.target.value)}
+          className="h-10 md:w-72 rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white placeholder:text-slate-500 font-orbitron text-xs tracking-[0.12em] focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 selection:bg-[#FFBF10] selection:text-[#02040A] transition-colors [color-scheme:dark]"
+        />
+        {(() => {
+          const canFilter = currentUser && (['HR', 'General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(currentUser.role) || isDirector || isTeamLeader || isHRCoordinator);
+          
+          if (!canFilter) return null;
+          
+          let departments = currentDepartments;
+          
+          if (currentUser?.role === 'Operation Director') {
+            departments = operationDepartments;
+          } else if (currentUser?.role === 'Creative Director') {
+            departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
+          } else if (!isHRHead && isTeamLeader && currentUser?.responsibleDepartments) {
+            departments = [...new Set(currentUser.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
+          } else if (isHRCoordinator) {
+            const parts = currentUser.title ? currentUser.title.split(' - ') : [];
+            const dept = parts.length > 1 ? parts[1].trim() : null;
+            if (dept) departments = [canonicalDepartment(dept)];
+          } else if (!isHRHead && (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head' || (currentUser?.role === 'HR' && currentUser?.department !== 'HR')) && currentUser?.department) {
+            departments = [canonicalDepartment(currentUser.department)];
+          }
+          
+          if (departments.length <= 1) return null;
+          
+          return (
             <Select 
-                onValueChange={v => setFormData({...formData, department: v, position: 'Member', hrDesignation: 'Member', hrResponsibility: '', title: '', responsibleDepartments: []})}
-                value={formData.department}
-                disabled={recruitDepartments.length <= 1}
+              onValueChange={value => { 
+                playClickSound();
+                setDeptFilter(value); 
+                setTeamFilter('ALL'); 
+              }} 
+              value={deptFilter}
             >
-              <SelectTrigger className="pixel-corners border-primary bg-background/50 h-9"><SelectValue /></SelectTrigger>
-              <SelectContent className="pixel-corners border-primary bg-card">
-                {recruitDepartments.map(d => (
-                     <SelectItem key={d} value={d}>{d}</SelectItem>
+              <SelectTrigger className="h-10 md:w-52 rounded-lg bg-[#060B19]/90 border border-slate-700/80 hover:border-[#FFBF10]/60 text-[#FFBF10] font-orbitron text-xs tracking-wider focus-visible:ring-1 focus-visible:ring-[#FFBF10]/40 transition-colors">
+                <SelectValue placeholder="FILTER DEPT" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-slate-200 font-orbitron text-xs shadow-2xl">
+                {(isHRHead || currentUser?.role === 'HR' || currentUser?.role === 'General President' || currentUser?.role === 'Vice President' || currentUser?.role === 'super_admin') && (
+                  <SelectItem value="ALL" className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
+                    ALL DEPTS
+                  </SelectItem>
+                )}
+                {departments.map(d => (
+                  <SelectItem key={d} value={d} className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
+                    {d}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          
-          {formData.department === 'HR' && formData.role === 'Member' && canAppointHR && (
-            <div className="space-y-2 animate-in fade-in slide-in-from-top-1">
-              <Label className="pixel-font text-xs text-secondary">POSITION</Label>
-              <Select 
-                  onValueChange={v => setFormData({...formData, hrDesignation: v, position: v === 'Team Leader' ? 'Team Leader' : 'Member', hrResponsibility: '', title: '', responsibleDepartments: []})}
-                  value={formData.hrDesignation}
-              >
-                <SelectTrigger className="pixel-corners border-secondary bg-background/50 h-9"><SelectValue /></SelectTrigger>
-                <SelectContent className="pixel-corners border-secondary bg-card">
-                  <SelectItem value="Member">Member</SelectItem>
-                  <SelectItem value="Coordinator">HR Coordinator</SelectItem>
-                  <SelectItem value="Team Leader">Team Leader</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {/* Multi-Department Selector for Team Leaders */}
-          {canAppointHR && formData.role === 'Member' && formData.department === 'HR' && formData.position === 'Team Leader' && (
-            <div className="space-y-2 md:col-span-2 animate-in fade-in slide-in-from-top-2">
-              <Label className="pixel-font text-xs text-yellow-400">RESPONSIBLE DEPARTMENTS</Label>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-yellow-500/5 border border-yellow-500/20 pixel-corners rounded">
-                {['IT','PM','PR-FR','Organization','Marketing','Multi-Media','Presentation'].map(dept => {
-                  const isSelected = formData.responsibleDepartments.includes(dept);
-                  
-                  // Define colors for each department
-                  let activeClass = 'bg-cyan-500 text-white border-cyan-400';
-                  let inactiveClass = 'bg-background/50 text-gray-400 border-cyan-500/30 hover:border-cyan-500/50 hover:text-cyan-300';
-
-                  switch(dept) {
-                      case 'PM': 
-                          activeClass = 'bg-red-600 text-white border-red-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-red-500/30 hover:border-red-500/50 hover:text-red-400';
-                          break;
-                      case 'PR-FR':
-                          activeClass = 'bg-green-600 text-white border-green-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-green-500/30 hover:border-green-500/50 hover:text-green-400';
-                          break;
-                      case 'Organization': 
-                          activeClass = 'bg-blue-600 text-white border-blue-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-blue-500/30 hover:border-blue-500/50 hover:text-blue-400';
-                          break;
-                      case 'Marketing': 
-                          activeClass = 'bg-pink-600 text-white border-pink-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-pink-500/30 hover:border-pink-500/50 hover:text-pink-400';
-                          break;
-                      case 'Multi-Media': 
-                          activeClass = 'bg-purple-600 text-white border-purple-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-purple-500/30 hover:border-purple-500/50 hover:text-purple-400';
-                          break;
-                      case 'Presentation': 
-                          activeClass = 'bg-orange-600 text-white border-orange-500'; 
-                          inactiveClass = 'bg-background/50 text-gray-400 border-orange-500/30 hover:border-orange-500/50 hover:text-orange-400';
-                          break;
-                  }
-
-                  return (
-                    <button
-                      key={dept}
-                      type="button"
-                      onClick={() => {
-                        const newDepts = isSelected
-                          ? formData.responsibleDepartments.filter(d => d !== dept)
-                          : [...formData.responsibleDepartments, dept];
-                        setFormData({...formData, responsibleDepartments: newDepts});
-                      }}
-                      className={`
-                        px-3 py-2 text-xs font-mono pixel-corners transition-all border
-                        ${isSelected ? activeClass + ' font-bold' : inactiveClass}
-                      `}
-                    >
-                      {dept}
-                    </button>
-                    );
-                })}
-              </div>
-              {formData.responsibleDepartments.length > 0 && (
-                <p className="text-xs text-cyan-400 font-mono">
-                  ✓ Selected: {formData.responsibleDepartments.join(', ')}
-                </p>
-              )}
-            </div>
-          )}
-
-           {(formData.department === 'IT' || formData.department === 'Multi-Media' || formData.department === 'Presentation') && (
-             <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-               <Label className="pixel-font text-xs text-purple-400">TEAM </Label>
-               <Select onValueChange={v => setFormData({...formData, team: v})} value={formData.team}>
-                 <SelectTrigger className="pixel-corners border-purple-500 bg-background/50 h-9"><SelectValue placeholder="No Team" /></SelectTrigger>
-                 <SelectContent className="pixel-corners border-purple-500 bg-card">
-                   {formData.department === 'IT' && (
-                     <>
-                       <SelectItem value="Frontend">Frontend</SelectItem>
-                     </>
-                   )}
-                   {formData.department === 'Multi-Media' && (
-                     <>
-                       <SelectItem value="Graphics">Graphics</SelectItem>
-                       <SelectItem value="Photography">Photography</SelectItem>
-                     </>
-                   )}
-                   {formData.department === 'Presentation' && (
-                     <>
-                       <SelectItem value="Presentation">Presentation</SelectItem>
-                       <SelectItem value="Script Writing">Script Writing</SelectItem>
-                     </>
-                   )}
-                 </SelectContent>
-               </Select>
-             </div>
-           )}
-
-           {canAppointHR && formData.department === 'HR' && formData.role === 'Member' && formData.hrDesignation === 'Coordinator' && (
-              <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                <Label className="pixel-font text-xs text-yellow-400">ASSIGN RESPONSIBILITY</Label>
-                <Select onValueChange={v => setFormData({...formData, hrResponsibility: v})}>
-                  <SelectTrigger className="pixel-corners border-yellow-500 bg-background/50 h-9"><SelectValue placeholder="Select Dept to Manage" /></SelectTrigger>
-                  <SelectContent className="pixel-corners border-yellow-500 bg-card">
-                    {['IT','PM','PR-FR','Organization','Marketing','Multi-Media','Presentation'].map(d => (
-                      <SelectItem key={d} value={d}>{d}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-           )}
-
-          <div className="md:col-span-2 pt-2">
-            {!recruitDepartments.length && <p className="text-xs text-yellow-400 mb-2">No authorized recruitment department is assigned.</p>}
-            <Button onClick={handleCreate} disabled={!recruitDepartments.includes(formData.department)} className="w-full pixel-corners pixel-font py-6">CONFIRM RECRUIT</Button>
-          </div>
-        </div>
-      </DialogContent>
-        </Dialog>
           );
         })()}
 
-        {/* Delete Confirmation Modal */}
-        <Dialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-          <DialogContent className="pixel-corners border-2 border-destructive bg-card max-w-sm text-center">
-            <DialogHeader>
-              <DialogTitle className="pixel-font text-destructive text-xl animate-pulse">WARNING!</DialogTitle>
-              <DialogDescription className="sr-only">Review the recruitment validation warning.</DialogDescription>
-            </DialogHeader>
-            <div className="py-4 text-white/80 font-mono text-sm">
-              <p>DELETE THIS PLAYER?</p>
-              <p className="text-xs text-white/50 mt-1">THIS ACTION CANNOT BE UNDONE.</p>
-            </div>
-            <div className="flex gap-4 justify-center mt-2">
-               <Button variant="ghost" onClick={() => setDeleteId(null)} className="pixel-corners text-white/60">CANCEL</Button>
-               <Button variant="destructive" onClick={confirmDelete} className="pixel-corners pixel-font">DESTROY</Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-       
-      {/* FILTERS & TOOLS */}
-      <div className="flex flex-col md:flex-row gap-4">
-          <Input 
-              placeholder="SEARCH BY NAME..." 
-              value={nameFilter}
-              onChange={e => setNameFilter(e.target.value)}
-              className="md:w-64 pixel-corners bg-background/50 border-primary/50"
-          />
-          {(() => {
-            const canFilter = currentUser && (['HR', 'General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(currentUser.role) || isDirector || isTeamLeader || isHRCoordinator);
-            
-            if (!canFilter) return null;
-            
-            // Filter departments based on role
-            let departments = currentDepartments;
-            
-            if (currentUser?.role === 'Operation Director') {
-              departments = operationDepartments;
-            } else if (currentUser?.role === 'Creative Director') {
-              departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
-            } else if (!isHRHead && isTeamLeader && currentUser?.responsibleDepartments) {
-              departments = [...new Set(currentUser.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
-            } else if (isHRCoordinator) {
+        {/* TEAM FILTER (Sub-teams) */}
+        {(() => {
+          let activeDept = deptFilter !== 'ALL' ? deptFilter : null;
+          
+          if (deptFilter === 'ALL' && currentUser) {
+            if (isHRCoordinator) {
               const parts = currentUser.title ? currentUser.title.split(' - ') : [];
-              const dept = parts.length > 1 ? parts[1].trim() : null;
-              if (dept) departments = [canonicalDepartment(dept)];
-            } else if (!isHRHead && (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head' || (currentUser?.role === 'HR' && currentUser?.department !== 'HR')) && currentUser?.department) {
-              // Direct Heads and department-specific HR Roles
-              departments = [canonicalDepartment(currentUser.department)];
+              activeDept = parts.length > 1 ? parts[1].trim() : null;
+            } else if (isTeamLeader && currentUser.responsibleDepartments?.length === 1) {
+              activeDept = currentUser.responsibleDepartments[0];
+            } else if (['Head', 'Vice Head', 'HR'].includes(currentUser.role) && currentUser.department && currentUser.department !== 'HR') {
+              activeDept = currentUser.department;
+            } else {
+              activeDept = currentUser.department || null;
             }
-            
-            // Hide the department selector if they only have ONE department available
-            if (departments.length <= 1) return null;
-            
+          }
+
+          if (activeDept && SUB_TEAMS[activeDept]) {
             return (
-              <Select onValueChange={value => { setDeptFilter(value); setTeamFilter('ALL'); }} value={deptFilter}>
-                 <SelectTrigger className="md:w-48 pixel-corners bg-background/50 border-primary/50">
-                     <SelectValue placeholder="FILTER DEPT" />
-                 </SelectTrigger>
-                 <SelectContent className="pixel-corners bg-card border-primary">
-                     {/* Only show "ALL DEPTS" for users who can see all departments */}
-                     {(isHRHead || currentUser?.role === 'HR' || currentUser?.role === 'General President' || currentUser?.role === 'Vice President' || currentUser?.role === 'super_admin') && (
-                       <SelectItem value="ALL">ALL DEPTS</SelectItem>
-                     )}
-                     {departments.map(d => (
-                         <SelectItem key={d} value={d}>{d}</SelectItem>
-                     ))}
-                 </SelectContent>
-               </Select>
+              <Select 
+                onValueChange={val => {
+                  playClickSound();
+                  setTeamFilter(val);
+                }} 
+                value={teamFilter}
+              >
+                <SelectTrigger className="h-10 md:w-52 rounded-lg bg-[#060B19]/90 border border-slate-700/80 hover:border-[#FFBF10]/60 text-[#FFBF10] font-orbitron text-xs tracking-wider focus-visible:ring-1 focus-visible:ring-[#FFBF10]/40 transition-colors">
+                  <SelectValue placeholder="FILTER TEAM" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-slate-200 font-orbitron text-xs shadow-2xl">
+                  <SelectItem value="ALL" className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
+                    ALL TEAMS
+                  </SelectItem>
+                  {SUB_TEAMS[activeDept].map(t => (
+                    <SelectItem key={t} value={t} className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
+                      {t.toUpperCase()}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             );
-          })()}
-
-          {/* TEAM FILTER (Sub-teams) */}
-          {(() => {
-            // Determine active department: Select filter OR default based on responsibilities
-            let activeDept = deptFilter !== 'ALL' ? deptFilter : null;
-            
-            if (deptFilter === 'ALL' && currentUser) {
-              if (isHRCoordinator) {
-                const parts = currentUser.title ? currentUser.title.split(' - ') : [];
-                activeDept = parts.length > 1 ? parts[1].trim() : null;
-              } else if (isTeamLeader && currentUser.responsibleDepartments?.length === 1) {
-                activeDept = currentUser.responsibleDepartments[0];
-              } else if (['Head', 'Vice Head', 'HR'].includes(currentUser.role) && currentUser.department && currentUser.department !== 'HR') {
-                activeDept = currentUser.department;
-              } else {
-                activeDept = currentUser.department || null;
-              }
-            }
-
-            if (activeDept && SUB_TEAMS[activeDept]) {
-              return (
-                <Select onValueChange={setTeamFilter} value={teamFilter}>
-                  <SelectTrigger className="md:w-48 pixel-corners bg-background/50 border-accent/50 text-accent">
-                    <SelectValue placeholder="FILTER TEAM" />
-                  </SelectTrigger>
-                  <SelectContent className="pixel-corners bg-card border-accent">
-                    <SelectItem value="ALL">ALL TEAMS</SelectItem>
-                    {SUB_TEAMS[activeDept].map(t => (
-                      <SelectItem key={t} value={t}>{t.toUpperCase()}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              );
-            }
-            return null;
-          })()}
+          }
+          return null;
+        })()}
       </div>
 
       {/* Users List Table */}
-      <Card className="bg-card border-2 border-primary pixel-corners">
+      <Card className="rounded-2xl bg-[#0B132B]/80 backdrop-blur-xl border border-[#FFBF10]/30 shadow-[0_0_45px_rgba(255,191,16,0.12)] relative z-10 overflow-hidden py-0 gap-0">
+        {/* Specular Top Edge Highlight */}
+        <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FFBF10]/40 to-transparent pointer-events-none rounded-t-2xl" />
+
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-          <Table className="min-w-[600px]">
+          <Table className="min-w-[650px]">
             <TableHeader>
-              <TableRow className="hover:bg-transparent border-b border-primary/20">
-                <TableHead className="text-primary pixel-font text-xs">PLAYER NAME</TableHead>
-
-                <TableHead className="text-primary pixel-font text-xs">POSITION</TableHead>
-                {/* Show 'Responsible For' column only for HR Head/Vice Head */}
+              <TableRow className="bg-[#060B19]/80 hover:bg-[#060B19]/80 border-b border-slate-800">
+                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 pl-6">PLAYER NAME</TableHead>
+                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">POSITION</TableHead>
                 {((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') && (
-                  <TableHead className="text-primary pixel-font text-xs">RESPONSIBLE FOR</TableHead>
+                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">RESPONSIBLE FOR</TableHead>
                 )}
-                <TableHead className="text-primary pixel-font text-xs">GUILD</TableHead>
-                <TableHead className="text-primary pixel-font text-xs">HOURS</TableHead>
+                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">GUILD</TableHead>
+                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">HOURS</TableHead>
+                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 text-right pr-6">ACTIONS</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredUsers.length === 0 && (
-                <TableRow>
+                <TableRow className="hover:bg-transparent border-b border-slate-800/60">
                   <TableCell
-                    colSpan={((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') ? 5 : 4}
-                    className="py-8 text-center text-muted-foreground font-mono text-sm"
+                    colSpan={((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') ? 6 : 5}
+                    className="py-12 text-center text-slate-400 font-orbitron text-xs uppercase tracking-wider"
                   >
                     NO MEMBERS FOUND
                   </TableCell>
                 </TableRow>
               )}
-              {/* Map through users array */}
               {filteredUsers.map((u) => (
-                <TableRow key={u.id} className="hover:bg-primary/10 border-b border-primary/10">
-                  <TableCell className="text-white font-medium pixel-font text-sm">{u.name}</TableCell>
+                <TableRow key={u.id} className="hover:bg-[#FFBF10]/[0.04] border-b border-slate-800/60 font-mono text-xs transition-colors">
+                  <TableCell className="text-white font-medium pl-6 text-sm">{u.name}</TableCell>
 
                   <TableCell>
                     {u.department === 'HR' ? (
                       u.role === 'Head' ? (
-                        <Badge className="bg-red-500/10 text-red-400 border-red-500/50 pixel-corners font-mono text-[10px] uppercase">
+                        <Badge className="bg-red-500/10 text-red-400 border border-red-500/40 rounded-full font-orbitron text-[10px] tracking-wider uppercase font-semibold">
                           Head
                         </Badge>
                       ) : u.role === 'Vice Head' ? (
-                        <Badge className="bg-orange-500/10 text-orange-400 border-orange-500/50 pixel-corners font-mono text-[10px] uppercase">
+                        <Badge className="bg-orange-500/10 text-orange-400 border border-orange-500/40 rounded-full font-orbitron text-[10px] tracking-wider uppercase font-semibold">
                           Vice Head
                         </Badge>
                       ) : u.position === 'Team Leader' ? (
-                        <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/50 pixel-corners font-mono text-[10px] uppercase">
+                        <Badge className="bg-purple-500/10 text-purple-400 border border-purple-500/40 rounded-full font-orbitron text-[10px] tracking-wider uppercase font-semibold">
                           Team Leader
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="border-blue-500/50 text-blue-400 pixel-corners font-mono text-[10px] uppercase bg-blue-500/5">
+                        <Badge variant="outline" className="border-blue-400/40 text-blue-300 rounded-full font-orbitron text-[10px] tracking-wider uppercase bg-blue-500/10 font-semibold">
                           {hrDesignation(u)}
                         </Badge>
                       )
                     ) : (
                       u.title ? (
-                        <Badge variant="outline" className={`pixel-corners font-mono text-[10px] uppercase ${
-                          u.department === 'IT' ? 'border-cyan-500/50 text-cyan-400 bg-cyan-500/5' :
-                          u.department === 'Multi-Media' ? 'border-purple-500/50 text-purple-400 bg-purple-500/5' :
-                          u.department === 'Marketing' ? 'border-pink-500/50 text-pink-400 bg-pink-500/5' :
-                          u.department === 'Presentation' ? 'border-orange-500/50 text-orange-400 bg-orange-500/5' :
-                          u.department === 'PM' ? 'border-red-500/50 text-red-400 bg-red-500/5' :
-                          canonicalDepartment(u.department) === 'PR-FR' ? 'border-green-500/50 text-green-400 bg-green-500/5' :
-                          u.department === 'Organization' ? 'border-blue-500/50 text-blue-400 bg-blue-500/5' :
-                          'border-gray-500/50 text-gray-400 bg-gray-500/5'
+                        <Badge variant="outline" className={`rounded-full px-2.5 py-0.5 font-orbitron text-[10px] uppercase tracking-wider font-semibold border ${
+                          u.department === 'IT' ? 'border-cyan-500/40 text-cyan-300 bg-cyan-500/10' :
+                          u.department === 'Multi-Media' ? 'border-purple-500/40 text-purple-300 bg-purple-500/10' :
+                          u.department === 'Marketing' ? 'border-pink-500/40 text-pink-300 bg-pink-500/10' :
+                          u.department === 'Presentation' ? 'border-orange-500/40 text-orange-300 bg-orange-500/10' :
+                          u.department === 'PM' ? 'border-red-500/40 text-red-300 bg-red-500/10' :
+                          canonicalDepartment(u.department) === 'PR-FR' ? 'border-green-500/40 text-green-300 bg-green-500/10' :
+                          u.department === 'Organization' ? 'border-blue-500/40 text-blue-300 bg-blue-500/10' :
+                          'border-slate-500/40 text-slate-300 bg-slate-500/10'
                         }`}>
                           {u.title}
                         </Badge>
                       ) : (
-                        <span className="text-gray-500 font-mono text-[10px] uppercase">{u.role === 'Member' ? 'MEMBER' : u.role}</span>
+                        <span className="text-slate-400 font-orbitron text-[10px] uppercase tracking-wider">{u.role === 'Member' ? 'MEMBER' : u.role}</span>
                       )
                     )}
                   </TableCell>
-                  {/* Show responsible department for HR Coordinators (HR Head/Vice Head view only) */}
+                  
                   {((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') && (
                     <TableCell>
                       {u.position === 'Team Leader' && u.responsibleDepartments && u.responsibleDepartments.length > 0 ? (
@@ -735,100 +822,82 @@ export default function UsersPage() {
                             <Badge 
                               key={dept}
                               variant="secondary" 
-                              className="pixel-corners border-cyan-500 text-cyan-400 bg-cyan-500/10 text-[9px]"
+                              className="rounded-full px-2 py-0.5 border border-cyan-500/40 text-cyan-300 bg-cyan-500/10 text-[9px] font-orbitron font-semibold"
                             >
                               {dept}
                             </Badge>
                           ))}
                         </div>
                       ) : u.title?.startsWith('HR Coordinator') ? (
-                        <Badge variant="secondary" className="pixel-corners border-yellow-500 text-yellow-400 bg-yellow-500/10">
+                        <Badge variant="secondary" className="rounded-full px-2 py-0.5 border border-[#FFBF10]/40 text-[#FFBF10] bg-[#FFBF10]/10 text-[9px] font-orbitron font-semibold">
                           {hrResponsibilities(u)[0] || 'N/A'}
                         </Badge>
                       ) : (
-                        <span className="text-gray-500 text-xs">-</span>
+                        <span className="text-slate-500 text-xs">-</span>
                       )}
                     </TableCell>
                   )}
-                  <TableCell><Badge variant="outline" className="pixel-corners border-accent text-accent">{canonicalDepartment(u.department)}</Badge></TableCell>
-                  <TableCell className="text-white pixel-font">{u.hoursApproved === undefined ? '—' : `${formatMinutesToPseudoDecimal(u.hoursApproved)} HRS`}</TableCell>
-                  <TableCell className="text-right flex items-center justify-end gap-2">
-                    {/* Warning Button - HR department only */}
-                    {/* HR Head/Vice Head: Can only warn HR members */}
-                    {/* HR Coordinator: Can only warn their assigned dept members */}
-                    {(() => {
-                      const isHRHead = (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR';
-                      const isHRCoordinator = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator');
-                      const isTeamLeader = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
-                      
-                      // HR Head/Vice Head: Show button only for HR members
-                      if (isHRHead) {
-                        return u.role === 'Member' && u.department === 'HR' && (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setWarningTarget(u)}
-                            className="text-yellow-500 hover:text-yellow-400 hover:bg-yellow-500/10 pixel-corners"
-                            title="Issue Warning"
-                          >
-                            <AlertTriangle className="h-4 w-4" />
-                          </Button>
-                        );
-                      }
-                      
-                      // HR Coordinator: Show button for their assigned dept members
-                      if (isHRCoordinator) {
-                        const coordDept = currentUser?.title?.split(' - ')[1];
-                        return u.role === 'Member' && sameDepartment(u.department, coordDept) && (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setWarningTarget(u)}
-                            className="text-yellow-500 hover:text-yellow-400 hover:bg-yellow-500/10 pixel-corners"
-                            title="Issue Warning"
-                          >
-                            <AlertTriangle className="h-4 w-4" />
-                          </Button>
-                        );
-                      }
+                  <TableCell>
+                    <Badge variant="outline" className="rounded-full px-2.5 py-0.5 border border-[#FFBF10]/35 bg-[#FFBF10]/10 text-[#FFBF10] font-orbitron text-[10px] tracking-wider font-semibold">
+                      {canonicalDepartment(u.department)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-white font-mono font-semibold">
+                    {u.hoursApproved === undefined ? '—' : `${formatMinutesToPseudoDecimal(u.hoursApproved)} HRS`}
+                  </TableCell>
+                  <TableCell className="text-right pr-6">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {(() => {
+                        const isHRHead = (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR';
+                        const isHRCoordinator = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator');
+                        const isTeamLeader = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
+                        
+                        let canWarn = false;
+                        if (isHRHead) {
+                          canWarn = u.role === 'Member' && u.department === 'HR';
+                        } else if (isHRCoordinator) {
+                          const coordDept = currentUser?.title?.split(' - ')[1];
+                          canWarn = u.role === 'Member' && sameDepartment(u.department, coordDept);
+                        } else if (isTeamLeader && currentUser?.responsibleDepartments && currentUser.responsibleDepartments.length > 0) {
+                          canWarn = u.role === 'Member' && currentUser.responsibleDepartments.some(department => sameDepartment(department, u.department));
+                        } else if (currentUser?.role === 'HR' && u.role === 'Member') {
+                          canWarn = true;
+                        }
+                        
+                        if (!canWarn) return null;
 
-                      // Team Leader: Show button for members in their responsible departments
-                      if (isTeamLeader && currentUser?.responsibleDepartments && currentUser.responsibleDepartments.length > 0) {
-                        return u.role === 'Member' && currentUser.responsibleDepartments.some(department => sameDepartment(department, u.department)) && (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setWarningTarget(u)}
-                            className="text-yellow-500 hover:text-yellow-400 hover:bg-yellow-500/10 pixel-corners"
-                            title="Issue Warning"
-                          >
-                            <AlertTriangle className="h-4 w-4" />
-                          </Button>
-                        );
-                      }
-                      
-                      // General HR role (if any other HR logic needed)
-                      if (currentUser?.role === 'HR' && u.role === 'Member') {
                         return (
                           <Button 
                             variant="ghost" 
                             size="sm" 
-                            onClick={() => setWarningTarget(u)}
-                            className="text-yellow-500 hover:text-yellow-400 hover:bg-yellow-500/10 pixel-corners"
+                            onClick={() => {
+                              playClickSound();
+                              setWarningTarget(u);
+                            }}
+                            className="h-8 w-8 p-0 rounded-lg text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10 transition-colors"
                             title="Issue Warning"
                           >
                             <AlertTriangle className="h-4 w-4" />
                           </Button>
                         );
-                      }
-                      
-                      return null;
-                    })()}
+                      })()}
 
-                    {/* Delete Button */}
-                    {currentUser?.role !== 'super_admin' && (!isHRHead || u.department === 'HR') && <Button variant="ghost" size="sm" onClick={() => setDeleteId(u.id)} className="text-destructive hover:text-white hover:bg-destructive pixel-corners">
-                      <Trash2 className="h-4 w-4" />
-                    </Button>}
+                      {/* Delete Button */}
+                      {currentUser?.role !== 'super_admin' && (!isHRHead || u.department === 'HR') && (
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => {
+                            playClickSound();
+                            setDeleteId(u.id);
+                          }} 
+                          className="h-8 w-8 p-0 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-colors"
+                          title="Terminate Account"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -840,36 +909,39 @@ export default function UsersPage() {
       
       {/* Warning Dialog */}
       <Dialog open={!!warningTarget} onOpenChange={(open) => !open && setWarningTarget(null)}>
-          <DialogContent className="pixel-corners border-2 border-yellow-500 bg-card">
+          <DialogContent className="rounded-2xl border border-yellow-500/40 bg-[#0B132B]/95 backdrop-blur-2xl text-white shadow-2xl">
               <DialogHeader>
-                  <DialogTitle className="pixel-font text-yellow-500 flex items-center gap-2">
+                  <DialogTitle className="font-orbitron font-bold text-yellow-400 flex items-center gap-2 uppercase tracking-wider">
                       <AlertTriangle className="w-5 h-5 animate-pulse" />
                       ISSUE WARNING
                   </DialogTitle>
                   <DialogDescription className="sr-only">Review existing warnings or record a new warning for this member.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 py-4">
-                  <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 pixel-corners text-sm text-yellow-200 font-mono">
+                  <div className="p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-xl text-sm text-yellow-200 font-mono">
                       TARGET: <span className="font-bold">{warningTarget?.name}</span> ({warningTarget?.department})
                   </div>
 
                   {/* Existing Warnings List */}
                   {warningTarget?.warnings && warningTarget.warnings.length > 0 && (
                     <div className="space-y-2">
-                      <Label className="pixel-font text-[10px] text-yellow-500/70">EXISTING WARNINGS</Label>
+                      <Label className="font-orbitron text-[10px] text-yellow-400/80 uppercase tracking-wider">EXISTING WARNINGS</Label>
                       <div className="max-h-32 overflow-y-auto space-y-2 pr-1">
                         {warningTarget.warnings.map((w, idx: number) => (
-                          <div key={idx} className="bg-black/40 border border-yellow-500/20 p-2 pixel-corners flex justify-between items-start gap-2">
+                          <div key={idx} className="bg-[#060B19]/80 border border-yellow-500/20 p-2.5 rounded-lg flex justify-between items-start gap-2">
                             <div className="flex-1">
-                              <p className="text-[10px] text-white/90 leading-tight font-mono">{w.reason}</p>
-                              <p className="text-[8px] text-white/40 font-mono mt-1">{new Date(w.date).toLocaleDateString()}</p>
+                              <p className="text-[11px] text-slate-200 leading-tight font-mono">{w.reason}</p>
+                              <p className="text-[9px] text-slate-400 font-mono mt-1">{new Date(w.date).toLocaleDateString()}</p>
                             </div>
                             <button 
-                              onClick={() => deleteWarning(idx)}
-                              className="text-red-500 hover:text-red-400 p-1 hover:bg-red-500/10 pixel-corners transition-colors"
+                              onClick={() => {
+                                playClickSound();
+                                deleteWarning(idx);
+                              }}
+                              className="text-red-400 hover:text-red-300 p-1 hover:bg-red-500/10 rounded transition-colors"
                               title="Delete this warning"
                             >
-                              <XCircle className="w-3.5 h-3.5" />
+                              <XCircle className="w-4 h-4" />
                             </button>
                           </div>
                         ))}
@@ -878,15 +950,21 @@ export default function UsersPage() {
                   )}
 
                   <div className="space-y-2">
-                      <Label className="pixel-font text-xs">NEW WARNING REASON</Label>
+                      <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">NEW WARNING REASON</Label>
                       <Input 
                         value={warningReason}
                         onChange={e => setWarningReason(e.target.value)}
                         placeholder="e.g. Inactivity, violation of rules..."
-                        className="pixel-corners bg-background/50 border-white/20"
+                        className="rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white placeholder:text-slate-500 font-mono text-sm h-10 focus:border-[#FFBF10] [color-scheme:dark]"
                       />
                   </div>
-                  <Button onClick={issueWarning} className="w-full bg-yellow-600 hover:bg-yellow-500 text-black pixel-corners pixel-font font-bold">
+                  <Button 
+                    onClick={() => {
+                      playClickSound();
+                      issueWarning();
+                    }} 
+                    className="w-full rounded-lg bg-yellow-500 hover:bg-yellow-400 text-[#02040A] font-orbitron font-bold text-xs uppercase tracking-[0.16em] h-11 shadow-[0_0_20px_rgba(234,179,8,0.25)] transition-all"
+                  >
                       CONFIRM NEW WARNING
                   </Button>
               </div>

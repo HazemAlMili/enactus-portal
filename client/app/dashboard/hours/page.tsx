@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Trash2, RefreshCcw } from 'lucide-react';
+import { playClickSound, playSpaceLoginSound, playErrorSound } from '@/lib/sounds';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
@@ -140,14 +141,17 @@ export default function HoursPage() {
     const totalMinutes = parseHRInputToMinutes(amount);
 
     if (totalMinutes <= 0) {
+      playErrorSound();
       showNotification('Please enter a valid time (e.g. 1.30 = 1h 30m).', 'error');
       return;
     }
     if (!description || description.trim().length < 3) {
+      playErrorSound();
       showNotification('Please enter a description (at least 3 characters).', 'error');
       return;
     }
     if (canGrant && !targetUserId) {
+      playErrorSound();
       showNotification('Please select a member first.', 'error');
       return;
     }
@@ -161,6 +165,7 @@ export default function HoursPage() {
       };
       
       await api.post('/hours', payload);
+      playSpaceLoginSound();
       // Reset form fields
       setAmount('');
       setDescription('');
@@ -170,6 +175,7 @@ export default function HoursPage() {
       // Refresh list
       fetchHours(selectedDept);
     } catch (caught) {
+      playErrorSound();
       const error = apiError(caught);
       // Log the full server response to see exactly which field failed
       console.error('Hours submit error:', error);
@@ -194,9 +200,11 @@ export default function HoursPage() {
       onConfirm: async () => {
         try {
           await api.delete(`/hours/${id}`);
+          playClickSound();
           fetchHours(selectedDept);
           showNotification('Log deleted successfully', 'success');
         } catch (error) {
+           playErrorSound();
            console.error(error);
            showNotification('Failed to delete log', 'error');
         }
@@ -207,6 +215,7 @@ export default function HoursPage() {
   // 🔄 RECALCULATE TOTALS
   const handleRecalculate = async () => {
     if (!targetUserId) {
+      playErrorSound();
       showNotification('Please select a player to recalculate first.', 'error');
       return;
     }
@@ -214,6 +223,7 @@ export default function HoursPage() {
     setIsRecalculating(true);
     try {
       const { data } = await api.post('/hours/recalculate/sync', { userId: targetUserId });
+      playSpaceLoginSound();
       showNotification(`Recalculation complete! Total: ${formatMinutesToPseudoDecimal(data.totalHours)} hrs | ${data.tasksCompleted} missions`, 'success');
       
       // 🧬 If we recalculated OURSELVES, update local session storage immediately
@@ -231,6 +241,7 @@ export default function HoursPage() {
 
       fetchHours(selectedDept);
     } catch (error) {
+       playErrorSound();
        console.error(error);
        showNotification('Recalculation failed', 'error');
     } finally {
@@ -244,8 +255,10 @@ export default function HoursPage() {
       await api.put(`/hours/${id}`, 
         { status: 'Approved' }
       );
+      playSpaceLoginSound();
       fetchHours(selectedDept);
     } catch (error) {
+      playErrorSound();
       console.error(error);
     }
   };
@@ -262,37 +275,72 @@ export default function HoursPage() {
   const shouldShowForm = canGrant || isMember;
 
   return (
-    <div className="space-y-6">
-      <div className="bg-card p-6 border-b-4 border-b-secondary pixel-corners">
-        <h2 className="text-xl text-white pixel-font text-glow">TIME LOG (SAVE STATION)</h2>
+    <div className="relative min-h-full space-y-6 pb-12">
+      {/* Top Header Card — Cosmic Glassmorphic */}
+      <div className="relative rounded-2xl bg-[#0B132B]/80 backdrop-blur-xl border border-[#FFBF10]/30 shadow-[0_0_45px_rgba(255,191,16,0.12)] p-6 z-10 overflow-hidden">
+        {/* Specular Top Edge Highlight */}
+        <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FFBF10]/60 to-transparent pointer-events-none" />
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#FFBF10] animate-pulse" />
+              <span className="text-[11px] font-orbitron font-semibold uppercase tracking-[0.2em] text-[#FFBF10]">
+                ENACTUS PORTAL // TIME STATION
+              </span>
+            </div>
+            <h1 className="text-xl md:text-2xl font-orbitron font-bold text-white tracking-[0.16em] uppercase mt-1 drop-shadow-[0_0_20px_rgba(255,255,255,0.25)]">
+              TIME LOG (SAVE STATION)
+            </h1>
+            <p className="text-xs text-slate-300 mt-1 font-normal tracking-wide">
+              Record, monitor, and verify chapter volunteer and mission hours.
+            </p>
+          </div>
+
+          {/* Quick Summary Pill / Status Indicator */}
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <div className="px-3.5 py-1.5 rounded-full bg-[#060B19]/80 border border-[#FFBF10]/30 text-[#FFBF10] text-[11px] font-orbitron font-semibold tracking-wider flex items-center gap-2 shadow-[0_0_15px_rgba(255,191,16,0.15)]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span>{hours.length} SESSIONS LOGGED</span>
+            </div>
+          </div>
+        </div>
       </div>
       
       {/* Submission Form Card */}
       {shouldShowForm && (
-      <Card className="bg-card border-2 border-primary relative z-20">
-        <CardHeader className="border-b border-primary/20 pb-2">
-          <CardTitle className="text-secondary pixel-font text-sm">
-             {canGrant ? 'ASSIGN REWARDS (HOURS)' : 'LOG NEW SESSION'}
+      <Card className="rounded-2xl bg-[#0B132B]/80 backdrop-blur-xl border border-[#FFBF10]/30 shadow-[0_0_45px_rgba(255,191,16,0.12)] relative z-20 overflow-visible py-5 gap-0">
+        {/* Specular Top Edge Highlight */}
+        <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FFBF10]/40 to-transparent pointer-events-none rounded-t-2xl" />
+
+        <CardHeader className="border-b border-[#FFBF10]/20 pb-3 px-6">
+          <CardTitle className="text-[#FFBF10] font-orbitron text-sm font-bold tracking-[0.16em] uppercase flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FFBF10]" />
+            {canGrant ? 'ASSIGN REWARDS (HOURS)' : 'LOG NEW SESSION'}
           </CardTitle>
         </CardHeader>
-        <CardContent className="pt-4">
+        <CardContent className="pt-5 px-6">
           <form onSubmit={handleSubmit} className="flex flex-col lg:flex-row flex-wrap gap-4 lg:items-end">
             
-
             {/* User Search for HR (Autocomplete Input) */}
             {canGrant && (
               <div className="w-full lg:w-64 space-y-2 relative">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs text-primary pixel-font">PLAYER SEARCH</label>
+                  <label className="text-[11px] text-[#FFBF10] font-orbitron font-semibold tracking-[0.14em] uppercase">
+                    PLAYER SEARCH
+                  </label>
                   {/* Recalculate Button for HR/Board */}
                   {canRecalculate && targetUserId && (
                     <Button
                       type="button"
-                      onClick={handleRecalculate}
+                      onClick={() => {
+                        playClickSound();
+                        handleRecalculate();
+                      }}
                       disabled={isRecalculating}
                       variant="ghost" 
                       size="sm"
-                      className="h-6 px-2 text-[10px] pixel-font text-yellow-400 hover:text-yellow-300 hover:bg-yellow-400/10 gap-1.5"
+                      className="h-6 px-2.5 text-[10px] font-orbitron font-semibold tracking-wider text-[#FFBF10] hover:text-[#FFD043] hover:bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-md gap-1.5 transition-all"
                       title="Fix total hours by re-summing all approved logs"
                     >
                       <RefreshCcw className={`w-3 h-3 ${isRecalculating ? 'animate-spin' : ''}`} />
@@ -310,43 +358,56 @@ export default function HoursPage() {
                     }}
                     onFocus={() => setShowResults(true)}
                     placeholder="TYPE NAME..."
-                    className="pixel-corners bg-background/50 border-primary font-mono text-sm h-10 w-full"
+                    className="h-10 rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white placeholder:text-slate-500 font-mono text-sm w-full focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 selection:bg-[#FFBF10] selection:text-[#02040A] transition-colors [color-scheme:dark]"
                   />
                   {/* Results List */}
                   {showResults && searchQuery && (
-                    <div className="absolute top-full left-0 z-50 w-full max-h-48 overflow-y-auto bg-card border-2 border-primary pixel-corners mt-1 shadow-lg">
+                    <div className="absolute top-full left-0 z-50 w-full max-h-48 overflow-y-auto rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 mt-1 shadow-2xl divide-y divide-slate-800/80">
                        {filteredUsers.length > 0 ? (
                          filteredUsers.map(u => (
                            <div 
                              key={u.id} 
-                             className="p-2 hover:bg-primary/20 cursor-pointer text-sm font-mono text-white border-b border-primary/10 last:border-0"
-                             onClick={() => handleUserSelect(u)}
+                             className="p-2.5 hover:bg-[#FFBF10]/15 cursor-pointer text-sm font-mono text-white transition-colors flex items-center justify-between"
+                             onClick={() => {
+                               playClickSound();
+                               handleUserSelect(u);
+                             }}
                            >
-                             {u.name} <span className="text-xs text-gray-400">({u.role})</span>
+                             <span className="font-medium text-slate-100">{u.name}</span>
+                             <span className="text-xs text-[#FFBF10]/80 font-orbitron uppercase tracking-wider">({u.role})</span>
                            </div>
                          ))
                        ) : (
-                         <div className="p-2 text-xs text-gray-500 font-mono">NO AGENTS FOUND</div>
+                         <div className="p-3 text-xs text-slate-400 font-orbitron text-center uppercase tracking-wider">
+                           NO AGENTS FOUND
+                         </div>
                        )}
                     </div>
                   )}
-                  {/* Overlay to close results when clicking outside (simple version) */}
+                  {/* Overlay to close results when clicking outside */}
                   {showResults && <div className="fixed inset-0 z-40" onClick={() => setShowResults(false)}></div>}
                 </div>
               </div>
             )}
 
+            {/* Mission Description */}
             <div className="flex-1 w-full space-y-2">
-              <label className="text-xs text-primary pixel-font">MISSION DESCRIPTION</label>
+              <label className="text-[11px] text-[#FFBF10] font-orbitron font-semibold tracking-[0.14em] uppercase">
+                MISSION DESCRIPTION
+              </label>
               <Input 
                 value={description} 
                 onChange={(e) => setDescription(e.target.value)} 
                 placeholder="WHAT WAS ACCOMPLISHED?" 
-                className="pixel-corners bg-background/50 border-primary font-mono text-sm"
+                className="h-10 rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white placeholder:text-slate-500 text-sm focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 selection:bg-[#FFBF10] selection:text-[#02040A] transition-colors [color-scheme:dark]"
               />
             </div>
+
+            {/* HH.MM */}
             <div className="w-36 space-y-2">
-              <label className="text-xs text-primary pixel-font">HH.MM</label>
+              <label className="text-[11px] text-[#FFBF10] font-orbitron font-semibold tracking-[0.14em] uppercase">
+                HH.MM
+              </label>
               <Input 
                 type="text" 
                 inputMode="decimal"
@@ -357,34 +418,44 @@ export default function HoursPage() {
                   if (/^\d*\.?\d{0,2}$/.test(v) || v === '') setAmount(v);
                 }} 
                 placeholder="1.30" 
-                className="pixel-corners bg-background/50 border-primary font-mono text-sm"
+                className="h-10 rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white placeholder:text-slate-500 font-mono text-sm focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 selection:bg-[#FFBF10] selection:text-[#02040A] transition-colors [color-scheme:dark]"
               />
-              <p className="text-[9px] text-gray-500 font-mono">e.g. 1.30 = 1h 30m</p>
+              <p className="text-[10px] text-slate-400 font-mono">e.g. 1.30 = 1h 30m</p>
             </div>
+
             {/* Deduct toggle and submit — side by side */}
             <div className="flex gap-2 items-end">
               {canGrant && (
                 <div className="flex flex-col gap-2 items-center justify-center shrink-0">
-                  <label className="text-xs text-primary pixel-font">{isDeduct ? 'DEDUCT' : 'ADD'}</label>
+                  <label className="text-[11px] text-[#FFBF10] font-orbitron font-semibold tracking-[0.14em] uppercase">
+                    {isDeduct ? 'DEDUCT' : 'ADD'}
+                  </label>
                   <button
                     type="button"
-                    onClick={() => setIsDeduct(!isDeduct)}
-                    className="relative w-16 h-8 bg-black/40 border-2 border-primary pixel-corners cursor-pointer outline-none transition-colors"
+                    onClick={() => {
+                      playClickSound();
+                      setIsDeduct(!isDeduct);
+                    }}
+                    className="relative w-16 h-10 rounded-lg bg-[#060B19]/90 border border-slate-700/80 hover:border-[#FFBF10]/50 cursor-pointer outline-none transition-colors p-1"
                     title={isDeduct ? 'Switch to Add mode' : 'Switch to Deduct mode'}
                   >
-                    <div className={`absolute top-1/2 -translate-y-1/2 w-5 h-5 transition-all duration-300 pixel-corners ${
-                      isDeduct ? 'left-9 bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.6)]' : 'left-1 bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.6)]'
-                    }`}></div>
+                    <div className={`absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-md transition-all duration-300 flex items-center justify-center font-orbitron text-[9px] font-bold ${
+                      isDeduct 
+                        ? 'left-8 bg-red-500 text-white shadow-[0_0_12px_rgba(239,68,68,0.6)]' 
+                        : 'left-1 bg-emerald-500 text-[#02040A] shadow-[0_0_12px_rgba(16,185,129,0.6)]'
+                    }`}>
+                      {isDeduct ? '-' : '+'}
+                    </div>
                   </button>
                 </div>
               )}
               <Button 
                 type="submit" 
                 disabled={!!canGrant && !targetUserId}
-                className={`flex-1 sm:flex-none h-[42px] px-6 pixel-corners pixel-font disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`flex-1 sm:flex-none h-10 px-6 rounded-lg font-orbitron font-bold text-xs uppercase tracking-[0.16em] transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                   canGrant && isDeduct
-                    ? 'bg-red-600 hover:bg-red-500'
-                    : 'bg-accent hover:bg-accent/80'
+                    ? 'bg-red-600 hover:bg-red-500 text-white shadow-[0_0_22px_rgba(239,68,68,0.35)] active:scale-[0.99]'
+                    : 'bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] shadow-[0_0_22px_rgba(255,191,16,0.28)] active:scale-[0.99]'
                 }`}
               >
                 {canGrant ? (isDeduct ? 'DEDUCT HOURS' : 'GRANT REWARDS') : 'SAVE PROGRESS'}
@@ -395,12 +466,19 @@ export default function HoursPage() {
       </Card>
       )}
 
-      {/* List of Hours Logs */}
-      <Card className="bg-card border-2 border-secondary pixel-corners relative z-10">
-        <CardHeader className="border-b border-secondary/20 pb-2 flex flex-row justify-between items-center">
-          <CardTitle className="text-white pixel-font text-sm">SESSION HISTORY</CardTitle>
+      {/* List of Hours Logs — Cosmic Glassmorphic Card */}
+      <Card className="rounded-2xl bg-[#0B132B]/80 backdrop-blur-xl border border-[#FFBF10]/30 shadow-[0_0_45px_rgba(255,191,16,0.12)] relative z-10 overflow-hidden py-5 gap-0">
+        {/* Specular Top Edge Highlight */}
+        <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FFBF10]/40 to-transparent pointer-events-none rounded-t-2xl" />
+
+        <CardHeader className="border-b border-[#FFBF10]/20 pb-3 px-6 flex flex-row justify-between items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#FFBF10]" />
+            <CardTitle className="text-white font-orbitron font-bold text-sm tracking-[0.16em] uppercase">
+              SESSION HISTORY
+            </CardTitle>
+          </div>
           
-          {/* Department Filter for HR / GP / VP / Directors */}
           {/* Department Filter for HR / GP / VP / Directors / Team Leaders */}
           {(() => {
             const isDirector = user?.role === 'Operation Director' || user?.role === 'Creative Director';
@@ -421,18 +499,25 @@ export default function HoursPage() {
             }
             
             return (
-              <div className="w-48">
-                <Select value={selectedDept} onValueChange={handleFilterChange}>
-                  <SelectTrigger className="pixel-corners border-secondary bg-background/50 text-xs pixel-font h-8">
+              <div className="w-52">
+                <Select value={selectedDept} onValueChange={(val) => {
+                  playClickSound();
+                  handleFilterChange(val);
+                }}>
+                  <SelectTrigger className="w-full rounded-lg border border-slate-700/80 bg-[#060B19]/90 hover:border-[#FFBF10]/60 text-xs font-orbitron text-[#FFBF10] h-9 focus-visible:ring-1 focus-visible:ring-[#FFBF10]/40 transition-colors">
                     <SelectValue placeholder="FILTER GUILD" />
                   </SelectTrigger>
-                  <SelectContent className="pixel-corners bg-card border-secondary">
+                  <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 shadow-2xl text-slate-200 font-orbitron text-xs">
                     {/* Only show "ALL GUILDS" for users who can see all responsible departments */}
                     {(user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader) && (
-                      <SelectItem value="All">ALL GUILDS</SelectItem>
+                      <SelectItem value="All" className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
+                        ALL GUILDS
+                      </SelectItem>
                     )}
                     {departments.map(d => (
-                      <SelectItem key={d} value={d}>{d}</SelectItem>
+                      <SelectItem key={d} value={d} className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
+                        {d}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -442,7 +527,7 @@ export default function HoursPage() {
           
           {/* Static Badge for Heads indicating they are viewing their Guild */}
           {(user?.role === 'Head' || user?.role === 'Vice Head') && (
-            <Badge variant="outline" className="pixel-corners border-secondary text-secondary text-xs pixel-font">
+            <Badge variant="outline" className="rounded-full border border-[#FFBF10]/40 bg-[#FFBF10]/10 text-[#FFBF10] text-xs font-orbitron tracking-wider px-3.5 py-1">
               GUILD: {user.department || 'MULTIPLE'}
             </Badge>
           )}
@@ -450,64 +535,93 @@ export default function HoursPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-          <Table className="min-w-[600px]">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent border-b border-secondary/20">
-                <TableHead className="text-secondary pixel-font text-xs">DATE</TableHead>
-                <TableHead className="text-secondary pixel-font text-xs">PLAYER</TableHead>
-                <TableHead className="text-secondary pixel-font text-xs">ACTIVITY</TableHead>
-                <TableHead className="text-secondary pixel-font text-xs">TIME</TableHead>
-                <TableHead className="text-secondary pixel-font text-xs">STATUS</TableHead>
-                {/* Show Action column for HR (Validate / Delete) */}
-                {canGrant && (
-                  <TableHead className="text-secondary pixel-font text-xs text-right">ACTIONS</TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {hours.map((log) => (
-                <TableRow key={log.id} className="hover:bg-secondary/10 border-b border-secondary/10 font-mono text-xs">
-                  <TableCell className="text-white">{log.createdAt ? new Date(log.createdAt).toLocaleDateString() : '—'}</TableCell>
-                  <TableCell className="text-white">{log.user?.name}</TableCell>
-                  <TableCell className="text-white">{log.description}</TableCell>
-                  <TableCell className={log.amount < 0 ? 'text-red-500 font-bold' : 'text-white'}>
-                    {formatMinutesToDisplay(log.amount)}
-                    <span className="text-gray-500 text-[9px] ml-1">({formatMinutesToPseudoDecimal(log.amount)})</span>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={log.status === 'Approved' ? 'default' : 'secondary'} className="pixel-corners text-[10px]">
-                      {log.status.toUpperCase()}
-                    </Badge>
-                  </TableCell>
-                  {/* Action Buttons for HR only */}
+            <Table className="min-w-[650px]">
+              <TableHeader>
+                <TableRow className="bg-[#060B19]/80 hover:bg-[#060B19]/80 border-b border-slate-800">
+                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 pl-6">DATE</TableHead>
+                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">PLAYER</TableHead>
+                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">ACTIVITY</TableHead>
+                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">TIME</TableHead>
+                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">STATUS</TableHead>
+                  {/* Show Action column for HR (Validate / Delete) */}
                   {canGrant && (
-                    <TableCell className="text-right">
-                      <div className="flex justify-end items-center gap-2">
-                        {log.status === 'Pending' && (
-                          <Button 
-                            size="sm" 
-                            onClick={() => handleApprove(log.id)} 
-                            className="bg-green-600 hover:bg-green-500 pixel-corners h-7 px-3 text-[10px] pixel-font"
-                          >
-                            VALIDATE
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDelete(log.id)}
-                          className="h-7 w-7 p-0 pixel-corners text-red-500 hover:text-red-400 hover:bg-red-500/10"
-                          title="Delete log and update player total"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 text-right pr-6">ACTIONS</TableHead>
                   )}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {hours.length === 0 ? (
+                  <TableRow className="hover:bg-transparent border-b border-slate-800/60">
+                    <TableCell colSpan={canGrant ? 6 : 5} className="text-center py-12 text-slate-400 font-orbitron text-xs uppercase tracking-wider">
+                      NO SESSION LOGS RECORDED
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  hours.map((log) => (
+                    <TableRow key={log.id} className="hover:bg-[#FFBF10]/[0.04] border-b border-slate-800/60 font-mono text-xs transition-colors">
+                      <TableCell className="text-slate-300 font-mono pl-6">
+                        {log.createdAt ? new Date(log.createdAt).toLocaleDateString() : '—'}
+                      </TableCell>
+                      <TableCell className="text-white font-medium">
+                        {log.user?.name || '—'}
+                      </TableCell>
+                      <TableCell className="text-slate-300 max-w-xs truncate">
+                        {log.description}
+                      </TableCell>
+                      <TableCell className={log.amount < 0 ? 'text-red-400 font-bold font-mono' : 'text-[#FFBF10] font-semibold font-mono'}>
+                        {formatMinutesToDisplay(log.amount)}
+                        <span className="text-slate-500 text-[10px] ml-1.5 font-normal">({formatMinutesToPseudoDecimal(log.amount)})</span>
+                      </TableCell>
+                      <TableCell>
+                        <Badge 
+                          variant="outline" 
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-orbitron uppercase tracking-wider font-semibold border ${
+                            log.status === 'Approved' 
+                              ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.15)]' 
+                              : log.status === 'Pending'
+                              ? 'bg-[#FFBF10]/10 border-[#FFBF10]/40 text-[#FFBF10] shadow-[0_0_10px_rgba(255,191,16,0.15)]'
+                              : 'bg-red-500/10 border-red-500/40 text-red-400'
+                          }`}
+                        >
+                          {log.status.toUpperCase()}
+                        </Badge>
+                      </TableCell>
+                      {/* Action Buttons for HR only */}
+                      {canGrant && (
+                        <TableCell className="text-right pr-6">
+                          <div className="flex justify-end items-center gap-2">
+                            {log.status === 'Pending' && (
+                              <Button 
+                                size="sm" 
+                                onClick={() => {
+                                  playClickSound();
+                                  handleApprove(log.id);
+                                }} 
+                                className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-md h-7 px-3 text-[10px] font-orbitron uppercase tracking-wider font-bold shadow-[0_0_12px_rgba(16,185,129,0.3)] transition-all"
+                              >
+                                VALIDATE
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                playClickSound();
+                                handleDelete(log.id);
+                              }}
+                              className="h-7 w-7 p-0 rounded-md text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-colors"
+                              title="Delete log and update player total"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </div>
         </CardContent>
       </Card>
