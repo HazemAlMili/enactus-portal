@@ -8,6 +8,140 @@
  * - Shared -4dB DynamicsCompressorNode + calibrated auto-ducking
  */
 
+// --- Persistent Master Volume & Mute Preferences ---
+export interface AudioPrefs {
+  volume: number; // 0.0 to 1.0
+  isMuted: boolean;
+}
+
+const AUDIO_PREFS_STORAGE_KEY = 'enactus_space_audio_prefs_v1';
+
+function readStoredPrefs(): AudioPrefs {
+  if (typeof window === 'undefined') {
+    return { volume: 0.85, isMuted: false };
+  }
+  try {
+    const raw = localStorage.getItem(AUDIO_PREFS_STORAGE_KEY);
+    if (!raw) return { volume: 0.85, isMuted: false };
+    const parsed = JSON.parse(raw);
+    const volume =
+      typeof parsed?.volume === 'number' && !isNaN(parsed.volume)
+        ? Math.max(0, Math.min(1, parsed.volume))
+        : 0.85;
+    const isMuted = Boolean(parsed?.isMuted);
+    return { volume, isMuted };
+  } catch {
+    return { volume: 0.85, isMuted: false };
+  }
+}
+
+function writeStoredPrefs(prefs: AudioPrefs) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(AUDIO_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or access errors
+  }
+}
+
+let currentAudioPrefs: AudioPrefs = readStoredPrefs();
+const DEFAULT_SERVER_PREFS: AudioPrefs = { volume: 0.85, isMuted: false };
+
+type AudioPrefsListener = () => void;
+const audioPrefsListeners = new Set<AudioPrefsListener>();
+
+function notifyPrefsListeners() {
+  audioPrefsListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors
+    }
+  });
+}
+
+function applyMasterVolumeGain(targetGain: number) {
+  if (!sharedEngine) return;
+  try {
+    const { ctx, masterVolumeGain } = sharedEngine;
+    const now = ctx.currentTime;
+    masterVolumeGain.gain.cancelScheduledValues(now);
+    // Smooth click-free exponential transition with 18ms time constant
+    masterVolumeGain.gain.setTargetAtTime(targetGain, now, 0.018);
+  } catch {
+    // Ignore context errors
+  }
+}
+
+export function getAudioPrefs(): AudioPrefs {
+  return currentAudioPrefs;
+}
+
+export function getServerAudioPrefs(): AudioPrefs {
+  return DEFAULT_SERVER_PREFS;
+}
+
+export function subscribeAudioPrefs(listener: AudioPrefsListener): () => void {
+  audioPrefsListeners.add(listener);
+  return () => {
+    audioPrefsListeners.delete(listener);
+  };
+}
+
+export function setMasterVolume(vol: number): void {
+  const clamped = Math.max(0, Math.min(1, vol));
+  let isMuted = currentAudioPrefs.isMuted;
+  if (clamped === 0) {
+    isMuted = true;
+  } else if (isMuted && clamped > 0) {
+    isMuted = false;
+  }
+  currentAudioPrefs = { volume: clamped, isMuted };
+  writeStoredPrefs(currentAudioPrefs);
+  const effectiveGain = currentAudioPrefs.isMuted ? 0 : currentAudioPrefs.volume;
+  applyMasterVolumeGain(effectiveGain);
+  notifyPrefsListeners();
+
+  if (!currentAudioPrefs.isMuted && effectiveGain > 0) {
+    const engine = getAudioEngine();
+    if (engine && engine.ctx.state === "suspended") {
+      engine.ctx.resume().catch(() => {});
+    }
+    if (!ambientInstance?.isActive && typeof window !== "undefined") {
+      const isDashboard = window.location.pathname.startsWith('/dashboard');
+      startSpaceAmbient(isDashboard ? 'portal' : 'login').catch(() => {});
+    }
+  }
+}
+
+export function setAudioMuted(muted: boolean): void {
+  let volume = currentAudioPrefs.volume;
+  if (!muted && volume === 0) {
+    volume = 0.85;
+  }
+  currentAudioPrefs = { volume, isMuted: muted };
+  writeStoredPrefs(currentAudioPrefs);
+  const effectiveGain = currentAudioPrefs.isMuted ? 0 : currentAudioPrefs.volume;
+  applyMasterVolumeGain(effectiveGain);
+  notifyPrefsListeners();
+
+  if (!muted) {
+    const engine = getAudioEngine();
+    if (engine && engine.ctx.state === "suspended") {
+      engine.ctx.resume().catch(() => {});
+    }
+    if (!ambientInstance?.isActive && typeof window !== "undefined") {
+      const isDashboard = window.location.pathname.startsWith('/dashboard');
+      startSpaceAmbient(isDashboard ? 'portal' : 'login').catch(() => {});
+    }
+  }
+}
+
+export function toggleAudioMute(): boolean {
+  setAudioMuted(!currentAudioPrefs.isMuted);
+  return currentAudioPrefs.isMuted;
+}
+
 // --- Ambient mode: 'login' (bright, 2800Hz) | 'portal' (deep, 430Hz, quieter) ---
 type AmbientMode = 'login' | 'portal';
 let currentAmbientMode: AmbientMode = 'login';
@@ -23,6 +157,7 @@ function getMoodFilterFreq(mode: AmbientMode): number {
 interface AudioEngine {
   ctx: AudioContext;
   masterCompressor: DynamicsCompressorNode;
+  masterVolumeGain: GainNode;
 }
 
 interface AmbientInstance {
@@ -166,9 +301,15 @@ function getAudioEngine(): AudioEngine | null {
       masterCompressor.ratio.setValueAtTime(3.5, ctx.currentTime);
       masterCompressor.attack.setValueAtTime(0.005, ctx.currentTime);
       masterCompressor.release.setValueAtTime(0.15, ctx.currentTime);
-      masterCompressor.connect(ctx.destination);
 
-      sharedEngine = { ctx, masterCompressor };
+      const masterVolumeGain = ctx.createGain();
+      const initialGain = currentAudioPrefs.isMuted ? 0 : currentAudioPrefs.volume;
+      masterVolumeGain.gain.setValueAtTime(initialGain, ctx.currentTime);
+
+      masterCompressor.connect(masterVolumeGain);
+      masterVolumeGain.connect(ctx.destination);
+
+      sharedEngine = { ctx, masterCompressor, masterVolumeGain };
     }
 
     if (sharedEngine.ctx.state === "suspended") {

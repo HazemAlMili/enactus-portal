@@ -176,7 +176,7 @@ const WelcomeScreen = ({ onComplete }: WelcomeScreenProps) => {
 
             {/* Unified Orbitron Title */}
             <h1 className="font-orbitron text-2xl sm:text-4xl md:text-[42px] font-black text-center tracking-[0.18em] sm:tracking-[0.22em] text-white uppercase drop-shadow-[0_0_24px_rgba(255,191,16,0.28)]">
-              WELCOME TO OUR PORTAL
+              WELCOME TO OUR SPACE
             </h1>
 
             {/* Signature Solid Enactus Gold Horizontal Divider */}

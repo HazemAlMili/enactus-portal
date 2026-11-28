@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Press_Start_2P, Orbitron, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import CloudBackground from "@/components/layout/CloudBackground";
+import SpaceAudioControl from "@/components/layout/SpaceAudioControl";
 import { NotificationProvider } from "@/components/ui/notification";
 
 // Optimize font loading with proper display strategy
@@ -58,6 +59,7 @@ export default function RootLayout({
         <NotificationProvider>
           <CloudBackground />
           <main className="relative z-10">{children}</main>
+          <SpaceAudioControl />
         </NotificationProvider>
       </body>
     </html>
