@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { AlertTriangle, Clock, CheckSquare, User as UserIcon, ShieldAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
+import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
 
 interface MemberHistoryModalProps {
   memberId: string | null;
@@ -49,21 +50,25 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-card border-2 border-primary pixel-corners max-w-2xl w-[95%] shadow-[0_0_30px_rgba(var(--primary-rgb),0.3)] h-[85vh] flex flex-col p-0 overflow-hidden">
-        <div className="p-6 bg-primary/10 border-b-2 border-primary/20">
-          <DialogTitle className="pixel-font text-white flex items-center gap-2 text-lg">
-            <UserIcon className="w-5 h-5 text-primary" />
-            {loading ? "SCANNING AGENT..." : data?.profile?.name?.toUpperCase() || "AGENT DATA"}
+      <DialogContent className="backdrop-blur-2xl bg-[#0B1638]/95 border border-[#FFBF10]/40 rounded-2xl max-w-2xl w-[95%] shadow-[0_0_60px_rgba(2,4,10,0.95),0_0_25px_rgba(255,191,16,0.16)] h-[85vh] flex flex-col p-0 overflow-hidden text-white">
+        <div className={COSMIC_CLASSES.cardSpecular} />
+
+        <div className="p-6 bg-[#0F1E4A]/60 border-b border-[#FFBF10]/20">
+          <DialogTitle className="font-orbitron text-white flex items-center gap-2.5 text-base sm:text-lg font-extrabold tracking-[0.14em] uppercase">
+            <div className="p-1.5 bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-lg">
+              <UserIcon className="w-5 h-5 text-[#FFBF10]" />
+            </div>
+            <span>{loading ? "SCANNING AGENT..." : data?.profile?.name?.toUpperCase() || "AGENT DATA"}</span>
           </DialogTitle>
           {!loading && data?.profile && (
-            <DialogDescription className="text-[10px] font-mono text-gray-400 mt-1 uppercase tracking-widest">
+            <DialogDescription className="text-[10px] font-orbitron tracking-[0.14em] text-slate-300 mt-2 uppercase">
               ROLE: {data.profile.role} {'//'} DEPT: {data.profile.department} {'//'} STANDING: {(data.profile.warnings?.length || 0) >= 3 ? 'CRITICAL' : 'ACTIVE'}
             </DialogDescription>
           )}
         </div>
 
         {/* Custom Tab Switcher */}
-        <div className="flex bg-black/40 border-b border-primary/20 shrink-0">
+        <div className="flex bg-[#02040A]/75 border-b border-[#FFBF10]/20 shrink-0">
           {([
             { id: 'standing', label: 'STANDING', icon: ShieldAlert },
             { id: 'impact', label: 'IMPACT', icon: Clock },
@@ -73,32 +78,32 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-3 px-2 border-r last:border-r-0 border-primary/20 transition-all text-[10px] pixel-font",
-                activeTab === tab.id 
-                  ? "bg-primary/20 text-white" 
-                  : "text-gray-500 hover:bg-primary/5 hover:text-gray-300"
+                "flex-1 flex items-center justify-center gap-2 py-3 px-2 border-r last:border-r-0 border-[#FFBF10]/15 transition-all text-[10px] font-orbitron tracking-[0.14em] uppercase",
+                activeTab === tab.id
+                  ? "bg-[#0F1E4A]/90 text-[#FFBF10] border-b-2 border-b-[#FFBF10] font-bold"
+                  : "text-slate-400 hover:bg-[#0F1E4A]/40 hover:text-white"
               )}
             >
-              <tab.icon className={cn("w-3 h-3", activeTab === tab.id ? "text-primary" : "text-gray-600")} />
+              <tab.icon className={cn("w-3.5 h-3.5", activeTab === tab.id ? "text-[#FFBF10]" : "text-slate-500")} />
               {tab.label}
             </button>
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 cosmic-scrollbar">
           {loading ? (
             <div className="h-full flex flex-col items-center justify-center space-y-4">
-              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-              <p className="pixel-font text-xs text-primary/50 animate-pulse">DECRYPTING HISTORY...</p>
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#FFBF10] shadow-[0_0_20px_rgba(255,191,16,0.3)]"></div>
+              <p className="font-orbitron text-xs tracking-[0.18em] text-[#FFBF10]/80 animate-pulse uppercase">DECRYPTING HISTORY...</p>
             </div>
           ) : errorMsg ? (
             <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-4">
-              <div className="text-red-500 text-4xl mb-2">⚠️</div>
-              <p className="pixel-font text-xs text-red-500 uppercase tracking-widest">{errorMsg}</p>
-              <p className="font-mono text-[10px] text-gray-500 max-w-xs">
+              <div className="text-red-400 text-4xl mb-2">⚠️</div>
+              <p className="font-orbitron text-xs text-red-400 uppercase tracking-[0.14em]">{errorMsg}</p>
+              <p className="text-[11px] text-slate-400 max-w-xs">
                 Check if the backend server is running and the network connection is stable.
               </p>
-              <Button onClick={fetchHistory} variant="outline" className="pixel-corners pixel-font text-[10px] border-red-500/50 text-red-400">
+              <Button onClick={fetchHistory} variant="outline" className="rounded-lg font-orbitron text-[10px] tracking-[0.12em] border-red-500/50 bg-red-950/50 text-red-300 hover:bg-red-900/60 hover:text-white">
                 TRY AGAIN
               </Button>
             </div>
@@ -108,45 +113,45 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
               {activeTab === 'standing' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4 mb-6">
-                    <Card className="bg-primary/5 border border-primary/20 pixel-corners">
-                      <CardHeader className="p-3 pb-1">
-                        <p className="text-[8px] pixel-font text-primary/60 uppercase">Warning Count</p>
+                    <Card className="bg-[#060B19]/80 border border-[#FFBF10]/25 rounded-xl py-0">
+                      <CardHeader className="p-3.5 pb-1">
+                        <p className="text-[9px] font-orbitron tracking-[0.14em] text-[#FFBF10] uppercase">Warning Count</p>
                       </CardHeader>
-                      <CardContent className="p-3 pt-0">
-                        <p className="text-lg pixel-font text-white">{data.profile.warnings?.length || 0}</p>
+                      <CardContent className="p-3.5 pt-0">
+                        <p className="text-xl font-orbitron font-bold text-white">{data.profile.warnings?.length || 0}</p>
                       </CardContent>
                     </Card>
-                    <Card className="bg-primary/5 border border-primary/20 pixel-corners">
-                      <CardHeader className="p-3 pb-1">
-                        <p className="text-[8px] pixel-font text-primary/60 uppercase">Points Lost</p>
+                    <Card className="bg-[#060B19]/80 border border-blue-400/25 rounded-xl py-0">
+                      <CardHeader className="p-3.5 pb-1">
+                        <p className="text-[9px] font-orbitron tracking-[0.14em] text-blue-300 uppercase">Points Lost</p>
                       </CardHeader>
-                      <CardContent className="p-3 pt-0">
-                        <p className="text-lg pixel-font text-white">{(data.profile.warnings?.length || 0) * 50}</p>
+                      <CardContent className="p-3.5 pt-0">
+                        <p className="text-xl font-orbitron font-bold text-white">{(data.profile.warnings?.length || 0) * 50}</p>
                       </CardContent>
                     </Card>
                   </div>
 
-                  <h4 className="pixel-font text-[10px] text-red-500 flex items-center gap-2">
-                    <AlertTriangle className="w-3 h-3" />
+                  <h4 className="font-orbitron text-[10px] tracking-[0.14em] text-red-400 flex items-center gap-2 uppercase">
+                    <AlertTriangle className="w-3.5 h-3.5" />
                     DISCIPLINARY RECORD
                   </h4>
 
                   {(!data.profile.warnings || data.profile.warnings.length === 0) ? (
-                    <div className="p-8 text-center border-2 border-dashed border-primary/10 pixel-corners">
-                      <p className="font-mono text-xs text-gray-500 uppercase tracking-widest">RECORD CLEAN : NO INFRACTIONS FOUND</p>
+                    <div className="p-8 text-center border border-dashed border-[#FFBF10]/20 rounded-xl bg-[#060B19]/50">
+                      <p className="font-orbitron text-xs text-slate-400 uppercase tracking-[0.14em]">RECORD CLEAN : NO INFRACTIONS FOUND</p>
                     </div>
                   ) : (
                     <div className="space-y-3">
                       {data.profile.warnings.map((w, i: number) => (
-                        <div key={i} className="bg-red-500/5 border border-red-500/20 p-3 pixel-corners">
+                        <div key={i} className="bg-red-950/30 border border-red-500/30 p-3.5 rounded-xl">
                           <div className="flex justify-between items-start mb-2">
-                            <span className="text-[10px] text-red-400 font-bold uppercase tracking-tighter">FLAG #{(data.profile.warnings?.length || 0) - i}</span>
-                            <span className="text-[9px] text-gray-500 font-mono">
+                            <span className="text-[10px] text-red-300 font-orbitron font-bold uppercase tracking-[0.1em]">FLAG #{(data.profile.warnings?.length || 0) - i}</span>
+                            <span className="text-[10px] text-slate-400">
                               {new Date(w.date).toLocaleDateString()}
                             </span>
                           </div>
-                          <p className="text-xs text-white/80 font-mono mb-2">{w.reason}</p>
-                          <p className="text-[8px] text-gray-500 font-mono uppercase">ISSUED BY: {w.issuer}</p>
+                          <p className="text-xs text-white/90 mb-2">{w.reason}</p>
+                          <p className="text-[9px] text-slate-400 font-orbitron uppercase tracking-[0.08em]">ISSUED BY: {w.issuer}</p>
                         </div>
                       ))}
                     </div>
@@ -158,58 +163,58 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
               {activeTab === 'impact' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4 mb-6">
-                      <Card className="bg-accent/5 border border-accent/20 pixel-corners">
-                        <CardHeader className="p-3 pb-1">
-                          <p className="text-[8px] pixel-font text-accent/60 uppercase">Total Lifetime Hours</p>
-                        </CardHeader>
-                        <CardContent className="p-3 pt-0">
-                          <p className="text-lg pixel-font text-white">{formatMinutesToPseudoDecimal(data.profile.hoursApproved || 0)}/hrs</p>
-                        </CardContent>
-                      </Card>
-                    <Card className="bg-accent/5 border border-accent/20 pixel-corners">
-                      <CardHeader className="p-3 pb-1">
-                        <p className="text-[8px] pixel-font text-accent/60 uppercase">Entries Found</p>
+                    <Card className="bg-[#060B19]/80 border border-[#FFBF10]/25 rounded-xl py-0">
+                      <CardHeader className="p-3.5 pb-1">
+                        <p className="text-[9px] font-orbitron tracking-[0.14em] text-[#FFBF10] uppercase">Total Lifetime Hours</p>
                       </CardHeader>
-                      <CardContent className="p-3 pt-0">
-                        <p className="text-lg pixel-font text-white">{data.logs?.length || 0}</p>
+                      <CardContent className="p-3.5 pt-0">
+                        <p className="text-xl font-orbitron font-bold text-white">{formatMinutesToPseudoDecimal(data.profile.hoursApproved || 0)}/hrs</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-[#060B19]/80 border border-blue-400/25 rounded-xl py-0">
+                      <CardHeader className="p-3.5 pb-1">
+                        <p className="text-[9px] font-orbitron tracking-[0.14em] text-blue-300 uppercase">Entries Found</p>
+                      </CardHeader>
+                      <CardContent className="p-3.5 pt-0">
+                        <p className="text-xl font-orbitron font-bold text-white">{data.logs?.length || 0}</p>
                       </CardContent>
                     </Card>
                   </div>
 
-                  <h4 className="pixel-font text-[10px] text-accent flex items-center gap-2">
-                    <Clock className="w-3 h-3" />
+                  <h4 className="font-orbitron text-[10px] tracking-[0.14em] text-[#FFBF10] flex items-center gap-2 uppercase">
+                    <Clock className="w-3.5 h-3.5" />
                     RECENT ACTIVITY LOG
                   </h4>
 
-                  <div className="border border-accent/20 pixel-corners overflow-hidden">
+                  <div className="border border-[#FFBF10]/25 rounded-xl overflow-hidden bg-[#060B19]/60">
                     <Table>
-                      <TableHeader className="bg-accent/10">
-                        <TableRow className="border-accent/20 hover:bg-transparent">
-                          <TableHead className="pixel-font text-[8px] text-accent h-8">DATE</TableHead>
-                          <TableHead className="pixel-font text-[8px] text-accent h-8">AMOUNT</TableHead>
-                          <TableHead className="pixel-font text-[8px] text-accent h-8">STATUS</TableHead>
+                      <TableHeader className="bg-[#0F1E4A]/75">
+                        <TableRow className="border-[#FFBF10]/20 hover:bg-transparent">
+                          <TableHead className="font-orbitron text-[9px] tracking-[0.12em] text-[#FFBF10] h-9">DATE</TableHead>
+                          <TableHead className="font-orbitron text-[9px] tracking-[0.12em] text-[#FFBF10] h-9">AMOUNT</TableHead>
+                          <TableHead className="font-orbitron text-[9px] tracking-[0.12em] text-[#FFBF10] h-9">STATUS</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {data.logs.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={3} className="text-center py-8 opacity-30 font-mono text-[10px]">NO LOGS RECORDED</TableCell>
+                            <TableCell colSpan={3} className="text-center py-8 text-slate-400 font-orbitron text-[10px] tracking-[0.14em]">NO LOGS RECORDED</TableCell>
                           </TableRow>
                         ) : (
                           data.logs.map((log) => (
-                            <TableRow key={log.id} className="border-accent/10 hover:bg-accent/5">
-                              <TableCell className="text-[10px] font-mono text-gray-400">
+                            <TableRow key={log.id} className="border-white/5 hover:bg-[#0F1E4A]/40 transition-colors">
+                              <TableCell className="text-[11px] text-slate-300">
                                 {new Date(log.date).toLocaleDateString()}
                               </TableCell>
-                              <TableCell className="text-[10px] font-bold text-white pixel-font">
+                              <TableCell className="text-[11px] font-bold text-white font-orbitron">
                                 {formatMinutesToPseudoDecimal(log.amount)}H
                               </TableCell>
                               <TableCell>
                                 <Badge variant="outline" className={cn(
-                                  "text-[8px] pixel-font px-1 py-0 rounded-none h-4",
-                                  log.status === 'Approved' ? 'border-green-500 text-green-500' : 
-                                  log.status === 'Rejected' ? 'border-red-500 text-red-500' : 
-                                  'border-yellow-500 text-yellow-500'
+                                  "text-[9px] font-orbitron px-2 py-0.5 rounded-md uppercase tracking-[0.08em]",
+                                  log.status === 'Approved' ? 'border-emerald-400/50 text-emerald-300 bg-emerald-500/10' :
+                                  log.status === 'Rejected' ? 'border-red-400/50 text-red-300 bg-red-500/10' :
+                                  'border-[#FFBF10]/50 text-[#FFBF10] bg-[#FFBF10]/10'
                                 )}>
                                   {log.status.toUpperCase()}
                                 </Badge>
@@ -227,42 +232,41 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
               {activeTab === 'missions' && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4 mb-6">
-                    <Card className="bg-secondary/5 border border-secondary/20 pixel-corners">
-                      <CardHeader className="p-3 pb-1">
-                        <p className="text-[8px] pixel-font text-secondary/60 uppercase">Completed Missions</p>
+                    <Card className="bg-[#060B19]/80 border border-[#FFBF10]/25 rounded-xl py-0">
+                      <CardHeader className="p-3.5 pb-1">
+                        <p className="text-[9px] font-orbitron tracking-[0.14em] text-[#FFBF10] uppercase">Completed Missions</p>
                       </CardHeader>
-                      <CardContent className="p-3 pt-0">
-                        <p className="text-lg pixel-font text-white">{data.profile.tasksCompleted || 0}</p>
+                      <CardContent className="p-3.5 pt-0">
+                        <p className="text-xl font-orbitron font-bold text-white">{data.profile.tasksCompleted || 0}</p>
                       </CardContent>
                     </Card>
-
                   </div>
 
-                  <h4 className="pixel-font text-[10px] text-secondary flex items-center gap-2">
-                    <CheckSquare className="w-3 h-3" />
+                  <h4 className="font-orbitron text-[10px] tracking-[0.14em] text-[#FFBF10] flex items-center gap-2 uppercase">
+                    <CheckSquare className="w-3.5 h-3.5" />
                     MISSION HISTORY / BLACK BOX
                   </h4>
 
                   <div className="space-y-3">
                     {data.tasks.length === 0 ? (
-                      <div className="p-8 text-center border-2 border-dashed border-secondary/10 pixel-corners">
-                        <p className="font-mono text-xs text-gray-500 uppercase tracking-widest">VACANT: NO MISSIONS ASSIGNED</p>
+                      <div className="p-8 text-center border border-dashed border-[#FFBF10]/20 rounded-xl bg-[#060B19]/50">
+                        <p className="font-orbitron text-xs text-slate-400 uppercase tracking-[0.14em]">VACANT: NO MISSIONS ASSIGNED</p>
                       </div>
                     ) : (
                       data.tasks.map((task) => (
-                        <div key={task.id} className="bg-secondary/5 border border-secondary/20 p-3 pixel-corners flex justify-between items-center group hover:border-secondary transition-colors">
+                        <div key={task.id} className="bg-[#060B19]/80 border border-white/15 p-3.5 rounded-xl flex justify-between items-center group hover:border-[#FFBF10]/50 transition-all">
                           <div className="min-w-0 flex-1">
-                            <h5 className="text-[11px] text-white pixel-font truncate">{task.title}</h5>
-                            <p className="text-[8px] text-gray-500 font-mono uppercase mt-0.5">
+                            <h5 className="text-xs text-white font-orbitron truncate tracking-[0.06em]">{task.title}</h5>
+                            <p className="text-[10px] text-slate-400 uppercase mt-1">
                               ASSIGNED: {new Date(task.createdAt).toLocaleDateString()}
                             </p>
                           </div>
                           <Badge variant="outline" className={cn(
-                            "text-[8px] pixel-font px-1.5 py-0.5 rounded-none flex-shrink-0 ml-4",
-                            task.status === 'Completed' ? 'border-green-500 text-green-500 bg-green-500/10' : 
-                            task.status === 'Submitted' ? 'border-blue-500 text-blue-500 bg-blue-500/10' : 
-                            task.status === 'Rejected' ? 'border-red-500 text-red-500 bg-red-500/10' : 
-                            'border-yellow-500 text-yellow-500 bg-yellow-500/10'
+                            "text-[9px] font-orbitron px-2 py-0.5 rounded-md flex-shrink-0 ml-4 uppercase tracking-[0.08em]",
+                            task.status === 'Completed' ? 'border-emerald-400/50 text-emerald-300 bg-emerald-500/10' :
+                            task.status === 'Submitted' ? 'border-blue-400/50 text-blue-300 bg-blue-500/10' :
+                            task.status === 'Rejected' ? 'border-red-400/50 text-red-300 bg-red-500/10' :
+                            'border-[#FFBF10]/50 text-[#FFBF10] bg-[#FFBF10]/10'
                           )}>
                             {task.status.toUpperCase()}
                           </Badge>
@@ -274,14 +278,14 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
               )}
             </>
           ) : (
-            <div className="h-full flex items-center justify-center opacity-30 font-mono text-xs text-red-500">
+            <div className="h-full flex items-center justify-center font-orbitron text-xs text-red-300 bg-red-950/30 border border-red-500/30 p-6 rounded-xl tracking-[0.12em]">
               [ ACCESS DENIED OR AGENT DELETED ]
             </div>
           )}
         </div>
 
-        <div className="p-4 bg-primary/5 border-t border-primary/20 flex justify-end shrink-0">
-          <Button onClick={onClose} variant="outline" className="pixel-corners pixel-font text-[10px] h-8 border-primary/50 text-primary">
+        <div className="p-4 bg-[#0F1E4A]/40 border-t border-[#FFBF10]/20 flex justify-end shrink-0">
+          <Button onClick={onClose} variant="outline" className="rounded-lg font-orbitron font-bold text-xs tracking-[0.12em] h-9 px-5 border-[#FFBF10]/40 bg-[#060B19]/80 text-[#FFBF10] hover:bg-[#0F1E4A] hover:border-[#FFBF10] transition-all">
             DISMISS REPORT
           </Button>
         </div>

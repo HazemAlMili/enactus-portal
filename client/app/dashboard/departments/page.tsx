@@ -14,16 +14,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import LoadingSpinner from '@/components/ui/loading-spinner';
-import { Users, CheckSquare } from 'lucide-react';
+import { Users, CheckSquare, Building, AlertTriangle, Edit3, Trash2 } from 'lucide-react';
 import { useNotification } from '@/components/ui/notification';
 import MemberHistoryModal from '@/components/modals/MemberHistoryModal';
 import { cn } from '@/lib/utils';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
+import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
+import DepartmentsLoading from './loading';
 
 // Force dynamic rendering - disable Next.js caching
 export const dynamic = 'force-dynamic';
-
 
 export default function DepartmentsPage() {
   const router = useRouter();
@@ -328,74 +328,102 @@ export default function DepartmentsPage() {
 
   const getStatusColor = useCallback((status: string) => {
     switch (status) {
-      case 'Pending': return 'border-yellow-500/50 text-yellow-400 bg-yellow-500/5';
-      case 'Submitted': return 'border-blue-500/50 text-blue-400 bg-blue-500/5';
-      case 'Completed': return 'border-green-500/50 text-green-400 bg-green-500/5';
-      case 'Rejected': return 'border-red-500/50 text-red-400 bg-red-500/5';
-      default: return 'border-gray-500/50 text-gray-400';
+      case 'Pending': return 'border-[#FFBF10]/50 text-[#FFBF10] bg-[#FFBF10]/10';
+      case 'Submitted': return 'border-blue-400/50 text-blue-300 bg-blue-500/10';
+      case 'Completed': return 'border-emerald-400/50 text-emerald-300 bg-emerald-500/10';
+      case 'Rejected': return 'border-red-400/50 text-red-300 bg-red-500/10';
+      default: return 'border-slate-500/50 text-slate-400';
     }
   }, []);
 
   if (isLoading) {
-    return <LoadingSpinner />;
+    return <DepartmentsLoading />;
   }
 
   return (
-    <div className="space-y-8 w-full max-w-full overflow-hidden">
+    <div className="space-y-8 w-full max-w-full overflow-hidden p-1">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-card p-6 border-b-4 border-b-primary pixel-corners">
-        <div className="min-w-0">
-          <h2 className="text-2xl md:text-3xl text-white pixel-font text-glow truncate">GUILD HALL</h2>
-          <p className="text-gray-400 font-mono text-xs mt-2">VIEW ACTIVE AGENTS AND DEPARTMENT MISSIONS</p>
+      <div className={`${COSMIC_CLASSES.card} flex flex-col md:flex-row justify-between items-start md:items-center gap-5 p-5 sm:p-6`}>
+        <div className={COSMIC_CLASSES.cardSpecular} />
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="p-2.5 bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-xl shrink-0 shadow-[0_0_16px_rgba(255,191,16,0.16)]">
+            <Building className="w-5 h-5 sm:w-6 sm:h-6 text-[#FFBF10]" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="font-orbitron text-xl sm:text-2xl md:text-3xl font-extrabold tracking-[0.16em] text-white uppercase drop-shadow-[0_0_18px_rgba(255,255,255,0.28)] truncate">
+              GUILD HALL
+            </h2>
+            <p className="font-orbitron text-[10px] sm:text-xs tracking-[0.14em] text-[#FFBF10] font-semibold uppercase mt-1 drop-shadow-[0_0_8px_rgba(255,191,16,0.35)]">
+              VIEW ACTIVE AGENTS AND DEPARTMENT MISSIONS
+            </p>
+          </div>
         </div>
-        
-        {/* Department Filter */}
-        {!isLocked && (
-          <div className="w-full md:w-48 shrink-0">
-            <Select value={selectedDept} onValueChange={setSelectedDept}>
-              <SelectTrigger className="pixel-corners border-secondary bg-background/50 text-xs pixel-font h-10 w-full">
-                <SelectValue placeholder="FILTER GUILD" />
-              </SelectTrigger>
-              <SelectContent className="pixel-corners bg-card border-secondary">
-                {(isHRHead || user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
-                  <SelectItem value="All">ALL GUILDS</SelectItem>
-                )}
-                {allDepartments.filter(dept => isHead && !isHRHead ? headDepartments.includes(dept) : isHRCoordinator ? coordinatorDepartments.includes(dept) : true).map(dept => {
-                  const shortName = ({
-                    'Organization': 'ORG', 'Marketing': 'MKT',
-                    'Multi-Media': 'MM', 'Presentation': 'PRES'
-                  } as Record<string, string>)[dept] || dept;
-                  return <SelectItem key={dept} value={dept}>{shortName} GUILD</SelectItem>;
-                })}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
 
-        {/* Team Filter (Sub-teams) */}
-        {selectedDept !== 'All' && SUB_TEAMS[selectedDept] && (
-          <div className="w-full md:w-48 shrink-0">
-            <Select value={selectedTeam} onValueChange={setSelectedTeam}>
-              <SelectTrigger className="pixel-corners border-accent bg-background/50 text-xs pixel-font h-10 w-full">
-                <SelectValue placeholder="FILTER TEAM" />
-              </SelectTrigger>
-              <SelectContent className="pixel-corners bg-card border-accent">
-                <SelectItem value="All">ALL TEAMS</SelectItem>
-                {SUB_TEAMS[selectedDept].map(team => (
-                  <SelectItem key={team} value={team}>{team.toUpperCase()}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        {/* Filter Controls */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+          {/* Department Filter */}
+          {!isLocked && (
+            <div className="w-full sm:w-52 shrink-0">
+              <Select value={selectedDept} onValueChange={setSelectedDept}>
+                <SelectTrigger className="rounded-lg border-[#FFBF10]/35 hover:border-[#FFBF10]/70 bg-[#060B19]/90 text-xs font-orbitron tracking-[0.12em] text-white h-10 w-full focus:ring-1 focus:ring-[#FFBF10] focus:border-[#FFBF10] shadow-[0_0_14px_rgba(255,191,16,0.08)] transition-all">
+                  <SelectValue placeholder="FILTER GUILD" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl backdrop-blur-2xl bg-[#0B1638]/95 border-[#FFBF10]/40 text-white shadow-[0_12px_40px_rgba(2,4,10,0.9)]">
+                  {(isHRHead || user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
+                    <SelectItem value="All" className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
+                      ALL GUILDS
+                    </SelectItem>
+                  )}
+                  {allDepartments.filter(dept => isHead && !isHRHead ? headDepartments.includes(dept) : isHRCoordinator ? coordinatorDepartments.includes(dept) : true).map(dept => {
+                    const shortName = ({
+                      'Organization': 'ORG', 'Marketing': 'MKT',
+                      'Multi-Media': 'MM', 'Presentation': 'PRES'
+                    } as Record<string, string>)[dept] || dept;
+                    return (
+                      <SelectItem key={dept} value={dept} className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
+                        {shortName} GUILD
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {/* Team Filter (Sub-teams) */}
+          {selectedDept !== 'All' && SUB_TEAMS[selectedDept] && (
+            <div className="w-full sm:w-48 shrink-0">
+              <Select value={selectedTeam} onValueChange={setSelectedTeam}>
+                <SelectTrigger className="rounded-lg border-blue-400/40 hover:border-[#FFBF10]/70 bg-[#060B19]/90 text-xs font-orbitron tracking-[0.12em] text-white h-10 w-full focus:ring-1 focus:ring-[#FFBF10] focus:border-[#FFBF10] transition-all">
+                  <SelectValue placeholder="FILTER TEAM" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl backdrop-blur-2xl bg-[#0B1638]/95 border-[#FFBF10]/40 text-white shadow-[0_12px_40px_rgba(2,4,10,0.9)]">
+                  <SelectItem value="All" className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
+                    ALL TEAMS
+                  </SelectItem>
+                  {SUB_TEAMS[selectedDept].map(team => (
+                    <SelectItem key={team} value={team} className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
+                      {team.toUpperCase()}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Tab Switcher */}
-      <div className="flex gap-2 px-1">
+      <div className="flex flex-wrap gap-3 px-1">
         <Button
           onClick={() => setActiveTab('members')}
-          variant={activeTab === 'members' ? 'default' : 'outline'}
-          className={`pixel-corners pixel-font text-xs gap-2 ${activeTab === 'members' ? 'bg-primary text-background' : 'border-primary/50 text-gray-400 hover:text-white'}`}
+          variant="ghost"
+          className={cn(
+            "rounded-lg font-orbitron text-xs tracking-[0.14em] uppercase gap-2 h-10 px-5 transition-all duration-200 focus-visible:ring-1 focus-visible:ring-[#FFBF10]",
+            activeTab === 'members'
+              ? "bg-[#0F1E4A]/90 hover:bg-[#0F1E4A] border border-[#FFBF10] text-[#FFBF10] hover:text-[#FFBF10] shadow-[0_0_18px_rgba(255,191,16,0.22)] font-bold"
+              : "bg-[#0B1638]/65 hover:bg-[#0F1E4A]/75 border border-white/15 hover:border-[#FFBF10]/55 text-slate-300 hover:text-[#FFBF10]"
+          )}
         >
           <Users className="h-4 w-4" />
           AGENTS
@@ -404,13 +432,23 @@ export default function DepartmentsPage() {
         {(user?.role !== 'Member' || isHRCoordinator || isTeamLeader) && (
           <Button
             onClick={() => setActiveTab('missions')}
-            variant={activeTab === 'missions' ? 'default' : 'outline'}
-            className={`pixel-corners pixel-font text-xs gap-2 ${activeTab === 'missions' ? 'bg-accent text-background' : 'border-accent/50 text-gray-400 hover:text-white'}`}
+            variant="ghost"
+            className={cn(
+              "rounded-lg font-orbitron text-xs tracking-[0.14em] uppercase gap-2 h-10 px-5 transition-all duration-200 focus-visible:ring-1 focus-visible:ring-[#FFBF10]",
+              activeTab === 'missions'
+                ? "bg-[#0F1E4A]/90 hover:bg-[#0F1E4A] border border-[#FFBF10] text-[#FFBF10] hover:text-[#FFBF10] shadow-[0_0_18px_rgba(255,191,16,0.22)] font-bold"
+                : "bg-[#0B1638]/65 hover:bg-[#0F1E4A]/75 border border-white/15 hover:border-[#FFBF10]/55 text-slate-300 hover:text-[#FFBF10]"
+            )}
           >
             <CheckSquare className="h-4 w-4" />
             MISSIONS
             {displayedMissionCount > 0 && (
-              <span className="bg-accent/30 text-accent px-1.5 py-0.5 rounded text-[10px] font-bold ml-1">
+              <span className={cn(
+                "px-2 py-0.5 rounded-full text-[10px] font-bold ml-1",
+                activeTab === 'missions'
+                  ? "bg-[#FFBF10] text-[#02040A]"
+                  : "bg-[#FFBF10]/20 text-[#FFBF10] border border-[#FFBF10]/40"
+              )}>
                 {displayedMissionCount}
               </span>
             )}
@@ -422,29 +460,41 @@ export default function DepartmentsPage() {
       {activeTab === 'members' && (
         <div className="space-y-8 pb-8">
           {Object.keys(groupedUsers).length === 0 && (
-            <p className="text-white font-mono text-center opacity-50">NO GUILD DATA ACCESSIBLE...</p>
+            <div className={`${COSMIC_CLASSES.card} p-12 text-center`}>
+              <div className={COSMIC_CLASSES.cardSpecular} />
+              <p className="text-slate-300/75 font-orbitron text-xs sm:text-sm tracking-[0.16em] uppercase">
+                NO GUILD DATA ACCESSIBLE...
+              </p>
+            </div>
           )}
           {Object.entries(displayedUserGroups).map(([dept, members]) => {
             if (!members) return null;
             return (
               <div key={dept} className="space-y-4">
                 <div className="flex flex-wrap items-center gap-4">
-                  <Badge className="bg-accent text-white pixel-font pixel-corners text-lg px-4 py-1 whitespace-nowrap">{dept} GUILD</Badge>
-                  <div className="h-1 bg-white/20 flex-1 pixel-corners min-w-[50px]"></div>
+                  <Badge className="inline-flex items-center gap-2 backdrop-blur-xl bg-[#0B1638]/80 border border-[#FFBF10]/45 shadow-[0_0_18px_rgba(255,191,16,0.16)] px-4 py-1.5 rounded-lg font-orbitron text-sm sm:text-base font-bold tracking-[0.16em] text-[#FFBF10] uppercase whitespace-nowrap hover:bg-[#0B1638]/80">
+                    <span className="w-2 h-2 rounded-full bg-[#FFBF10] shadow-[0_0_8px_#FFBF10]" />
+                    {dept} GUILD
+                  </Badge>
+                  <div className="h-[1px] bg-gradient-to-r from-[#FFBF10]/45 via-blue-400/25 to-transparent flex-1 min-w-[50px]" />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {members.map(member => (
-                    <Card key={member.id} className="bg-card border-2 border-white/10 pixel-corners hover:border-primary transition-all duration-300 group">
-                      <div className="flex flex-row items-center p-4 sm:p-6 gap-4">
+                    <Card
+                      key={member.id}
+                      className="relative backdrop-blur-2xl bg-[#0B1638]/70 border border-[#FFBF10]/25 hover:border-[#FFBF10]/65 shadow-[0_0_40px_rgba(15,30,74,0.85)] hover:shadow-[0_0_40px_rgba(15,30,74,0.95),0_0_20px_rgba(255,191,16,0.16)] rounded-2xl overflow-hidden transition-all duration-300 group py-0"
+                    >
+                      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[#FFBF10]/55 to-transparent opacity-60 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                      <div className="flex flex-row items-center p-4 sm:p-5 gap-4">
                         {/* Status Indicator Bar */}
-                        <div className="w-1.5 self-stretch bg-primary/30 rounded-full group-hover:bg-primary transition-colors" />
+                        <div className="w-1 self-stretch bg-[#FFBF10]/35 rounded-full group-hover:bg-[#FFBF10] group-hover:shadow-[0_0_10px_rgba(255,191,16,0.6)] transition-all" />
                         
                         {/* Name & Role Section */}
                         <div className="flex-1 min-w-0">
                           <CardTitle 
                             className={cn(
-                              "text-xs sm:text-sm font-bold text-white pixel-font break-words leading-relaxed",
-                              (canViewHistory && (!isHRHead || member.department === 'HR')) && "hover:text-primary cursor-pointer transition-colors"
+                              "text-xs sm:text-sm font-bold text-white font-orbitron tracking-[0.08em] break-words leading-relaxed",
+                              (canViewHistory && (!isHRHead || member.department === 'HR')) && "hover:text-[#FFBF10] cursor-pointer transition-colors"
                             )}
                             onClick={() => {
                               if (canViewHistory && (!isHRHead || member.department === 'HR')) {
@@ -455,24 +505,24 @@ export default function DepartmentsPage() {
                           >
                             {member.name}
                           </CardTitle>
-                          <div className="flex items-center gap-2 mt-2">
-                            <span className="text-[10px] bg-white/5 px-2 py-0.5 rounded text-gray-400 font-mono">
+                          <div className="flex flex-wrap items-center gap-2 mt-2">
+                            <span className="text-[10px] bg-[#060B19]/85 border border-white/15 px-2.5 py-0.5 rounded-md text-slate-300 font-orbitron tracking-[0.08em] uppercase">
                               {member.role}
                             </span>
                             {member.department === 'HR' && (
                               member.position === 'Team Leader' ? (
-                                <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/30 pixel-corners font-mono text-[8px] h-4 py-0 uppercase">TL</Badge>
+                                <Badge className="bg-[#FFBF10]/15 text-[#FFBF10] border border-[#FFBF10]/40 rounded-md font-orbitron text-[9px] h-5 px-2 uppercase hover:bg-[#FFBF10]/15">TL</Badge>
                               ) : (
-                                <Badge variant="outline" className="border-blue-500/30 text-blue-400 pixel-corners font-mono text-[8px] h-4 py-0 uppercase bg-blue-500/5">MB</Badge>
+                                <Badge variant="outline" className="border-blue-400/35 text-blue-300 rounded-md font-orbitron text-[9px] h-5 px-2 uppercase bg-blue-500/10">MB</Badge>
                               )
                             )}
                           </div>
                         </div>
 
                         {/* Hours Section (Right side) */}
-                        <div className="flex flex-col items-center justify-center pl-4 border-l border-white/5 min-w-[80px]">
-                          <span className="text-[10px] text-secondary font-mono mb-1">HOURS</span>
-                          <span className="text-xl sm:text-2xl text-primary pixel-font drop-shadow-[0_0_10px_rgba(157,0,255,0.3)]">
+                        <div className="flex flex-col items-center justify-center pl-4 border-l border-white/10 min-w-[85px]">
+                          <span className="text-[9px] text-slate-400 font-orbitron tracking-[0.18em] uppercase mb-1">HOURS</span>
+                          <span className="text-xl sm:text-2xl text-[#FFBF10] font-orbitron font-extrabold drop-shadow-[0_0_12px_rgba(255,191,16,0.35)]">
                             {member.hoursApproved === undefined ? '—' : formatMinutesToPseudoDecimal(member.hoursApproved)}
                           </span>
                         </div>
@@ -490,7 +540,12 @@ export default function DepartmentsPage() {
       {activeTab === 'missions' && (
         <div className="space-y-6 pb-8">
           {tasks.length === 0 && (
-            <p className="text-white font-mono text-center opacity-50">NO MISSIONS FOUND FOR YOUR DEPARTMENTS...</p>
+            <div className={`${COSMIC_CLASSES.card} p-12 text-center`}>
+              <div className={COSMIC_CLASSES.cardSpecular} />
+              <p className="text-slate-300/75 font-orbitron text-xs sm:text-sm tracking-[0.16em] uppercase">
+                NO MISSIONS FOUND FOR YOUR DEPARTMENTS...
+              </p>
+            </div>
           )}
           {Object.entries(displayedTaskGroups).map(([dept, deptTasks]) => {
             if (!deptTasks || deptTasks.length === 0) return null;
@@ -498,11 +553,14 @@ export default function DepartmentsPage() {
               <div key={dept} className="space-y-4">
                 {/* Dept Header */}
                 <div className="flex flex-wrap items-center gap-4">
-                  <Badge className="bg-primary/20 text-primary border border-primary/50 pixel-font pixel-corners text-lg px-4 py-1 whitespace-nowrap">
+                  <Badge className="inline-flex items-center gap-2 backdrop-blur-xl bg-[#0B1638]/80 border border-[#FFBF10]/45 shadow-[0_0_18px_rgba(255,191,16,0.16)] px-4 py-1.5 rounded-lg font-orbitron text-sm sm:text-base font-bold tracking-[0.16em] text-[#FFBF10] uppercase whitespace-nowrap hover:bg-[#0B1638]/80">
+                    <span className="w-2 h-2 rounded-full bg-[#FFBF10] shadow-[0_0_8px_#FFBF10]" />
                     {dept} MISSIONS
                   </Badge>
-                  <div className="h-1 bg-primary/20 flex-1 pixel-corners min-w-[50px]"></div>
-                  <span className="text-xs font-mono text-gray-500">{deptTasks.length} MISSION{deptTasks.length !== 1 ? 'S' : ''}</span>
+                  <div className="h-[1px] bg-gradient-to-r from-[#FFBF10]/45 via-blue-400/25 to-transparent flex-1 min-w-[50px]" />
+                  <span className="font-orbitron text-[10px] sm:text-xs tracking-[0.14em] text-slate-300 bg-[#060B19]/80 border border-white/15 px-3 py-1 rounded-lg uppercase">
+                    {deptTasks.length} MISSION{deptTasks.length !== 1 ? 'S' : ''}
+                  </span>
                 </div>
 
                 {/* Task Grid */}
@@ -510,37 +568,49 @@ export default function DepartmentsPage() {
                   {deptTasks.map(task => {
                     const isOverdue = task.deadline && new Date(task.deadline) < new Date() && task.status !== 'Completed';
                     return (
-                      <Card key={task.id} className={`bg-card border-2 pixel-corners min-w-0 transition-colors ${
-                        isOverdue ? 'border-red-500/40' : 'border-white/10 hover:border-primary/50'
-                      }`}>
-                        <CardHeader className="pb-2 space-y-2">
-                          <div className="flex justify-between items-start gap-2">
-                            <CardTitle className="text-sm text-white pixel-font leading-tight flex-1">{task.title}</CardTitle>
-                            <Badge variant="outline" className={`pixel-corners font-mono text-[10px] shrink-0 px-1.5 py-0.5 ${getStatusColor(task.status)}`}>
+                      <Card
+                        key={task.id}
+                        className={cn(
+                          "relative backdrop-blur-2xl bg-[#0B1638]/70 border rounded-2xl overflow-hidden min-w-0 transition-all duration-300 shadow-[0_0_40px_rgba(15,30,74,0.85)] py-0",
+                          isOverdue
+                            ? "border-red-500/50 hover:border-red-400/80 shadow-[0_0_24px_rgba(239,68,68,0.18)]"
+                            : "border-[#FFBF10]/25 hover:border-[#FFBF10]/60"
+                        )}
+                      >
+                        <div className={cn(
+                          "absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent to-transparent pointer-events-none",
+                          isOverdue ? "via-red-400/70" : "via-[#FFBF10]/60"
+                        )} />
+                        <CardHeader className="p-4 sm:p-5 pb-3 space-y-2.5">
+                          <div className="flex justify-between items-start gap-2.5">
+                            <CardTitle className="text-sm font-bold text-white font-orbitron tracking-[0.06em] leading-snug flex-1">
+                              {task.title}
+                            </CardTitle>
+                            <Badge variant="outline" className={cn("rounded-md font-orbitron text-[9px] tracking-[0.08em] shrink-0 px-2 py-0.5 uppercase", getStatusColor(task.status))}>
                               {task.status.toUpperCase()}
                             </Badge>
                           </div>
 
-                          <p className="text-xs font-mono text-gray-400 line-clamp-2">{task.description}</p>
+                          <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">{task.description}</p>
 
-                          <div className="flex flex-wrap gap-2 text-[10px] font-mono text-gray-500">
+                          <div className="flex flex-wrap gap-3 text-[10px] font-orbitron tracking-[0.08em]">
                             {task.taskHours && user?.role !== 'Member' && (
-                              <span className="text-yellow-400">💎 {task.taskHours}h</span>
+                              <span className="text-[#FFBF10] font-semibold">💎 {task.taskHours}h</span>
                             )}
                             {task.deadline && (
-                              <span className={isOverdue ? 'text-red-400' : 'text-gray-500'}>
+                              <span className={isOverdue ? 'text-red-400 font-semibold' : 'text-slate-400'}>
                                 ⏰ {new Date(task.deadline).toLocaleDateString()}
                                 {isOverdue && ' (OVERDUE)'}
                               </span>
                             )}
                           </div>
 
-                          <div className="flex flex-col gap-1 mt-2 border-t border-white/5 pt-2">
+                          <div className="flex flex-col gap-1.5 mt-2 border-t border-white/10 pt-2.5">
                             {/* Pending State */}
                             {task.status === 'Pending' && (
-                              <div className="flex items-center gap-1.5 px-2 py-1 bg-blue-500/10 border border-blue-500/30 pixel-corners">
-                                <span className="text-blue-400 font-bold tracking-wider text-[10px] uppercase">Assigned To:</span>
-                                <span className="text-blue-300 font-bold text-[10px] break-all leading-snug">
+                              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-500/10 border border-blue-400/30 rounded-lg">
+                                <span className="text-blue-300 font-orbitron font-bold tracking-[0.08em] text-[9px] uppercase">Assigned To:</span>
+                                <span className="text-blue-100 font-semibold text-[10px] break-all leading-snug">
                                   {task.assignedToList && task.assignedToList.length > 1
                                     ? `ALL DEPT MEMBERS (${task.assignedToList.length})`
                                     : task.assignedTo?.name || '—'}
@@ -550,9 +620,9 @@ export default function DepartmentsPage() {
 
                             {/* Submitted State */}
                             {task.status === 'Submitted' && task.statusCounts && (
-                              <div className="flex items-center gap-1.5 px-2 py-1 bg-yellow-500/10 border border-yellow-500/30 pixel-corners">
-                                <span className="text-yellow-400 font-bold tracking-wider text-[10px] uppercase">Submissions:</span>
-                                <span className="text-yellow-300 font-bold text-[10px] break-all leading-snug">
+                              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#FFBF10]/10 border border-[#FFBF10]/35 rounded-lg">
+                                <span className="text-[#FFBF10] font-orbitron font-bold tracking-[0.08em] text-[9px] uppercase">Submissions:</span>
+                                <span className="text-amber-100 font-semibold text-[10px] break-all leading-snug">
                                   {task.statusCounts.Submitted} / {task.assignedToList?.length || 1}
                                   {task.individualTasks && ` (${task.individualTasks.filter(t => t.status === 'Submitted').map(t => t.assignedTo?.name).join(', ')})`}
                                 </span>
@@ -561,9 +631,9 @@ export default function DepartmentsPage() {
 
                             {/* Rejected State */}
                             {task.status === 'Rejected' && (
-                              <div className="flex items-center gap-1.5 px-2 py-1 bg-red-500/20 border border-red-500/50 pixel-corners">
-                                <span className="text-red-500 font-bold tracking-wider text-[10px] uppercase">Rejected:</span>
-                                <span className="text-red-200 font-bold text-[10px] break-all leading-snug">
+                              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-red-950/40 border border-red-500/40 rounded-lg">
+                                <span className="text-red-300 font-orbitron font-bold tracking-[0.08em] text-[9px] uppercase">Rejected:</span>
+                                <span className="text-red-100 font-semibold text-[10px] break-all leading-snug">
                                   {task.individualTasks 
                                     ? task.individualTasks.filter(t => t.status === 'Rejected').map(t => t.assignedTo?.name).join(', ')
                                     : task.assignedTo?.name || '—'}
@@ -573,9 +643,9 @@ export default function DepartmentsPage() {
 
                             {/* Completed State */}
                             {task.status === 'Completed' && (
-                              <div className="flex items-center gap-1.5 px-2 py-1 bg-green-500/20 border border-green-500/50 pixel-corners">
-                                <span className="text-green-500 font-bold tracking-wider text-[10px] uppercase">Completed By:</span>
-                                <span className="text-green-200 font-bold text-[10px] break-all leading-snug">
+                              <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-950/40 border border-emerald-500/40 rounded-lg">
+                                <span className="text-emerald-300 font-orbitron font-bold tracking-[0.08em] text-[9px] uppercase">Completed By:</span>
+                                <span className="text-emerald-100 font-semibold text-[10px] break-all leading-snug">
                                   {task.individualTasks
                                     ? task.individualTasks.filter(t => t.status === 'Completed').map(t => t.assignedTo?.name).join(', ')
                                     : task.assignedTo?.name || '—'}
@@ -583,8 +653,8 @@ export default function DepartmentsPage() {
                               </div>
                             )}
 
-                            <div className="text-[10px] font-mono text-gray-500 mt-1">
-                              <span className="text-primary">ISSUED BY: </span>
+                            <div className="text-[10px] font-orbitron tracking-[0.08em] text-slate-400 mt-1">
+                              <span className="text-[#FFBF10] font-semibold">ISSUED BY: </span>
                               {task.assignedBy?.name || '—'}
                             </div>
                           </div>
@@ -592,23 +662,25 @@ export default function DepartmentsPage() {
 
                         {/* Edit / Delete — only for canManage users */}
                         {canManage && (!isHRHead || task.department === 'HR') && (
-                          <CardContent className="pt-0">
-                            <div className="flex gap-2 border-t border-white/5 pt-3">
+                          <CardContent className="p-4 sm:p-5 pt-0">
+                            <div className="flex gap-2 border-t border-white/10 pt-3">
                               <Button
                                 onClick={() => openEdit(task)}
                                 variant="outline"
                                 size="sm"
-                                className="flex-1 pixel-corners pixel-font text-xs border-blue-500/50 text-blue-400 hover:bg-blue-500/10"
+                                className="flex-1 rounded-lg font-orbitron font-bold text-[11px] tracking-[0.1em] border-blue-400/40 bg-blue-500/10 text-blue-200 hover:bg-blue-500/20 hover:border-blue-400/70 hover:text-white transition-all gap-1.5"
                               >
-                                ✏️ EDIT
+                                <Edit3 className="w-3.5 h-3.5" />
+                                EDIT
                               </Button>
                               <Button
                                 onClick={() => setDeleteTaskId(task.id)}
                                 variant="outline"
                                 size="sm"
-                                className="flex-1 pixel-corners pixel-font text-xs border-red-500/50 text-red-400 hover:bg-red-500/10"
+                                className="flex-1 rounded-lg font-orbitron font-bold text-[11px] tracking-[0.1em] border-red-500/40 bg-red-950/50 text-red-200 hover:bg-red-900/70 hover:border-red-400/70 hover:text-white transition-all gap-1.5"
                               >
-                                🗑️ DELETE
+                                <Trash2 className="w-3.5 h-3.5" />
+                                DELETE
                               </Button>
                             </div>
                           </CardContent>
@@ -625,74 +697,78 @@ export default function DepartmentsPage() {
 
       {/* ═══════════ EDIT TASK MODAL ═══════════ */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="bg-card border-2 border-blue-500 pixel-corners max-w-lg shadow-[0_0_30px_rgba(59,130,246,0.3)]">
-          <DialogHeader>
-            <DialogTitle className="pixel-font text-blue-400 text-sm">📝 EDIT MISSION</DialogTitle>
+        <DialogContent className="backdrop-blur-2xl bg-[#0B1638]/95 border border-[#FFBF10]/40 rounded-2xl max-w-lg shadow-[0_0_60px_rgba(2,4,10,0.95),0_0_25px_rgba(255,191,16,0.16)] text-white p-6 overflow-hidden">
+          <div className={COSMIC_CLASSES.cardSpecular} />
+          <DialogHeader className="pb-2 border-b border-[#FFBF10]/20">
+            <DialogTitle className="font-orbitron font-bold tracking-[0.14em] text-[#FFBF10] text-sm uppercase flex items-center gap-2">
+              <Edit3 className="w-4 h-4 text-[#FFBF10]" />
+              EDIT MISSION
+            </DialogTitle>
             <DialogDescription className="sr-only">Update the selected Mission details and reward.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4 pt-2">
             <div className="space-y-2">
-              <Label className="pixel-font text-xs text-blue-400">MISSION TITLE</Label>
+              <Label className="font-orbitron text-[10px] font-bold tracking-[0.14em] text-slate-200 uppercase">MISSION TITLE</Label>
               <Input
                 value={editTitle}
                 onChange={e => setEditTitle(e.target.value)}
-                className="bg-background pixel-corners font-mono text-sm border-blue-500/50"
+                className="bg-[#060B19]/90 border border-white/15 focus:border-[#FFBF10] text-white placeholder:text-slate-500 rounded-lg text-sm focus-visible:ring-1 focus-visible:ring-[#FFBF10] focus-visible:outline-none transition-all"
                 placeholder="Enter new title..."
               />
             </div>
             <div className="space-y-2">
-              <Label className="pixel-font text-xs text-blue-400">MISSION DESCRIPTION</Label>
+              <Label className="font-orbitron text-[10px] font-bold tracking-[0.14em] text-slate-200 uppercase">MISSION DESCRIPTION</Label>
               <Textarea
                 value={editDescription}
                 onChange={e => setEditDescription(e.target.value)}
-                className="bg-background pixel-corners font-mono text-sm border-blue-500/50 min-h-[100px]"
+                className="bg-[#060B19]/90 border border-white/15 focus:border-[#FFBF10] text-white placeholder:text-slate-500 rounded-lg text-sm min-h-[100px] focus-visible:ring-1 focus-visible:ring-[#FFBF10] focus-visible:outline-none transition-all"
                 placeholder="Enter new description..."
               />
             </div>
             <div className="space-y-2">
-              <Label className="pixel-font text-xs text-blue-400">INTELLIGENCE / RESOURCES LINK</Label>
+              <Label className="font-orbitron text-[10px] font-bold tracking-[0.14em] text-slate-200 uppercase">INTELLIGENCE / RESOURCES LINK</Label>
               <Textarea
                 value={editResources}
                 onChange={e => setEditResources(e.target.value)}
-                className="bg-background pixel-corners font-mono text-sm border-blue-500/50"
+                className="bg-[#060B19]/90 border border-white/15 focus:border-[#FFBF10] text-white placeholder:text-slate-500 rounded-lg text-sm focus-visible:ring-1 focus-visible:ring-[#FFBF10] focus-visible:outline-none transition-all"
                 placeholder="One resource link per line"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="pixel-font text-xs text-red-400">⏰ DEADLINE</Label>
+                <Label className="font-orbitron text-[10px] font-bold tracking-[0.14em] text-red-300 uppercase">⏰ DEADLINE</Label>
                 <Input
                   type="date"
                   value={editDeadline}
                   onChange={e => setEditDeadline(e.target.value)}
-                  className="bg-background pixel-corners font-mono text-sm border-red-500/50 [color-scheme:dark]"
+                  className="bg-[#060B19]/90 border border-white/15 focus:border-[#FFBF10] text-white rounded-lg text-sm [color-scheme:dark] focus-visible:ring-1 focus-visible:ring-[#FFBF10] focus-visible:outline-none transition-all"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="pixel-font text-xs text-yellow-400">💎 REWARD HOURS</Label>
+                <Label className="font-orbitron text-[10px] font-bold tracking-[0.14em] text-[#FFBF10] uppercase">💎 REWARD HOURS</Label>
                 <Input
                   type="number"
                   min="0"
                   step="any"
                   value={editHours}
                   onChange={e => setEditHours(e.target.value)}
-                  className="bg-background pixel-corners font-mono text-sm border-yellow-500/50"
+                  className="bg-[#060B19]/90 border border-white/15 focus:border-[#FFBF10] text-white rounded-lg text-sm focus-visible:ring-1 focus-visible:ring-[#FFBF10] focus-visible:outline-none transition-all"
                   placeholder="0"
                 />
               </div>
             </div>
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-3 pt-3 border-t border-white/10">
               <Button
                 onClick={() => selectedTask && handleEditTask(selectedTask.id)}
                 disabled={!editTitle.trim() || !editDescription.trim()}
-                className="pixel-corners pixel-font text-xs bg-green-600 hover:bg-green-500 disabled:opacity-50"
+                className="flex-1 rounded-lg font-orbitron font-extrabold text-xs tracking-[0.12em] bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] shadow-[0_0_20px_rgba(255,191,16,0.28)] disabled:opacity-50 transition-all"
               >
                 ✅ SAVE CHANGES
               </Button>
               <Button
                 onClick={() => setIsEditOpen(false)}
                 variant="outline"
-                className="pixel-corners pixel-font text-xs border-gray-500 text-gray-400"
+                className="rounded-lg font-orbitron font-semibold text-xs tracking-[0.12em] border-white/20 bg-[#060B19]/70 text-slate-300 hover:text-white hover:border-white/40 transition-all"
               >
                 ✖️ CANCEL
               </Button>
@@ -703,18 +779,21 @@ export default function DepartmentsPage() {
 
       {/* ═══════════ DELETE CONFIRMATION MODAL ═══════════ */}
       {deleteTaskId && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-4" onClick={() => setDeleteTaskId(null)}>
-          <div className="bg-card border-2 border-red-500 pixel-corners p-6 max-w-md w-full shadow-[0_0_30px_rgba(239,68,68,0.5)]" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-[#02040A]/80 backdrop-blur-sm flex items-center justify-center z-[100] p-4" onClick={() => setDeleteTaskId(null)}>
+          <div className="relative backdrop-blur-2xl bg-[#0B1638]/95 border border-red-500/50 rounded-2xl p-6 max-w-md w-full shadow-[0_0_60px_rgba(2,4,10,0.95),0_0_30px_rgba(239,68,68,0.25)] text-white overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-red-400/75 to-transparent pointer-events-none" />
             <div className="flex items-center gap-3 mb-4">
-              <span className="text-3xl">⚠️</span>
-              <h3 className="pixel-font text-red-500 text-lg">DELETE MISSION?</h3>
+              <div className="p-2 bg-red-500/15 border border-red-500/40 rounded-xl">
+                <AlertTriangle className="w-6 h-6 text-red-400" />
+              </div>
+              <h3 className="font-orbitron font-bold tracking-[0.12em] text-red-400 text-lg uppercase">DELETE MISSION?</h3>
             </div>
             
             <div className="space-y-3 mb-6">
-              <p className="font-mono text-sm text-gray-300">
+              <p className="text-sm text-slate-300 leading-relaxed">
                 Are you sure you want to delete this mission?
               </p>
-              <p className="font-mono text-xs text-red-400">
+              <p className="font-orbitron text-xs tracking-[0.08em] text-red-400">
                 ⚠️ This action cannot be undone.
               </p>
             </div>
@@ -722,14 +801,14 @@ export default function DepartmentsPage() {
             <div className="flex gap-3">
               <Button
                 onClick={confirmDelete}
-                className="flex-1 bg-red-600 hover:bg-red-500 pixel-corners pixel-font text-xs"
+                className="flex-1 bg-red-600 hover:bg-red-500 text-white rounded-lg font-orbitron font-bold text-xs tracking-[0.12em] shadow-[0_0_20px_rgba(239,68,68,0.3)] transition-all"
               >
                 🗑️ CONFIRM DELETE
               </Button>
               <Button
                 onClick={() => setDeleteTaskId(null)}
                 variant="outline"
-                className="flex-1 pixel-corners pixel-font text-xs border-gray-500"
+                className="flex-1 rounded-lg font-orbitron font-semibold text-xs tracking-[0.12em] border-white/20 bg-[#060B19]/70 text-slate-300 hover:text-white hover:border-white/40 transition-all"
               >
                 ✖️ CANCEL
               </Button>

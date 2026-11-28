@@ -26,7 +26,7 @@ export default function DashboardLayout({
   // Initialize router and current pathname
   const router = useRouter();
   const pathname = usePathname();
-  const isCosmicRoute = pathname === '/dashboard' || pathname === '/dashboard/tasks' || pathname === '/dashboard/profile' || pathname === '/dashboard/change-password' || pathname === '/dashboard/leaderboard' || pathname === '/dashboard/hours' || pathname === '/dashboard/users';
+  const isCosmicRoute = pathname === '/dashboard' || pathname === '/dashboard/tasks' || pathname === '/dashboard/profile' || pathname === '/dashboard/change-password' || pathname === '/dashboard/leaderboard' || pathname === '/dashboard/hours' || pathname === '/dashboard/users' || pathname === '/dashboard/departments';
 
   // State to hold the current logged-in user
   const [user, setUser] = useState<User | null>(null);
