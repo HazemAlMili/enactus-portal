@@ -3,7 +3,17 @@
 // Import hooks and API
 import { useState, useEffect } from 'react';
 import { apiError } from '@/lib/apiError';
-import { departments as currentDepartments, operationDepartments, canonicalDepartment } from '@/lib/departments';
+import { departments as currentDepartments, sameDepartment } from '@/lib/departments';
+import {
+  effectiveTeamLeaderDepartments,
+  isEffectiveHRCoordinator,
+  isEffectiveHRTeamLeader,
+  isHRCoordinatorTarget,
+  isHRLeadership,
+  isRestrictedLegacyHR,
+  isRetiredDirector,
+  resolveCoordinatorDepartment,
+} from '@/lib/hrIdentity';
 import api from '@/lib/api';
 import type { User, HourLog } from '@/types';
 import { useRouter } from 'next/navigation';
@@ -65,29 +75,24 @@ export default function HoursPage() {
     const u = JSON.parse(sessionStorage.getItem('user') || '{}');
     setUser(u);
     
-    // Restrict Access: Only Leaders can access Hours Page
-    // Also ALLOW HR Coordinators (Member, HR, Title check), Directors, and GUESTS
-    const isHRCoordinator = u.role === 'Member' && u.department === 'HR' && u.title?.startsWith('HR Coordinator');
-    const isTeamLeader = u.department === 'HR' && u.position === 'Team Leader';
-    const isDirector = u.role === 'Operation Director' || u.role === 'Creative Director';
+    // Restrict Access: Only active authorized leaders/HR/observers (never retired Directors)
+    const isTeamLeader = isEffectiveHRTeamLeader(u);
+    const isHRCoordinator = !isTeamLeader && isEffectiveHRCoordinator(u);
+    const isRestrictedHR = isRestrictedLegacyHR(u);
     const isGuest = u.role === 'guest';
 
-    if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
+    if (isRetiredDirector(u) || (!['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isRestrictedHR && !isGuest)) {
        router.push('/dashboard');
        return;
     }
 
-    // Set default department for Directors
-    if (u.role === 'Operation Director') {
-      setSelectedDept('PR-FR'); // Default to first assigned department
-    } else if (u.role === 'Creative Director') {
-      setSelectedDept('Marketing'); // Default to first assigned department
-    }
-
-    fetchHours(); // initial fetch without filter
+    fetchHours();
     
-    // If Leader, fetch users for assignment
-    if (['Head', 'Vice Head', 'HR', 'General President', 'super_admin'].includes(u.role) || isHRCoordinator || isTeamLeader) {
+    // If authorized to grant hours, fetch assignable members (never for Hours observers or R7 restricted legacy HR)
+    const isObserver = ['General President', 'Vice President', 'super_admin'].includes(u.role);
+    const hasTLNonHRScope = isTeamLeader &&
+      effectiveTeamLeaderDepartments(u.responsibleDepartments).some((dept) => currentDepartments.includes(dept));
+    if (!isObserver && !isRestrictedHR && (isHRLeadership(u) || ['Head', 'Vice Head'].includes(u.role) || (isHRCoordinator && !isTeamLeader) || hasTLNonHRScope)) {
        fetchAssignableUsers(u);
     }
   }, [router]);
@@ -95,11 +100,21 @@ export default function HoursPage() {
   const fetchAssignableUsers = async (actor: User) => {
     try {
       const { data } = await api.get('/users');
-      // Filter strictly for Members
-      // Global organizational visibility does not expand the pre-existing
-      // HR Head grant picker. Separate HR administrative API rules are unchanged.
-      setAssignableUsers(data.filter((u: User) => u.role === 'Member' &&
-        !(actor.role === 'Head' && actor.department === 'HR' && u.department !== 'HR')));
+      // Filter strictly for eligible Members (plus legacy role='HR' HR-dept Coordinators for HR leadership oversight);
+      // restrict current & confirmed legacy Coordinators to their assigned department;
+      // exclude HR Members / HR Coordinators / self from Team Leader grant pickers.
+      const actorIsHRLeader = isHRLeadership(actor);
+      const actorIsTL = isEffectiveHRTeamLeader(actor);
+      const actorIsCoord = !actorIsTL && isEffectiveHRCoordinator(actor);
+      const coordDept = actorIsCoord ? resolveCoordinatorDepartment(actor) : null;
+      setAssignableUsers(data.filter((u: User) => {
+        const eligibleTarget = u.role === 'Member' || (actorIsHRLeader && u.department === 'HR' && u.role === 'HR');
+        if (!eligibleTarget) return false;
+        if (actorIsHRLeader && u.department !== 'HR') return false;
+        if (actorIsTL && (u.department === 'HR' || isHRCoordinatorTarget(u) || u.id === actor.id)) return false;
+        if (actorIsCoord && (!coordDept || !sameDepartment(u.department, coordDept))) return false;
+        return true;
+      }));
     } catch (error) {
        console.error(error);
     }
@@ -115,8 +130,8 @@ export default function HoursPage() {
       console.log('📊 Raw hours data from backend:', data);
       console.log('📊 Total hours received:', data.length);
       
-      // Filter list to only show Members and Guests
-      const filtered = data.filter((log: HourLog) => log.user?.role === 'Member' || log.user?.role === 'guest');
+      // Filter list to Members, Guests, and legacy HR Coordinator profiles (backend enforces actor scope)
+      const filtered = data.filter((log: HourLog) => log.user?.role === 'Member' || log.user?.role === 'guest' || log.user?.role === 'HR');
       console.log('📊 Filtered hours (Members/Guests):', filtered);
       console.log('📊 Filtered count:', filtered.length);
       
@@ -148,6 +163,16 @@ export default function HoursPage() {
     if (!description || description.trim().length < 3) {
       playErrorSound();
       showNotification('Please enter a description (at least 3 characters).', 'error');
+      return;
+    }
+    if (isHoursObserver) {
+      playErrorSound();
+      showNotification('This account has observation-only access in Hours.', 'error');
+      return;
+    }
+    if (isTeamLeader && (!targetUserId || targetUserId === user?.id)) {
+      playErrorSound();
+      showNotification('Team Leaders cannot log hours for themselves.', 'error');
       return;
     }
     if (canGrant && !targetUserId) {
@@ -263,15 +288,35 @@ export default function HoursPage() {
     }
   };
 
-  const canGrant = user && user.role !== 'super_admin' && (user.role === 'HR' || user.department === 'HR' || (user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator'))); // HR check includes Coord
-  const canRecalculate = user && (
-    ['HR', 'General President', 'Vice President'].includes(user.role) ||
-    (user.department === 'HR' && ['Head', 'Vice Head'].includes(user.role))
+  const isHoursObserver = Boolean(user && ['General President', 'Vice President', 'super_admin'].includes(user.role));
+  const isTeamLeader = isEffectiveHRTeamLeader(user);
+  const isHRCoordinator = Boolean(user && !isTeamLeader && isEffectiveHRCoordinator(user));
+  const isRestrictedHR = isRestrictedLegacyHR(user);
+  const tlEffectiveDepartments = isTeamLeader
+    ? effectiveTeamLeaderDepartments(user?.responsibleDepartments).filter((department) => currentDepartments.includes(department))
+    : [];
+  const canGrant = Boolean(
+    user &&
+    !isHoursObserver &&
+    !isRestrictedHR &&
+    (
+      isHRLeadership(user) ||
+      (isTeamLeader && tlEffectiveDepartments.length > 0) ||
+      (isHRCoordinator && Boolean(resolveCoordinatorDepartment(user)))
+    )
   );
-  const isMember = user && (user.role === 'Member' || user.role === 'guest');
-  
-  // Show form if canGrant (HR) OR isMember (Self-Log)
-  // Heads/GP/VP/Directors (who are not HR) will NOT see the form.
+  const canRecalculate = Boolean(
+    user &&
+    !isHoursObserver &&
+    !isTeamLeader &&
+    !isHRCoordinator &&
+    !isRestrictedHR &&
+    isHRLeadership(user)
+  );
+  const isMember = Boolean(user && !isTeamLeader && !isRestrictedHR && (user.role === 'Member' || user.role === 'guest'));
+
+  // Show form if canGrant (authorized HR leadership, TL with non-HR depts, or confirmed Coordinator) OR isMember (non-TL Self-Log).
+  // Observers (GP/VP/super_admin), R7 restricted legacy HR, non-HR Heads/Directors, and empty TLs do NOT see the form.
   const shouldShowForm = canGrant || isMember;
 
   return (
@@ -479,23 +524,20 @@ export default function HoursPage() {
             </CardTitle>
           </div>
           
-          {/* Department Filter for HR / GP / VP / Directors / Team Leaders */}
+          {/* Department Filter for GP / VP / Team Leaders */}
           {(() => {
-            const isDirector = user?.role === 'Operation Director' || user?.role === 'Creative Director';
-            const isTeamLeader = user?.role === 'Member' && user?.department === 'HR' && user?.position === 'Team Leader';
-            const canFilter = user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isDirector || isTeamLeader;
+            const filterTL = isEffectiveHRTeamLeader(user);
+            const isCoord = Boolean(user && !filterTL && isEffectiveHRCoordinator(user));
+            const restricted = isRestrictedLegacyHR(user);
+            const canFilter = !restricted && !isCoord && (user?.role === 'General President' || user?.role === 'Vice President' || filterTL);
             
             if (!canFilter) return null;
             
             // Filter departments based on role
             let departments = currentDepartments;
             
-            if (user?.role === 'Operation Director') {
-              departments = operationDepartments;
-            } else if (user?.role === 'Creative Director') {
-              departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
-            } else if (isTeamLeader && user?.responsibleDepartments) {
-              departments = [...new Set(user.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
+            if (filterTL) {
+              departments = effectiveTeamLeaderDepartments(user?.responsibleDepartments).filter(department => currentDepartments.includes(department));
             }
             
             return (
@@ -509,7 +551,7 @@ export default function HoursPage() {
                   </SelectTrigger>
                   <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 shadow-2xl text-slate-200 font-orbitron text-xs">
                     {/* Only show "ALL GUILDS" for users who can see all responsible departments */}
-                    {(user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader) && (
+                    {(user?.role === 'General President' || user?.role === 'Vice President' || filterTL) && (
                       <SelectItem value="All" className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
                         ALL GUILDS
                       </SelectItem>

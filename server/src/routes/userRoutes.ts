@@ -26,7 +26,7 @@ router.post('/:id/warning', protect, authorizeHROnly, addWarning);
 router.delete('/:id/warning/:index', protect, authorizeHROnly, deleteWarning);
 
 // Member History
-router.get('/:id/history', protect, authorize('HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head', 'super_admin'), getMemberHistory);
+router.get('/:id/history', protect, authorize('HR', 'General President', 'Vice President', 'Head', 'Vice Head', 'super_admin'), getMemberHistory);
 
 // Delete User (Only HR / Super Admin via authorizeHROnly)
 router.route('/:id')

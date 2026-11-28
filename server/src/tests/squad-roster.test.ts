@@ -44,9 +44,9 @@ describe('Owner-confirmed member-only Squad scope', () => {
     expect(ids(result)).toEqual(['it-member', 'it-ui']);
   });
 
-  test('HR Head keeps organization-wide member observation and foreign field minimization', async () => {
+  test.each(['Head', 'Vice Head'])('HR %s keeps identical organization-wide member observation and foreign field minimization', async role => {
     setup();
-    const result = await list(profile('caller', { role: 'Head', department: 'HR' }));
+    const result = await list(profile('caller', { role, department: 'HR' }));
     expect(ids(result)).toEqual(['hr-leader', 'hr-member', 'it-member', 'it-ui', 'marketing-member', 'pr-member']);
     const foreign = result.body.find((u: any) => u.id === 'it-member');
     expect(foreign).toMatchObject({ role: 'Member', department: 'IT' });
@@ -54,14 +54,17 @@ describe('Owner-confirmed member-only Squad scope', () => {
     expect(result.body.find((u: any) => u.id === 'hr-member')).toHaveProperty('hoursApproved');
   });
 
-  test('HR Vice retains HR-only scope', async () => {
-    setup();
-    expect(ids(await list(profile('caller', { role: 'Vice Head', department: 'HR' })))).toEqual(['hr-leader', 'hr-member']);
+  test.each(['Operation Director', 'Creative Director'])('retired %s is denied 403 on ?view=squad and default /api/users', async role => {
+    const db = setup();
+    const squadRes = await list(profile('caller', { role, department: null }), { view: 'squad' });
+    expect(squadRes.statusCode).toBe(403);
+    const defaultRes = await list(profile('caller', { role, department: null }), {});
+    expect(defaultRes.statusCode).toBe(403);
+    expect(db.writes).toEqual([]);
   });
 
   test.each([
-    ['Operation Director', {}, ['pr-member']], ['Creative Director', {}, ['marketing-member']],
-    ['HR', { email: 'hr-it@enactus.com' }, ['it-member', 'it-ui']],
+    ['HR', { position: 'Member', email: 'hr-it@enactus.com' }, ['it-member', 'it-ui']],
     ['Member', { department: 'HR', position: 'Team Leader', responsible_departments: ['PR'] }, ['pr-member']],
     ['Member', { department: 'HR', title: 'HR Coordinator - IT', position: 'Member' }, ['it-member', 'it-ui']],
     ['Member', { department: 'IT', position: 'Member' }, []],

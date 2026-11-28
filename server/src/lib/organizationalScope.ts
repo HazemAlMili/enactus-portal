@@ -1,4 +1,12 @@
-import { canonicalDepartment, sameDepartment, resolveHRDepartment, operationDepartments } from './departments';
+import { sameDepartment } from './departments';
+import {
+  effectiveTeamLeaderDepartments,
+  isHRCoordinatorProfile,
+  isLegacyHRCoordinatorActor,
+  isLegacyHRTeamLeaderActor,
+  isRetiredDirectorActor,
+  resolveCoordinatorDepartment,
+} from './hrRecruitmentPolicy';
 // P1 owner-approved target boundary: existing backend roster scope, with HR Head
 // restricted to HR for sensitive resources. This does not grant action eligibility.
 type ScopeProfile = {
@@ -13,20 +21,31 @@ export function isInOrganizationalScope(actor: ScopeProfile, target: ScopeProfil
   // getUsers does not expose super_admin profiles to non-root callers.
   if (target.role === 'super_admin') return false;
   if (actor.role === 'Head' || actor.role === 'Vice Head') return sameDepartment(target.department, actor.department);
-  if (actor.role === 'Operation Director') return operationDepartments.includes(canonicalDepartment(target.department || ''));
-  if (actor.role === 'Creative Director') return ['Marketing','Multi-Media','Presentation','Organization'].includes(target.department || '');
+  if (isRetiredDirectorActor(actor)) return false;
   if (actor.role === 'HR') {
-    const match=(actor.email || '').match(/^hr-(.+)@/);
-    if (!match) return true;
-    return sameDepartment(target.department, resolveHRDepartment(match[1]));
+    if (isLegacyHRTeamLeaderActor(actor)) {
+      if (target.id === actor.id) return true;
+      const scoped = effectiveTeamLeaderDepartments(actor.responsible_departments);
+      if (!scoped.length || target.department === 'HR' || isHRCoordinatorProfile(target)) return false;
+      return scoped.some(department => sameDepartment(department, target.department));
+    }
+    if (isLegacyHRCoordinatorActor(actor)) {
+      const coordDept = resolveCoordinatorDepartment(actor);
+      return target.id === actor.id || (!!coordDept && sameDepartment(target.department, coordDept));
+    }
+    // R7: RESTRICTED_LEGACY_HR receives self-only scope (no organization-wide or cross-user access).
+    return target.id === actor.id;
   }
   if (actor.role === 'Member') {
-    if (actor.department === 'HR' && actor.position === 'Team Leader' && actor.responsible_departments?.length) {
-      return target.id===actor.id || actor.responsible_departments.some(department => sameDepartment(department, target.department));
+    if (actor.department === 'HR' && actor.position === 'Team Leader') {
+      if (target.id === actor.id) return true;
+      const scoped = effectiveTeamLeaderDepartments(actor.responsible_departments);
+      if (!scoped.length || target.department === 'HR' || isHRCoordinatorProfile(target)) return false;
+      return scoped.some(department => sameDepartment(department, target.department));
     }
     if (actor.department === 'HR' && actor.title?.startsWith('HR Coordinator')) {
-      const department=actor.title.split(' - ')[1];
-      return target.id===actor.id || !!department && sameDepartment(target.department, department);
+      const department = resolveCoordinatorDepartment(actor);
+      return target.id === actor.id || (!!department && sameDepartment(target.department, department));
     }
     return target.id===actor.id;
   }

@@ -48,14 +48,14 @@ describe.each([['edit',editTask],['delete',deleteTask]] as const)('Mission group
  });
  test('sibling query error cannot fall through to a broad group write',async()=>{
   const db=mockSupabase({tasks:[mission('anchor')]});db.failNext('tasks','select',1);(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-  expect((await invoke(handler,profile(),{title:'Changed'},{id:'anchor'})).statusCode).toBe(500);expect(db.writes).toEqual([]);
+  expect((await invoke(handler,profile('caller',{role:'Head',department:'IT',position:'Member'}),{title:'Changed'},{id:'anchor'})).statusCode).toBe(500);expect(db.writes).toEqual([]);
  });
 });
 
 describe('Completed group reward fidelity',()=>{
  const run=async(body:any)=>{
   const db=mockSupabase({tasks:[mission('anchor',{status:'Completed',assigned_to:'one',task_hours:1}),mission('sibling',{status:'Completed',assigned_to:'two',task_hours:2})],profiles:[profile('one',{hours_approved:60,points:10}),profile('two',{hours_approved:120,points:20})],hour_logs:[{id:'log-one',task_id:'anchor',user_id:'one',amount:60},{id:'log-two',task_id:'sibling',user_id:'two',amount:120}]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-  expect((await invoke(editTask,profile(),body,{id:'anchor'})).statusCode).toBe(200);return db;
+  expect((await invoke(editTask,profile('caller',{role:'Head',department:'IT',position:'Member'}),body,{id:'anchor'})).statusCode).toBe(200);return db;
  };
  test('title-only edit preserves different sibling rewards',async()=>{const db=await run({title:'Renamed'});expect(db.tables.hour_logs.map(l=>l.amount)).toEqual([60,120]);expect(db.tables.profiles.map(p=>p.hours_approved)).toEqual([60,120]);});
  test('a new common reward uses each sibling previous reward',async()=>{const db=await run({taskHours:3});expect(db.tables.profiles.map(p=>p.hours_approved)).toEqual([180,180]);expect(db.tables.hour_logs.map(l=>l.amount)).toEqual([180,180]);});

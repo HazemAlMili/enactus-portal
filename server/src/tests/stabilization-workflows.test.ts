@@ -15,7 +15,7 @@ function fixture(isTest = false) {
       profile('head', {role:'Head', department:'IT', is_test:isTest}),
       profile('member', {role:'Member', department:'IT', position:'Member', is_test:isTest, hours_approved:0, points:0, tasks_completed:0, is_highboard:false}),
       profile('peer', {role:'Member', department:'IT', position:'Member', is_test:isTest, hours_approved:0, points:0, tasks_completed:0, is_highboard:false}),
-      profile('hr', {role:'HR', department:'HR', is_test:isTest}),
+      profile('hr', {role:'HR', department:'HR', position:'Member', title:'HR Coordinator - IT', is_test:isTest}),
       profile('other-dept', {role:'Member', department:'PR', is_test:isTest}),
       profile('other-partition', {role:'Member', department:'IT', is_test:!isTest}),
     ], tasks:[], hour_logs:[],

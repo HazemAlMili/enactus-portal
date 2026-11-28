@@ -10,7 +10,7 @@ import type { LucideIcon } from 'lucide-react';
 import Image from 'next/image';
 import api from '@/lib/api';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
-import { hrDesignation, hrResponsibilities } from '@/lib/hrIdentity';
+import { hrDesignation, hrResponsibilities, isEffectiveHRCoordinator, isEffectiveHRTeamLeader, isRestrictedLegacyHR } from '@/lib/hrIdentity';
 import { canonicalDepartment } from '@/lib/departments';
 import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
 
@@ -199,7 +199,7 @@ export default function ProfilePage() {
   }
 
   // Determine Role Type
-  const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'HR', 'super_admin'].includes(profile.role);
+  const isBoss = ['Head', 'Vice Head', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'super_admin'].includes(profile.role);
 
   // Calculate Level Progress
   // Members: Fast leveling (10 Hours per level). Bosses: Maxed out.
@@ -333,7 +333,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {profile.department === 'HR' && profile.role === 'Member' && hrResponsibilities(profile).length > 0 && (
+                {(isEffectiveHRTeamLeader(profile) || isEffectiveHRCoordinator(profile)) && !isRestrictedLegacyHR(profile) && hrResponsibilities(profile).length > 0 && (
                   <div className="text-xs font-orbitron text-[#FFBF10] border border-[#FFBF10]/30 bg-[#FFBF10]/5 p-3 rounded-xl mt-2">
                     {profile.title && <p className="mb-1">{profile.title}</p>}
                     <p>RESPONSIBLE FOR: {hrResponsibilities(profile).join(', ')}</p>

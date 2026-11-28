@@ -14,6 +14,7 @@ import { useTaskNotifications } from '@/hooks/useTaskNotifications';
 import { playClickSound } from '@/lib/sounds';
 import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
 import { createClient } from '@/lib/supabase';
+import { isEffectiveHRCoordinator, isEffectiveHRTeamLeader, isRestrictedLegacyHR, isRetiredDirector } from '@/lib/hrIdentity';
 import type { User as PortalUser } from '@/types';
 
 // Define Sidebar Component
@@ -25,29 +26,30 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
   // Get task notifications for members
   const { pendingTasksCount, hasNewTasks } = useTaskNotifications();
 
-  // Define static navigation links
-  const links = [
+  const retiredDirector = isRetiredDirector(user);
+
+  // Define static navigation links (retired Directors retain only universal Overview/Identity/Leaderboard)
+  const links: Array<{ href: string; label: string; icon: typeof LayoutDashboard; showBadge?: boolean }> = [
     { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-    { href: '/dashboard/tasks', label: 'Tasks', icon: CheckSquare, showBadge: true },
+    ...(!retiredDirector ? [{ href: '/dashboard/tasks', label: 'Tasks', icon: CheckSquare, showBadge: true }] : []),
     { href: '/dashboard/profile', label: 'Identity', icon: User },
     { href: '/dashboard/leaderboard', label: 'Leaderboard', icon: Trophy },
   ];
 
-  // Management Links for Leaders (Head, Vice Head, HR, GP, VP, Directors)
-  // Also HR Coordinators and Team Leaders
-  const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator');
-  const isTeamLeader = user?.role === 'Member' && user?.department === 'HR' && user?.position === 'Team Leader';
-  const isDirector = user?.role === 'Operation Director' || user?.role === 'Creative Director';
+  // Management Links for Active Leaders (Head, Vice Head, GP, VP, Coordinators, Team Leaders)
+  const isHRCoordinator = !isEffectiveHRTeamLeader(user) && isEffectiveHRCoordinator(user);
+  const isRestrictedHR = isRestrictedLegacyHR(user);
+  const isTeamLeader = isEffectiveHRTeamLeader(user);
   const isGuest = user?.role === 'guest';
 
-  if (user && (['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(user.role) || isHRCoordinator || isTeamLeader || isDirector || isGuest)) {
+  if (user && !retiredDirector && !isRestrictedHR && (['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(user.role) || isHRCoordinator || isTeamLeader || isGuest)) {
     links.push({ href: '/dashboard/hours', label: 'Hours', icon: Clock });
     links.push({ href: '/dashboard/users', label: 'Squad', icon: Users });
     links.push({ href: '/dashboard/departments', label: 'Departments', icon: Building });
   }
 
   // Warnings Insights (HR/Admin/Heads)
-  if (user && ['HR', 'General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(user.role)) {
+  if (user && !retiredDirector && !isRestrictedHR && ['General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(user.role)) {
     links.push({ href: '/dashboard/admin/warnings', label: 'Warnings', icon: ShieldAlert });
   }
 

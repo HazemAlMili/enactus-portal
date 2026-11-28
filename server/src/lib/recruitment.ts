@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { canonicalDepartment, departmentReadScope } from './departments';
+import { isHRDepartmentValue } from './hrRecruitmentPolicy';
 import { reportError } from './errorDiagnostics';
 
 export class RecruitmentFailure extends Error {
@@ -16,6 +17,9 @@ const data = (result: any) => { if (result.error) throw result.error; return res
 export async function recruit(supabase: SupabaseClient, actor: any, body: any, suppliedKey?: string) {
   const key = suppliedKey || randomUUID(), lease = randomUUID();
   if (!isRecruitmentOperationKey(key)) throw new RecruitmentFailure('Invalid recruitment operation key.', 400);
+  if (Array.isArray(body.responsibleDepartments) && body.responsibleDepartments.some(isHRDepartmentValue)) {
+    throw new RecruitmentFailure('HR cannot be assigned as a Team Leader responsibility department.', 400);
+  }
   const email = body.email.toLowerCase().trim();
   const profile = {
     name: body.name, email, role: body.role || 'Member', department: body.department || null,

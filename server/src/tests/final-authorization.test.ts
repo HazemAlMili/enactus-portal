@@ -12,15 +12,20 @@ function setup(department = 'IT', status = 'Submitted') {
 }
 
 describe('Final owner Mission review matrix', () => {
-  test.each(['HR', 'Operation Director', 'Creative Director'])('%s cannot approve/reject even as creator; existing Reopen remains', async role => {
-    for (const status of ['Completed', 'Rejected']) {
-      const db = setup();
+  test.each(['Operation Director', 'Creative Director'])('retired %s cannot approve, reject, or reopen even as creator or assignee', async role => {
+    for (const status of ['Completed', 'Rejected', 'Pending', 'Submitted']) {
+      const db = setup('IT', status === 'Pending' ? 'Rejected' : 'Submitted');
+      db.tables.tasks[0].assigned_to = 'caller';
       expect((await invoke(updateTask, profile('caller', { role }), { status }, { id: 'mission' })).statusCode).toBe(403);
       expect(db.writes).toEqual([]);
     }
-    const db = setup('IT', 'Completed');
-    expect((await invoke(updateTask, profile('caller', { role }), { status: 'Pending' }, { id: 'mission' })).statusCode).toBe(200);
-    expect(db.tables.tasks[0].status).toBe('Pending');
+  });
+  test('ambiguous legacy HR (R7) cannot approve, reject, or reopen even as creator', async () => {
+    for (const status of ['Completed', 'Rejected', 'Pending']) {
+      const db = setup('IT', status === 'Pending' ? 'Completed' : 'Submitted');
+      expect((await invoke(updateTask, profile('caller', { role: 'HR' }), { status }, { id: 'mission' })).statusCode).toBe(403);
+      expect(db.writes).toEqual([]);
+    }
   });
   test.each(['Head', 'Vice Head'])('HR %s reviews HR only, including with non-HR responsibility', async role => {
     const actor = profile('caller', { role, department: 'HR', responsible_departments: ['IT'] });
@@ -30,20 +35,23 @@ describe('Final owner Mission review matrix', () => {
     setup('HR');
     expect((await invoke(updateTask, actor, { status: 'Completed' }, { id: 'mission' })).statusCode).toBe(200);
   });
-  test.each([editTask, deleteTask])('HR Head global observation adds no Mission mutation', async handler => {
-    const db = setup();
-    const actor = profile('caller', { role: 'Head', department: 'HR' });
-    expect((await invoke(handler, actor, { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(403);
-    expect(db.writes).toEqual([]);
+  test.each([editTask, deleteTask])('HR Head and HR Vice Head global observation adds no foreign Mission mutation', async handler => {
+    for (const role of ['Head', 'Vice Head']) {
+      const db = setup();
+      const actor = profile('caller', { role, department: 'HR', responsible_departments: ['IT'] });
+      expect((await invoke(handler, actor, { title: 'Changed' }, { id: 'mission' })).statusCode).toBe(403);
+      expect(db.writes).toEqual([]);
+    }
   });
-  test.each(['Head', 'Vice Head', 'Member'])('only HR Head receives global partitioned organizational reads (%s)', async role => {
+  test.each(['Head', 'Vice Head', 'Member'])('HR Head and HR Vice Head receive identical global partitioned organizational reads with field minimization (%s)', async role => {
     const db = setup();
     db.tables.tasks.push({ ...task('PR'), id: 'other-partition', is_test: true });
     const actor = profile('caller', { role, department: 'HR', title: '' });
     const response = await invoke(getTasks, actor);
-    expect(response.body.map((item: any) => item.id)).toEqual(role === 'Head' ? ['mission'] : []);
+    const isHRLeadership = role === 'Head' || role === 'Vice Head';
+    expect(response.body.map((item: any) => item.id)).toEqual(isHRLeadership ? ['mission'] : []);
     const users = await invoke(getUsers, actor);
-    if (role === 'Head') {
+    if (isHRLeadership) {
       expect(users.body[0]).toMatchObject({ id: 'member', department: 'IT' });
       for (const field of ['email', 'warnings', 'hoursApproved', 'responsibleDepartments', 'isHighboard']) expect(users.body[0]).not.toHaveProperty(field);
     }

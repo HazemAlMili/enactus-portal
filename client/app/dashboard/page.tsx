@@ -123,7 +123,6 @@ export default function Dashboard() {
     "Vice President",
     "Operation Director",
     "Creative Director",
-    "HR",
     "super_admin",
   ].includes(user.role);
   const hoursPerLevel = 10;

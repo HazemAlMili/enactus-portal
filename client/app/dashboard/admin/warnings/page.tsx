@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
+import { isEffectiveHRCoordinator, isEffectiveHRTeamLeader, isRestrictedLegacyHR, isRetiredDirector } from '@/lib/hrIdentity';
 import type { User } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,12 +11,21 @@ import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, User as UserIcon, ShieldAlert } from 'lucide-react';
 
 export default function WarningsInsightsPage() {
+  const router = useRouter();
   const [insights, setInsights] = useState<(User & { warningCount: number })[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const stored = sessionStorage.getItem('user');
+    if (stored) {
+      const u = JSON.parse(stored);
+      if (isRetiredDirector(u) || isRestrictedLegacyHR(u) || isEffectiveHRTeamLeader(u) || isEffectiveHRCoordinator(u)) {
+        router.push('/dashboard');
+        return;
+      }
+    }
     fetchInsights();
-  }, []);
+  }, [router]);
 
   const fetchInsights = async () => {
     try {

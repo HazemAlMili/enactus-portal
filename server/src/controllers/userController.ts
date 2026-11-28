@@ -3,8 +3,24 @@
 
 import { Request, Response } from 'express';
 import { rejectObserverMutation } from '../lib/observerAuthorization';
-import { hrAppointmentError } from '../lib/hrRecruitmentPolicy';
-import { canonicalDepartment, departmentReadScope, sameDepartment, resolveHRDepartment, operationDepartments, legacyDepartments } from '../lib/departments';
+import {
+  effectiveTeamLeaderDepartments,
+  extractLegacyHREmailDepartment,
+  hrAppointmentError,
+  isEffectiveHRCoordinatorActor,
+  isEffectiveHRTeamLeaderActor,
+  isHRCoordinatorProfile,
+  isHRDepartmentValue,
+  isHRLeadershipActor,
+  isLegacyHRCoordinatorActor,
+  isLegacyHRTeamLeaderActor,
+  isRestrictedLegacyHRActor,
+  isRetiredDirectorActor,
+  isRetiredDirectorRole,
+  resolveCoordinatorDepartment,
+  validateTeamLeaderResponsibilities,
+} from '../lib/hrRecruitmentPolicy';
+import { canonicalDepartment, departmentReadScope, sameDepartment, legacyDepartments } from '../lib/departments';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { mapProfile } from './authController';
 import { recruit, RecruitmentFailure, isRecruitmentOperationKey } from '../lib/recruitment';
@@ -90,6 +106,9 @@ export const getUsers = async (req: Request, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
     const isTest = currentUser?.is_test === true;
 
     // Build the base query
@@ -114,31 +133,40 @@ export const getUsers = async (req: Request, res: Response) => {
     // Role-based department scoping
     const role = currentUser?.role;
     const dept = currentUser?.department;
+    // FR-10: HR Head and HR Vice Head share identical organization-wide read-only observation
+    // with identical foreign private-field minimization.
+    const isHRLeadership = (role === 'Head' || role === 'Vice Head') && dept === 'HR';
 
-    if (role === 'Head' && dept === 'HR') {
+    if (isHRLeadership) {
       // Organization-wide observation; private profile fields stay HR-only.
     } else if (role === 'Head' || role === 'Vice Head') {
       query = query.in('department', departmentReadScope([dept]));
-    } else if (role === 'Operation Director') {
-      query = query.in('department', departmentReadScope(operationDepartments));
-    } else if (role === 'Creative Director') {
-      query = query.in('department', ['Marketing', 'Multi-Media', 'Presentation', 'Organization']);
-    } else if (role === 'HR') {
-      const email = currentUser.email || '';
-      const hrMatch = email.match(/^hr-(.+)@/);
-      if (hrMatch) {
-        query = query.in('department', departmentReadScope([resolveHRDepartment(hrMatch[1])]));
+    } else if (isEffectiveHRTeamLeaderActor(currentUser)) {
+      const tlDepts = effectiveTeamLeaderDepartments(currentUser.responsible_departments);
+      if (tlDepts.length > 0) {
+        query = query.in('department', departmentReadScope(tlDepts)).neq('role', 'HR');
+      } else {
+        query = query.eq('id', currentUser.id);
       }
-      // General HR role sees all
-    } else if (
-      role === 'Member' &&
-      dept === 'HR' &&
-      currentUser?.position === 'Team Leader' &&
-      currentUser?.responsible_departments?.length > 0
-    ) {
-      query = query.in('department', departmentReadScope(currentUser.responsible_departments));
-    } else if (role === 'Member' && dept === 'HR' && currentUser?.title?.startsWith('HR Coordinator')) {
-      const coordDept = currentUser.title.split(' - ')[1];
+    } else if (role === 'HR') {
+      if (isLegacyHRCoordinatorActor(currentUser)) {
+        const coordDept = resolveCoordinatorDepartment(currentUser);
+        const hasCoordTitle = typeof currentUser.title === 'string' && currentUser.title.trim().startsWith('HR Coordinator');
+        if (!hasCoordTitle && coordDept && extractLegacyHREmailDepartment(currentUser.email)) {
+          // Preserve exact legacy hr-<dept>@ email-prefix roster scope (compat with department-compatibility & squad-roster)
+          query = query.in('department', departmentReadScope([coordDept]));
+        } else if (coordDept) {
+          query = query.or(`department.in.(${departmentReadScope([coordDept]).map(d => JSON.stringify(d)).join(',')}),id.eq.${currentUser.id}`);
+        } else {
+          // Malformed Coordinator title fails closed to self only
+          query = query.eq('id', currentUser.id);
+        }
+      } else {
+        // R7: RESTRICTED_LEGACY_HR — self-only profile visibility (no organization-wide roster exposure)
+        query = query.eq('id', currentUser.id);
+      }
+    } else if (role === 'Member' && dept === 'HR' && currentUser?.title?.trim().startsWith('HR Coordinator')) {
+      const coordDept = resolveCoordinatorDepartment(currentUser);
       if (coordDept) {
         query = query.or(`department.in.(${departmentReadScope([coordDept]).map(d => JSON.stringify(d)).join(',')}),id.eq.${currentUser.id}`);
       } else {
@@ -166,8 +194,8 @@ export const getUsers = async (req: Request, res: Response) => {
       return a.name.localeCompare(b.name);
     });
 
-    res.json(sorted.map(user => role === 'Head' && dept === 'HR' && user.department !== 'HR'
-      ? { id: user.id, name: user.name, role: user.role, department: user.department,
+    res.json(sorted.map(user => isHRLeadership && user.department !== 'HR'
+      ? { id: user.id, name: user.name, role: user.role, department: canonicalDepartment(user.department),
           team: user.team, position: user.position, title: user.title }
       : mapProfile(user)));
   } catch (error) {
@@ -193,29 +221,56 @@ export const createUser = async (req: Request, res: Response) => {
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
-    // HR recruitment permission checks (Super Admin Bypasses)
+    // Retired Director actors cannot recruit, and Director roles cannot be assigned to new accounts.
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
+    if (isRetiredDirectorRole(role)) {
+      return res.status(403).json({ message: 'Director roles are retired and cannot be assigned to new accounts.' });
+    }
+
+    // R7: Ambiguous legacy role='HR' profiles are denied recruitment privileges.
+    if (isRestrictedLegacyHRActor(currentUser)) {
+      return res.status(403).json({ message: 'Restricted legacy HR accounts are not authorized to recruit users.' });
+    }
+
+    // FR-02/FR-03: Never allow HR in Team Leader responsibility lists for any actor (including super_admin).
+    if (Array.isArray(body.responsibleDepartments) && body.responsibleDepartments.some(isHRDepartmentValue)) {
+      return res.status(400).json({ message: 'HR cannot be assigned as a Team Leader responsibility department.' });
+    }
+    if (currentUser.role === 'super_admin' && !legacyInput) {
+      if (position === 'Team Leader') {
+        const respError = validateTeamLeaderResponsibilities(body.responsibleDepartments);
+        if (respError) return res.status(400).json({ message: respError });
+      } else if (Array.isArray(body.responsibleDepartments) && body.responsibleDepartments.length > 0) {
+        return res.status(400).json({ message: 'Only Team Leaders can receive a responsibility list.' });
+      }
+    }
+
+    // HR recruitment permission checks (Super Admin Bypasses role ceiling only)
     if (currentUser.role !== 'super_admin') {
-      const hrHead = currentUser.department === 'HR' && ['Head', 'Vice Head'].includes(currentUser.role);
-      const coordinator = currentUser.role === 'Member' && currentUser.department === 'HR' &&
-        currentUser.title?.startsWith('HR Coordinator');
-      const ordinaryRecruiter = hrHead || coordinator || (currentUser.department === 'HR' &&
-        (currentUser.role === 'HR' || currentUser.position === 'Team Leader'));
+      const hrHead = isHRLeadershipActor(currentUser);
+      const tlActor = !hrHead && isEffectiveHRTeamLeaderActor(currentUser);
+      const coordinator = !hrHead && !isLegacyHRTeamLeaderActor(currentUser) && isEffectiveHRCoordinatorActor(currentUser);
+      const ordinaryRecruiter = hrHead || tlActor || coordinator;
       if (hrHead) {
         if (role !== 'Member' || department !== 'HR') {
           return res.status(403).json({ message: 'HR Head and Vice Head can appoint Members only within HR.' });
         }
-        const appointmentError = hrAppointmentError({ position, title, responsibleDepartments });
+        const appointmentError = hrAppointmentError({ position, title, responsibleDepartments: legacyInput ? responsibleDepartments : body.responsibleDepartments });
         if (appointmentError) return res.status(400).json({ message: appointmentError });
       } else if (ordinaryRecruiter) {
         if (role !== 'Member' || position === 'Team Leader' || title?.startsWith('HR Coordinator') || responsibleDepartments?.length) {
           return res.status(403).json({ message: 'This recruiter may create ordinary Members only; leadership provisioning is outside the portal.' });
         }
         if (coordinator) {
-          const titleDepartment = currentUser.title.split(' - ')[1];
+          const resolvedCoordDept = resolveCoordinatorDepartment(currentUser);
           // Preserve the existing recruitment precedence for overlapping CO+TL
-          // profiles; the new Member-only target rule does not narrow their scope.
-          const rawDepartments = currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length
-            ? currentUser.responsible_departments : titleDepartment ? [titleDepartment] : currentUser.responsible_departments || [];
+          // profiles; strip legacy invalid HR entries from TL responsibilities.
+          const tlDepts = effectiveTeamLeaderDepartments(currentUser.responsible_departments);
+          const rawDepartments = currentUser.role === 'Member' && currentUser.position === 'Team Leader'
+            ? tlDepts
+            : resolvedCoordDept ? [resolvedCoordDept] : tlDepts;
           const departments = rawDepartments.map(canonicalDepartment);
           const validDepartments = ['IT', 'PM', 'PR-FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'];
           if (!departments.length || !departments.every((dept: string) => validDepartments.includes(dept)) || !departments.includes(department)) {
@@ -229,14 +284,21 @@ export const createUser = async (req: Request, res: Response) => {
         }
       } else {
         if (currentUser.department === 'HR') {
-          if (currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0) {
-            if (!currentUser.responsible_departments.some((value: string) => sameDepartment(value, department))) {
-              return res.status(403).json({ message: `You can only recruit for your responsible departments: ${currentUser.responsible_departments.join(', ')}` });
+          const tlDepts = effectiveTeamLeaderDepartments(currentUser.responsible_departments);
+          if (tlActor && tlDepts.length > 0) {
+            if (!tlDepts.some((value: string) => sameDepartment(value, department))) {
+              return res.status(403).json({ message: `You can only recruit for your responsible departments: ${tlDepts.join(', ')}` });
             }
-          } else if (currentUser.title?.startsWith('HR Coordinator')) {
-            const coordDept = currentUser.title.split(' - ')[1];
-            if (coordDept && !sameDepartment(coordDept, department)) {
-              return res.status(403).json({ message: `You can only recruit for the ${coordDept} department.` });
+          } else if (tlActor) {
+            return res.status(403).json({ message: 'You are not authorized to recruit for this department.' });
+          } else if (currentUser.title?.trim().startsWith('HR Coordinator')) {
+            const coordDept = resolveCoordinatorDepartment(currentUser);
+            if (!coordDept || !sameDepartment(coordDept, department)) {
+              return res.status(403).json({
+                message: coordDept
+                  ? `You can only recruit for the ${coordDept} department.`
+                  : 'Recruitment is limited to your assigned department.',
+              });
             }
           } else if (currentUser.role === 'Member') {
             return res.status(403).json({ message: 'You are not authorized to recruit for this department.' });
@@ -284,6 +346,14 @@ export const deleteUser = async (req: Request, res: Response) => {
     const currentUser = (req as any).user;
     const userId = req.params.id;
 
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
+
+    if (isRestrictedLegacyHRActor(currentUser)) {
+      return res.status(403).json({ message: 'Restricted legacy HR accounts are not authorized to delete users.' });
+    }
+
     // Fetch the user to delete
     const { data: userToDelete, error: fetchError } = await supabase
       .from('profiles')
@@ -301,14 +371,14 @@ export const deleteUser = async (req: Request, res: Response) => {
     }
 
     // Authorization check
-    const isAdmin = ['General President', 'Vice President', 'Head', 'Vice Head'].includes(currentUser.role) || currentUser.department === 'HR';
-    const isHRCoordinator = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.title?.startsWith('HR Coordinator');
+    const isAdmin = ['General President', 'Vice President', 'Head', 'Vice Head'].includes(currentUser.role)
+      || isEffectiveHRTeamLeaderActor(currentUser);
+    const isHRCoordinator = isEffectiveHRCoordinatorActor(currentUser);
     const isSuperAdmin = currentUser.role === 'super_admin';
     let hasPermission = isSuperAdmin || isAdmin;
 
     if (isHRCoordinator) {
-      const parts = currentUser.title ? currentUser.title.split(' - ') : [];
-      const coordDept = parts.length > 1 ? parts[1].trim() : null;
+      const coordDept = resolveCoordinatorDepartment(currentUser);
       hasPermission = hasPermission || !!(coordDept && sameDepartment(userToDelete.department, coordDept));
     }
 
@@ -322,6 +392,9 @@ export const deleteUser = async (req: Request, res: Response) => {
 
     if (!isInOrganizationalScope(currentUser, userToDelete)) {
       return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
+    }
+    if (!isHRHeadActor(currentUser) && isEffectiveHRTeamLeaderActor(currentUser) && (userToDelete.id === currentUser.id || userToDelete.department === 'HR' || isHRCoordinatorProfile(userToDelete))) {
+      return res.status(403).json({ message: 'Team Leaders cannot remove themselves, HR members, or HR Coordinators.' });
     }
 
     // Delete from Supabase Auth — cascades to profiles via FK
@@ -364,6 +437,129 @@ export const updateAvatar = async (req: Request, res: Response) => {
   }
 };
 
+type WarningActor = {
+  id: string;
+  role?: string | null;
+  department?: string | null;
+  title?: string | null;
+  position?: string | null;
+  responsible_departments?: unknown;
+  is_test?: boolean | null;
+};
+
+type WarningTarget = {
+  id: string;
+  role?: string | null;
+  department?: string | null;
+  title?: string | null;
+  is_test?: boolean | null;
+};
+
+const isHRHeadActor = (user: WarningActor): boolean =>
+  isHRLeadershipActor(user);
+
+const isHRTeamLeaderActor = (user: WarningActor): boolean =>
+  isEffectiveHRTeamLeaderActor(user);
+
+const normalizeResponsibleDepartments = (value: unknown): string[] =>
+  effectiveTeamLeaderDepartments(value);
+
+const getWarningScopeError = (
+  currentUser: WarningActor,
+  targetUser: WarningTarget,
+  action: 'add' | 'delete'
+): { status: number; message: string } | null => {
+  // D1: Preserve HR Head / Vice Head HR-department-only warning authority.
+  if (isHRHeadActor(currentUser)) {
+    if (targetUser.department !== 'HR') {
+      return {
+        status: 403,
+        message: action === 'add'
+          ? 'HR Head/Vice Head can only warn HR department members.'
+          : 'HR Head/Vice Head can only manage HR department members.',
+      };
+    }
+    return null;
+  }
+
+  // FR-01 & D5: Team Leader identification (department === 'HR' && position === 'Team Leader')
+  // applies before generic HR-role fallback and takes precedence over Coordinator title.
+  if (isHRTeamLeaderActor(currentUser)) {
+    // FR-02/FR-03/FR-04: Valid non-HR responsibility list required; legacy HR entries stripped; zero fallback.
+    const responsibleDepartments = normalizeResponsibleDepartments(currentUser.responsible_departments);
+    if (responsibleDepartments.length === 0) {
+      return {
+        status: 403,
+        message: action === 'add'
+          ? 'You have no assigned responsibility departments to issue warnings.'
+          : 'You have no assigned responsibility departments to manage warnings.',
+      };
+    }
+
+    // FR-04 (D4): Self-targeting protection.
+    if (targetUser.id === currentUser.id) {
+      return {
+        status: 403,
+        message: action === 'add'
+          ? 'Team Leaders cannot issue warnings to themselves.'
+          : 'Team Leaders cannot manage warnings on their own account.',
+      };
+    }
+
+    // FR-05 (D2): Team Leader-only Member eligibility (addWarning also enforces Member-only globally).
+    if (targetUser.role !== 'Member') {
+      return {
+        status: 403,
+        message: action === 'add'
+          ? 'Team Leaders can only issue warnings to Members.'
+          : 'Team Leaders can only delete warnings for Members.',
+      };
+    }
+
+    // FR-05: HR Members and HR Coordinators are explicitly excluded from Team Leader warning operations.
+    const targetDept = typeof targetUser.department === 'string' ? targetUser.department.trim() : '';
+    if (targetDept.toUpperCase() === 'HR' || isHRCoordinatorProfile(targetUser)) {
+      return {
+        status: 403,
+        message: action === 'add'
+          ? 'Team Leaders cannot issue warnings to HR members or HR Coordinators.'
+          : 'Team Leaders cannot manage warnings for HR members or HR Coordinators.',
+      };
+    }
+
+    // FR-02 & FR-06 (D4): Target department must match an assigned non-HR responsibility department.
+    if (!targetDept || !responsibleDepartments.some((dept) => sameDepartment(dept, targetDept))) {
+      return {
+        status: 403,
+        message: action === 'add'
+          ? 'You are only authorized to warn members of your assigned responsibility departments.'
+          : 'You are only authorized to manage warnings for members of your assigned responsibility departments.',
+      };
+    }
+
+    return null;
+  }
+
+  // D5 & FIX-09: Current and confirmed legacy HR Coordinators share identical assigned-department warning scope.
+  if (isEffectiveHRCoordinatorActor(currentUser)) {
+    const coordDept = resolveCoordinatorDepartment(currentUser);
+    if (!coordDept || !sameDepartment(targetUser.department, coordDept)) {
+      return {
+        status: 403,
+        message: coordDept
+          ? (action === 'add'
+            ? `You are authorized to warn members of the ${coordDept} department only.`
+            : `You are authorized to manage members of the ${coordDept} department only.`)
+          : (action === 'add'
+            ? 'You have no assigned department to issue warnings.'
+            : 'You have no assigned department to manage warnings.'),
+      };
+    }
+  }
+
+  return null;
+};
+
 /**
  * POST /api/users/:id/warning
  */
@@ -375,16 +571,30 @@ export const addWarning = async (req: Request, res: Response) => {
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
-    const isHRCoordinator = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.title?.startsWith('HR Coordinator');
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
+
+    if (isRestrictedLegacyHRActor(currentUser)) {
+      return res.status(403).json({ message: 'Restricted legacy HR accounts are not authorized to issue warnings.' });
+    }
+
+    const isHRCoordinator = isEffectiveHRCoordinatorActor(currentUser);
 
     const isAuthorized = (
       currentUser.role === 'super_admin' ||
-      currentUser.role === 'HR' || currentUser.role === 'Head' || currentUser.role === 'Vice Head' ||
-      currentUser.department === 'HR' || currentUser.role === 'General President' || isHRCoordinator
+      currentUser.role === 'Head' || currentUser.role === 'Vice Head' ||
+      currentUser.role === 'General President' ||
+      isHRHeadActor(currentUser) || isEffectiveHRTeamLeaderActor(currentUser) || isHRCoordinator
     );
 
     if (!isAuthorized) {
       return res.status(403).json({ message: 'Only HR can issue warnings.' });
+    }
+
+    // FR-03 (D3/D5): Deny empty/invalid Team Leader responsibilities immediately with HTTP 403.
+    if (!isHRHeadActor(currentUser) && isHRTeamLeaderActor(currentUser) && normalizeResponsibleDepartments(currentUser.responsible_departments).length === 0) {
+      return res.status(403).json({ message: 'You have no assigned responsibility departments to issue warnings.' });
     }
 
     // Each retry re-reads the target and runs the same eligibility/scope checks.
@@ -401,16 +611,9 @@ export const addWarning = async (req: Request, res: Response) => {
       if (targetUser.role !== 'Member') return res.status(400).json({ message: 'Warnings can only be issued to Members.' });
       if (currentUser.is_test !== targetUser.is_test) return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
 
-      if (isHRCoordinator) {
-        const coordDept = currentUser.title.split(' - ')[1];
-        if (coordDept && !sameDepartment(targetUser.department, coordDept)) {
-          return res.status(403).json({ message: `You are authorized to warn members of the ${coordDept} department only.` });
-        }
-      }
-
-      const isHRHead = (currentUser.role === 'Head' || currentUser.role === 'Vice Head') && currentUser.department === 'HR';
-      if (isHRHead && targetUser.department !== 'HR') {
-        return res.status(403).json({ message: 'HR Head/Vice Head can only warn HR department members.' });
+      const scopeError = getWarningScopeError(currentUser, targetUser, 'add');
+      if (scopeError) {
+        return res.status(scopeError.status).json({ message: scopeError.message });
       }
 
       // Append to warnings JSONB array
@@ -448,16 +651,30 @@ export const deleteWarning = async (req: Request, res: Response) => {
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
-    const isHRCoordinator = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.title?.startsWith('HR Coordinator');
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
+
+    if (isRestrictedLegacyHRActor(currentUser)) {
+      return res.status(403).json({ message: 'Restricted legacy HR accounts are not authorized to manage warnings.' });
+    }
+
+    const isHRCoordinator = isEffectiveHRCoordinatorActor(currentUser);
 
     const isAuthorized = (
       currentUser.role === 'super_admin' ||
-      currentUser.role === 'HR' || currentUser.role === 'Head' || currentUser.role === 'Vice Head' ||
-      currentUser.department === 'HR' || currentUser.role === 'General President' || isHRCoordinator
+      currentUser.role === 'Head' || currentUser.role === 'Vice Head' ||
+      currentUser.role === 'General President' ||
+      isHRHeadActor(currentUser) || isEffectiveHRTeamLeaderActor(currentUser) || isHRCoordinator
     );
 
     if (!isAuthorized) {
       return res.status(403).json({ message: 'Only HR can manage warnings.' });
+    }
+
+    // FR-03 (D3/D5): Deny empty/invalid Team Leader responsibilities immediately with HTTP 403.
+    if (!isHRHeadActor(currentUser) && isHRTeamLeaderActor(currentUser) && normalizeResponsibleDepartments(currentUser.responsible_departments).length === 0) {
+      return res.status(403).json({ message: 'You have no assigned responsibility departments to manage warnings.' });
     }
 
     const { data: targetUser, error: fetchError } = await supabase
@@ -469,16 +686,9 @@ export const deleteWarning = async (req: Request, res: Response) => {
     if (fetchError || !targetUser) return res.status(404).json({ message: 'User not found' });
     if (currentUser.is_test !== targetUser.is_test) return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
 
-    if (isHRCoordinator) {
-      const coordDept = currentUser.title.split(' - ')[1];
-      if (coordDept && !sameDepartment(targetUser.department, coordDept)) {
-        return res.status(403).json({ message: `You are authorized to manage members of the ${coordDept} department only.` });
-      }
-    }
-
-    const isHRHead = (currentUser.role === 'Head' || currentUser.role === 'Vice Head') && currentUser.department === 'HR';
-    if (isHRHead && targetUser.department !== 'HR') {
-      return res.status(403).json({ message: 'HR Head/Vice Head can only manage HR department members.' });
+    const scopeError = getWarningScopeError(currentUser, targetUser, 'delete');
+    if (scopeError) {
+      return res.status(scopeError.status).json({ message: scopeError.message });
     }
 
     // Remove from warnings array
@@ -515,11 +725,18 @@ export const getWarningsInsights = async (req: Request, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
     const isTest = currentUser?.is_test === true;
+
+    if (isRestrictedLegacyHRActor(currentUser)) {
+      return res.status(403).json({ message: 'Restricted legacy HR accounts are not authorized to view warning insights.' });
+    }
 
     let query = supabase
       .from('profiles')
-      .select('id, name, department, role, warnings')
+      .select('id, name, department, role, title, email, warnings')
       .eq('role', 'Member')
       .neq('role', 'super_admin');
 
@@ -532,10 +749,29 @@ export const getWarningsInsights = async (req: Request, res: Response) => {
     // Role-based scoping for Warnings Insights
     const role = currentUser?.role;
     const dept = currentUser?.department;
+    const isTLInsights = !isHRHeadActor(currentUser) && isEffectiveHRTeamLeaderActor(currentUser);
+    const isCoordInsights = !isHRHeadActor(currentUser) && !isTLInsights && isEffectiveHRCoordinatorActor(currentUser);
 
-    // Standard Heads and Vice Heads see only their own department (HR exempt)
+    // Ordinary non-TL, non-Coordinator HR Members admitted via authorize('HR') cannot read org-wide insights.
+    if (role === 'Member' && !isTLInsights && !isCoordInsights) {
+      return res.status(403).json({ message: 'Not authorized to view warning insights.' });
+    }
+
+    // Standard Heads and Vice Heads see only their own department (incl. legacy PR/FR aliases; HR leadership exempt)
     if ((role === 'Head' || role === 'Vice Head') && dept !== 'HR') {
-      query = query.eq('department', dept);
+      query = query.in('department', departmentReadScope([dept]));
+    } else if (isTLInsights) {
+      const tlDepts = effectiveTeamLeaderDepartments(currentUser.responsible_departments);
+      if (!tlDepts.length) {
+        return res.json([]);
+      }
+      query = query.in('department', departmentReadScope(tlDepts));
+    } else if (isCoordInsights) {
+      const coordDept = resolveCoordinatorDepartment(currentUser);
+      if (!coordDept) {
+        return res.json([]);
+      }
+      query = query.in('department', departmentReadScope([coordDept]));
     }
 
     const { data: users, error } = await query;
@@ -543,10 +779,11 @@ export const getWarningsInsights = async (req: Request, res: Response) => {
 
     const insights = (users || [])
       .filter(u => u.warnings && Array.isArray(u.warnings) && u.warnings.length > 0)
+      .filter(u => (!isTLInsights && !isCoordInsights) || (u.department !== 'HR' && !isHRCoordinatorProfile(u)))
       .map(u => ({
         id: u.id,
         name: u.name,
-        department: u.department,
+        department: canonicalDepartment(u.department),
         warningCount: (u.warnings as any[]).length,
         warnings: u.warnings
       }))
@@ -565,6 +802,9 @@ export const getMemberHistory = async (req: Request, res: Response) => {
   try {
     const targetUserId = req.params.id;
     const currentUser = (req as any).user;
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
     console.log(`🔍 Member History Request for ID: ${targetUserId} by ${currentUser?.name}`);
 
     if (!targetUserId || targetUserId === 'null' || targetUserId === 'undefined') {
@@ -592,6 +832,9 @@ export const getMemberHistory = async (req: Request, res: Response) => {
 
     if (!isInOrganizationalScope(currentUser, profile)) {
       return res.status(403).json({ message: 'User is outside your authorized organizational scope.' });
+    }
+    if (isEffectiveHRTeamLeaderActor(currentUser) && (profile.id === currentUser.id || profile.department === 'HR' || isHRCoordinatorProfile(profile))) {
+      return res.status(403).json({ message: 'Team Leaders cannot view personal, HR member, or HR Coordinator history.' });
     }
 
     // 2. Fetch Hour Logs (all, including pending)

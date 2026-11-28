@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useRouter } from 'next/navigation';
 import { apiError } from '@/lib/apiError';
 import { sameDepartment } from '@/lib/departments';
+import {
+  effectiveTeamLeaderDepartments,
+  isEffectiveHRCoordinator,
+  isEffectiveHRTeamLeader,
+  isHRLeadership,
+  isRestrictedLegacyHR,
+  isRetiredDirector,
+} from '@/lib/hrIdentity';
 import api from '@/lib/api';
 import type { Task, User, TaskUpdates } from '@/types';
 type GroupedTask = Task & { assignedToList: Task['assignedTo'][]; individualTasks: Task[]; statusCounts: Record<string, number> };
@@ -28,6 +37,7 @@ const COSMIC_SELECT_CLS =
   "w-full bg-[#02040A]/85 border border-white/20 focus:border-[#FFBF10] hover:border-[#FFBF10]/50 rounded-lg font-orbitron text-xs h-10 text-white px-3 cursor-pointer transition-all outline-none [&>option]:bg-[#0B1638] [&>option]:text-white";
 
 export default function TasksPage() {
+  const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -62,7 +72,12 @@ export default function TasksPage() {
     let active = true;
     const init = async () => {
       try {
-        if (active) setUser(JSON.parse(sessionStorage.getItem('user') || '{}'));
+        const u = JSON.parse(sessionStorage.getItem('user') || '{}');
+        if (isRetiredDirector(u)) {
+          router.push('/dashboard');
+          return;
+        }
+        if (active) setUser(u);
       } catch {
         // ignore invalid JSON
       }
@@ -70,7 +85,7 @@ export default function TasksPage() {
     };
     void init();
     return () => { active = false; };
-  }, [fetchTasks]);
+  }, [fetchTasks, router]);
 
   const handleCreateTask = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,17 +231,18 @@ export default function TasksPage() {
   }, [fetchTasks, showNotification]);
 
   const boardRoles = ['General President', 'Vice President', 'super_admin'];
-  const directorRoles = ['Operation Director', 'Creative Director'];
 
-  const isTeamLeader = user && user.department === 'HR' && user.role === 'Member' && user.position === 'Team Leader';
-  const isHRCoordinator = user && user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator');
+  const isHRHead = isHRLeadership(user);
+  const isTeamLeader = Boolean(user && !isHRHead && isEffectiveHRTeamLeader(user));
+  const isHRCoordinator = Boolean(user && !isHRHead && !isTeamLeader && isEffectiveHRCoordinator(user));
+  const isRestrictedHR = isRestrictedLegacyHR(user);
 
-  // canManage: all HR dept Members (Coordinators + Team Leaders)
+  // canManage: Team Leaders + Confirmed Coordinators (never R7)
   const canManage = isTeamLeader || isHRCoordinator;
 
-  const canCreate = user && ['Head', 'Vice Head', 'HR'].includes(user.role);
-  const isHeadView = user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role) || directorRoles.includes(user.role));
-  const isStrictMember = user && user.role === 'Member';
+  const canCreate = Boolean(user && ['Head', 'Vice Head'].includes(user.role));
+  const isHeadView = user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role));
+  const isStrictMember = Boolean(user && (user.role === 'Member' || isTeamLeader || isRestrictedHR));
 
   // ⚡ MEMOIZED - Prevents recreation on every render
   const getStatusColor = useCallback((status: string) => {
@@ -248,7 +264,7 @@ export default function TasksPage() {
     // Only show tasks that belong to THEIR OWN department (HR).
     // Their responsible dept tasks are in the Departments → MISSIONS tab.
     let filteredTasks = tasks;
-    if (user.role === 'Member' && user.department === 'HR' && !isHRCoordinator) {
+    if ((user.role === 'Member' && user.department === 'HR' && !isHRCoordinator) || isTeamLeader) {
       filteredTasks = tasks.filter(t => t.department === user.department);
     }
 
@@ -314,7 +330,7 @@ export default function TasksPage() {
         return priority[a.status] - priority[b.status];
       })
     ];
-  }, [tasks, user, isHeadView, isHRCoordinator]);
+  }, [tasks, user, isHeadView, isHRCoordinator, isTeamLeader]);
 
   // Helper to check overdue
   const isOverdue = (t: Task) => t.deadline && new Date() > new Date(t.deadline) && ['Pending', 'Rejected'].includes(t.status);
@@ -625,7 +641,7 @@ interface TaskItemProps {
 }
 const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictMember, getStatusColor, user, updateStatus, handleEditTask, handleDeleteTask }: TaskItemProps) {
   const viewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') ||
-    (user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator'));
+    isEffectiveHRCoordinator(user);
   const [open, setOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -666,7 +682,7 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
   const canReview = (['Head', 'Vice Head'].includes(user.role) &&
     (user.department === 'HR' ? task.department === 'HR' : [user.department, ...(user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))));
   const canEditReward = !viewOnly && (user.role === 'super_admin' || (['Head', 'Vice Head'].includes(user.role)
-    ? [user.department, ...(user.role === 'Head' && user.department === 'HR' ? [] : user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))
+    ? [user.department, ...((user.role === 'Head' || user.role === 'Vice Head') && user.department === 'HR' ? [] : user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))
     : canCreate && task.assignedBy?.id === user.id));
 
   return (
@@ -693,7 +709,7 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
                 </Badge>
               )}
               {/* Only show hours to privileged users (Heads, Directors, TLs, etc.) */}
-              {(isHeadView || user?.role === 'HR') && (
+              {isHeadView && (
                 <span className="font-orbitron text-[#FFBF10] text-xs font-bold tracking-[0.12em]">
                   {task.taskHours || 0} HOURS
                 </span>
@@ -815,7 +831,7 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
                 {task.status.toUpperCase()}
               </Badge>
             )}
-            {(isHeadView || user?.role === 'HR') && (
+            {isHeadView && (
               <div className="flex flex-col items-end">
                 <span className="text-[#FFBF10] font-orbitron text-xs sm:text-sm font-bold tracking-[0.14em]">
                   REWARD: {task.taskHours || 0} HOURS
@@ -834,13 +850,13 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
           {(() => {
             const isCreator = String(task.assignedBy?.id || task.assignedBy) === String(user?.id);
             const isHead = ['Head', 'Vice Head'].includes(user?.role || '');
-            const headDepartments = [user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])];
+            const headDepartments = [user?.department, ...((user?.role === 'Head' || user?.role === 'Vice Head') && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])];
             const isHeadOfDept = isHead && headDepartments.some(department => sameDepartment(department, task.department));
-            const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
+            const isTeamLeader = !isHRLeadership(user) && isEffectiveHRTeamLeader(user);
 
-            const managesThisTask = isTeamLeader && user?.responsibleDepartments?.some(department => sameDepartment(department, task.department));
+            const managesThisTask = isTeamLeader && effectiveTeamLeaderDepartments(user?.responsibleDepartments).some(department => sameDepartment(department, task.department));
 
-            const canEditDelete = !viewOnly && (isHead ? isHeadOfDept : (canCreate && isCreator) || managesThisTask) && !isEditMode;
+            const canEditDelete = !viewOnly && !isRestrictedLegacyHR(user) && (isHead ? isHeadOfDept : (canCreate && isCreator) || managesThisTask) && !isEditMode;
 
             if (!canEditDelete) return null;
 

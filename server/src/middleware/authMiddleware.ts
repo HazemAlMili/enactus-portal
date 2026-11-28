@@ -7,6 +7,13 @@ import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { authenticatedRequestLimiter, markAuthenticatedForRateLimit } from '../lib/requestLimits';
 import { rejectObserverRequest } from '../lib/observerAuthorization';
 import { reportError } from '../lib/errorDiagnostics';
+import {
+  isEffectiveHRCoordinatorActor,
+  isEffectiveHRTeamLeaderActor,
+  isHRLeadershipActor,
+  isRestrictedLegacyHRActor,
+  isRetiredDirectorActor,
+} from '../lib/hrRecruitmentPolicy';
 
 /**
  * Middleware to protect routes.
@@ -69,6 +76,11 @@ export const authorize = (...roles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const user = (req as any).user;
     if (rejectObserverRequest(req, res)) return;
+    if (isRetiredDirectorActor(user)) {
+      return res.status(403).json({
+        message: 'Director role functionality has been retired.',
+      });
+    }
     
     console.log('Authorization check', { role: user?.role, requiredRoles: roles });
 
@@ -106,13 +118,26 @@ export const authorizeHROnly = (req: Request, res: Response, next: NextFunction)
   }
   if (rejectObserverRequest(req, res)) return;
 
-  const isSuperAdmin = user?.role === 'super_admin';
-  const isHRDepartment = user.department === 'HR';
-  const isHRCoordinator = user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator');
-  const isHRHead = (user.role === 'Head' || user.role === 'Vice Head') && user.department === 'HR';
-  const isTeamLeader = user.department === 'HR' && user.position === 'Team Leader';
+  if (isRetiredDirectorActor(user)) {
+    return res.status(403).json({
+      message: 'Director role functionality has been retired.',
+    });
+  }
 
-  if (isSuperAdmin || (isHRDepartment && (isHRHead || isHRCoordinator || isTeamLeader || user.role === 'HR'))) {
+  if (isRestrictedLegacyHRActor(user)) {
+    return res.status(403).json({
+      message: 'Access denied. Restricted legacy HR accounts cannot perform administrative HR actions.',
+    });
+  }
+
+  const isSuperAdmin = user?.role === 'super_admin';
+  // isHRHead, isTeamLeader, and current R4 Coordinator each enforce department === 'HR';
+  // confirmed legacy R5a/R5b Coordinators are intentionally supported in HR or non-HR departments.
+  const isHRCoordinator = isEffectiveHRCoordinatorActor(user);
+  const isHRHead = isHRLeadershipActor(user);
+  const isTeamLeader = isEffectiveHRTeamLeaderActor(user);
+
+  if (isSuperAdmin || isHRHead || isHRCoordinator || isTeamLeader) {
     return next();
   }
 

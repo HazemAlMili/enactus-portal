@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { apiError } from '@/lib/apiError';
-import { departments as currentDepartments, operationDepartments, canonicalDepartment } from '@/lib/departments';
+import { departments as currentDepartments, canonicalDepartment } from '@/lib/departments';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import type { User, Task, TaskUpdates } from '@/types';
@@ -17,6 +17,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Users, CheckSquare, Building, AlertTriangle, Edit3, Trash2 } from 'lucide-react';
 import { useNotification } from '@/components/ui/notification';
 import MemberHistoryModal from '@/components/modals/MemberHistoryModal';
+import {
+  effectiveTeamLeaderDepartments,
+  isEffectiveHRCoordinator,
+  isEffectiveHRTeamLeader,
+  isHRCoordinatorTarget,
+  isHRLeadership,
+  isRestrictedLegacyHR,
+  isRetiredDirector,
+  resolveCoordinatorDepartment,
+} from '@/lib/hrIdentity';
 import { cn } from '@/lib/utils';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
 import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
@@ -62,12 +72,13 @@ export default function DepartmentsPage() {
         const u = JSON.parse(storedUser);
         setUser(u);
         
-        const isHRCoordinator = u.role === 'Member' && u.department === 'HR' && u.title?.startsWith('HR Coordinator');
-        const isTeamLeader = u.department === 'HR' && u.position === 'Team Leader';
-        const isDirector = u.role === 'Operation Director' || u.role === 'Creative Director';
+        const isHRHead = isHRLeadership(u);
+        const isTeamLeader = !isHRHead && isEffectiveHRTeamLeader(u);
+        const isHRCoordinator = !isHRHead && !isTeamLeader && isEffectiveHRCoordinator(u);
+        const isRestrictedHR = isRestrictedLegacyHR(u);
         const isGuest = u.role === 'guest';
         
-        if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
+        if (isRetiredDirector(u) || isRestrictedHR || (!['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isGuest)) {
             router.push('/dashboard');
             return;
         }
@@ -76,12 +87,8 @@ export default function DepartmentsPage() {
         if (['Head', 'Vice Head'].includes(u.role) && u.department) {
             setSelectedDept(u.department);
         } else if (isHRCoordinator) {
-            const coordDept = u.title?.split(' - ')[1] || u.responsibleDepartments?.[0];
+            const coordDept = resolveCoordinatorDepartment(u) || u.responsibleDepartments?.[0];
             if (coordDept) setSelectedDept(coordDept);
-        } else if (u.role === 'Operation Director') {
-            setSelectedDept('PR-FR');
-        } else if (u.role === 'Creative Director') {
-            setSelectedDept('Marketing');
         }
     } else {
         router.push('/');
@@ -95,21 +102,30 @@ export default function DepartmentsPage() {
     setSelectedTeam('All');
   }, [selectedDept]);
 
-  const isTeamLeader = user?.department === 'HR' && user?.role === 'Member' && user?.position === 'Team Leader';
-  const isHRCoordinator = user?.role === 'Member' && user?.department === 'HR' && user?.title?.startsWith('HR Coordinator');
-  const isHRHead = user?.role === 'Head' && user?.department === 'HR';
-  const isHead = user && ['Head', 'Vice Head'].includes(user.role);
-  const headDepartments = isHead ? [...new Set([user?.department, ...(user?.role === 'Head' && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])])] : [];
-  const coordinatorDepartments = isHRCoordinator ? (user?.title?.split(' - ')[1] ? [user.title.split(' - ')[1]] : user?.responsibleDepartments || []) : [];
-  const missionViewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') || isHRCoordinator;
-  const canManage = !!user && !missionViewOnly && ((user.role !== 'Member' && user.role !== 'guest') || isTeamLeader);
-  const isLocked = (!isHRHead && isHead && headDepartments.length === 1) || (isHRCoordinator && coordinatorDepartments.length <= 1);
-  
-  // Expanded Access: HR department members, Heads, Vices, and Board Directors
-  const canViewHistory = user && (
-    ['HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head'].includes(user.role) ||
-    user.department === 'HR'
+  const isHRHead = isHRLeadership(user);
+  const isTeamLeader = !isHRHead && isEffectiveHRTeamLeader(user);
+  const isHRCoordinator = !isHRHead && !isTeamLeader && isEffectiveHRCoordinator(user);
+  const isRestrictedHR = isRestrictedLegacyHR(user);
+  const tlEffectiveDepartments = useMemo(
+    () => (isTeamLeader
+      ? effectiveTeamLeaderDepartments(user?.responsibleDepartments).filter(department => currentDepartments.includes(department))
+      : []),
+    [isTeamLeader, user?.responsibleDepartments]
   );
+  const isHead = user && ['Head', 'Vice Head'].includes(user.role);
+  const headDepartments = isHead ? [...new Set([user?.department, ...(isHRHead ? [] : user?.responsibleDepartments || [])])] : [];
+  const resolvedCoordDept = isHRCoordinator ? resolveCoordinatorDepartment(user) : null;
+  const coordinatorDepartments = isHRCoordinator ? (resolvedCoordDept ? [resolvedCoordDept] : user?.responsibleDepartments || []) : [];
+  const missionViewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') || isHRCoordinator || isRestrictedHR;
+  const canManage = !!user && !missionViewOnly && ((user.role !== 'Member' && user.role !== 'guest' && user.role !== 'HR') || (isTeamLeader && tlEffectiveDepartments.length > 0));
+  const isLocked = isRestrictedHR || (!isHRHead && isHead && headDepartments.length === 1) || (isHRCoordinator && coordinatorDepartments.length <= 1);
+  
+  // Expanded Access: HR leadership, Team Leaders, Coordinators, Heads, Vices, Board, and Super Admin observer (never R7 or retired Directors)
+  const canViewHistory = Boolean(user && !isRetiredDirector(user) && !isRestrictedHR && (
+    ['General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(user.role) ||
+    isTeamLeader ||
+    isHRCoordinator
+  ));
 
   const fetchUsers = async () => {
     try {
@@ -266,15 +282,19 @@ export default function DepartmentsPage() {
       ? groupedUsers
       : { [selectedDept]: groupedUsers[selectedDept] || [] };
 
-    if (selectedDept === 'All' && isTeamLeader && user?.responsibleDepartments) {
-      const allowedDepts = new Set(user.responsibleDepartments.map(canonicalDepartment));
-      const scopedGroups: Record<string, User[]> = {};
-      Object.entries(baseGroups).forEach(([dept, members]) => {
-        if (allowedDepts.has(dept)) {
-          scopedGroups[dept] = members;
-        }
-      });
-      baseGroups = scopedGroups;
+    // Apply TL department filtering only when non-HR responsibleDepartments is non-empty so
+    // backend self-fallback records remain visible when no valid non-HR departments are assigned.
+    if (selectedDept === 'All' && isTeamLeader && tlEffectiveDepartments.length > 0) {
+      const allowedDepts = new Set(tlEffectiveDepartments);
+      if (allowedDepts.size > 0) {
+        const scopedGroups: Record<string, User[]> = {};
+        Object.entries(baseGroups).forEach(([dept, members]) => {
+          if (allowedDepts.has(dept)) {
+            scopedGroups[dept] = members;
+          }
+        });
+        baseGroups = scopedGroups;
+      }
     }
 
     if (selectedTeam === 'All') return baseGroups;
@@ -284,22 +304,24 @@ export default function DepartmentsPage() {
       filtered[dept] = members.filter(m => m.team === selectedTeam);
     });
     return filtered;
-  }, [selectedDept, groupedUsers, selectedTeam, isTeamLeader, user?.responsibleDepartments]);
+  }, [selectedDept, groupedUsers, selectedTeam, isTeamLeader, tlEffectiveDepartments]);
 
   const displayedTaskGroups = useMemo(() => {
     let baseGroups = selectedDept === 'All'
       ? groupedTasks
       : { [selectedDept]: groupedTasks[selectedDept] || [] };
 
-    if (selectedDept === 'All' && isTeamLeader && user?.responsibleDepartments) {
-      const allowedDepts = new Set(user.responsibleDepartments.map(canonicalDepartment));
-      const scopedGroups: Record<string, Task[]> = {};
-      Object.entries(baseGroups).forEach(([dept, tasks]) => {
-        if (allowedDepts.has(dept)) {
-          scopedGroups[dept] = tasks;
-        }
-      });
-      baseGroups = scopedGroups;
+    if (selectedDept === 'All' && isTeamLeader && tlEffectiveDepartments.length > 0) {
+      const allowedDepts = new Set(tlEffectiveDepartments);
+      if (allowedDepts.size > 0) {
+        const scopedGroups: Record<string, Task[]> = {};
+        Object.entries(baseGroups).forEach(([dept, tasks]) => {
+          if (allowedDepts.has(dept)) {
+            scopedGroups[dept] = tasks;
+          }
+        });
+        baseGroups = scopedGroups;
+      }
     }
 
     if (selectedTeam === 'All') return baseGroups;
@@ -310,7 +332,11 @@ export default function DepartmentsPage() {
         filtered[dept] = tasks.filter(t => t.team === selectedTeam);
     });
     return filtered;
-  }, [selectedDept, groupedTasks, selectedTeam, isTeamLeader, user?.responsibleDepartments]);
+  }, [selectedDept, groupedTasks, selectedTeam, isTeamLeader, tlEffectiveDepartments]);
+
+  const hasDisplayedUsers = useMemo(() => {
+    return Object.values(displayedUserGroups).some(members => members && members.length > 0);
+  }, [displayedUserGroups]);
 
   // Total mission count for the CURRENTLY FILTERED view
   const displayedMissionCount = useMemo(() => {
@@ -318,12 +344,8 @@ export default function DepartmentsPage() {
   }, [displayedTaskGroups]);
 
   let allDepartments = currentDepartments;
-  if (user?.role === 'Operation Director') {
-    allDepartments = operationDepartments;
-  } else if (user?.role === 'Creative Director') {
-    allDepartments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
-  } else if (!isHRHead && user?.department === 'HR' && user?.position === 'Team Leader' && user?.responsibleDepartments) {
-    allDepartments = [...new Set(user.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
+  if (isTeamLeader) {
+    allDepartments = tlEffectiveDepartments;
   }
 
   const getStatusColor = useCallback((status: string) => {
@@ -369,7 +391,7 @@ export default function DepartmentsPage() {
                   <SelectValue placeholder="FILTER GUILD" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl backdrop-blur-2xl bg-[#0B1638]/95 border-[#FFBF10]/40 text-white shadow-[0_12px_40px_rgba(2,4,10,0.9)]">
-                  {(isHRHead || user?.role === 'HR' || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
+                  {(isHRHead || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
                     <SelectItem value="All" className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
                       ALL GUILDS
                     </SelectItem>
@@ -393,21 +415,32 @@ export default function DepartmentsPage() {
           {/* Team Filter (Sub-teams) */}
           {selectedDept !== 'All' && SUB_TEAMS[selectedDept] && (
             <div className="w-full sm:w-48 shrink-0">
-              <Select value={selectedTeam} onValueChange={setSelectedTeam}>
-                <SelectTrigger className="rounded-lg border-blue-400/40 hover:border-[#FFBF10]/70 bg-[#060B19]/90 text-xs font-orbitron tracking-[0.12em] text-white h-10 w-full focus:ring-1 focus:ring-[#FFBF10] focus:border-[#FFBF10] transition-all">
-                  <SelectValue placeholder="FILTER TEAM" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl backdrop-blur-2xl bg-[#0B1638]/95 border-[#FFBF10]/40 text-white shadow-[0_12px_40px_rgba(2,4,10,0.9)]">
-                  <SelectItem value="All" className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
-                    ALL TEAMS
-                  </SelectItem>
-                  {SUB_TEAMS[selectedDept].map(team => (
-                    <SelectItem key={team} value={team} className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
-                      {team.toUpperCase()}
+              {user && ['Head', 'Vice Head'].includes(user.role) && canonicalDepartment(user.department) === 'IT' && selectedDept === 'IT' && SUB_TEAMS.IT.length === 1 ? (
+                <div
+                  data-testid="it-single-team-indicator"
+                  aria-label="Active team: Frontend"
+                  className="rounded-lg border border-[#FFBF10]/40 bg-[#060B19]/90 text-[#FFBF10] text-xs font-orbitron tracking-[0.12em] h-10 w-full px-3 flex items-center justify-between select-none"
+                >
+                  <span className="text-[10px] text-slate-400">TEAM</span>
+                  <span>{SUB_TEAMS.IT[0].toUpperCase()}</span>
+                </div>
+              ) : (
+                <Select value={selectedTeam} onValueChange={setSelectedTeam}>
+                  <SelectTrigger className="rounded-lg border-blue-400/40 hover:border-[#FFBF10]/70 bg-[#060B19]/90 text-xs font-orbitron tracking-[0.12em] text-white h-10 w-full focus:ring-1 focus:ring-[#FFBF10] focus:border-[#FFBF10] transition-all">
+                    <SelectValue placeholder="FILTER TEAM" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl backdrop-blur-2xl bg-[#0B1638]/95 border-[#FFBF10]/40 text-white shadow-[0_12px_40px_rgba(2,4,10,0.9)]">
+                    <SelectItem value="All" className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
+                      ALL TEAMS
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    {SUB_TEAMS[selectedDept].map(team => (
+                      <SelectItem key={team} value={team} className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
+                        {team.toUpperCase()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           )}
         </div>
@@ -429,7 +462,7 @@ export default function DepartmentsPage() {
           AGENTS
         </Button>
         {/* Missions tab: Accessible to all who can manage (includes Heads) */}
-        {(user?.role !== 'Member' || isHRCoordinator || isTeamLeader) && (
+        {((user?.role !== 'Member' && !isRestrictedHR) || isHRCoordinator || isTeamLeader) && (
           <Button
             onClick={() => setActiveTab('missions')}
             variant="ghost"
@@ -459,7 +492,7 @@ export default function DepartmentsPage() {
       {/* ═══════════ AGENTS TAB ═══════════ */}
       {activeTab === 'members' && (
         <div className="space-y-8 pb-8">
-          {Object.keys(groupedUsers).length === 0 && (
+          {!hasDisplayedUsers && (
             <div className={`${COSMIC_CLASSES.card} p-12 text-center`}>
               <div className={COSMIC_CLASSES.cardSpecular} />
               <p className="text-slate-300/75 font-orbitron text-xs sm:text-sm tracking-[0.16em] uppercase">
@@ -468,7 +501,7 @@ export default function DepartmentsPage() {
             </div>
           )}
           {Object.entries(displayedUserGroups).map(([dept, members]) => {
-            if (!members) return null;
+            if (!members || members.length === 0) return null;
             return (
               <div key={dept} className="space-y-4">
                 <div className="flex flex-wrap items-center gap-4">
@@ -494,10 +527,10 @@ export default function DepartmentsPage() {
                           <CardTitle 
                             className={cn(
                               "text-xs sm:text-sm font-bold text-white font-orbitron tracking-[0.08em] break-words leading-relaxed",
-                              (canViewHistory && (!isHRHead || member.department === 'HR')) && "hover:text-[#FFBF10] cursor-pointer transition-colors"
+                              (canViewHistory && (!isHRHead || member.department === 'HR') && (!isTeamLeader || (member.id !== user?.id && member.department !== 'HR' && !isHRCoordinatorTarget(member)))) && "hover:text-[#FFBF10] cursor-pointer transition-colors"
                             )}
                             onClick={() => {
-                              if (canViewHistory && (!isHRHead || member.department === 'HR')) {
+                              if (canViewHistory && (!isHRHead || member.department === 'HR') && (!isTeamLeader || (member.id !== user?.id && member.department !== 'HR' && !isHRCoordinatorTarget(member)))) {
                                 setSelectedMember(member.id);
                                 setIsHistoryOpen(true);
                               }
@@ -539,7 +572,7 @@ export default function DepartmentsPage() {
       {/* ═══════════ MISSIONS TAB ═══════════ */}
       {activeTab === 'missions' && (
         <div className="space-y-6 pb-8">
-          {tasks.length === 0 && (
+          {displayedMissionCount === 0 && (
             <div className={`${COSMIC_CLASSES.card} p-12 text-center`}>
               <div className={COSMIC_CLASSES.cardSpecular} />
               <p className="text-slate-300/75 font-orbitron text-xs sm:text-sm tracking-[0.16em] uppercase">

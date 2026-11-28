@@ -11,6 +11,13 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust the single Vercel/production reverse-proxy hop so express-rate-limit
+// resolves the real client IP from X-Forwarded-For without ERR_ERL_UNEXPECTED_X_FORWARDED_FOR
+// and prevents distinct clients behind the proxy from sharing one anonymous rate-limit bucket.
+if (process.env.VERCEL || process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 app.use(helmet());
 
 const allowedOrigins = [

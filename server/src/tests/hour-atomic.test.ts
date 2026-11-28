@@ -4,7 +4,7 @@ import { submitHours, updateHourStatus, deleteHourLog } from '../controllers/hou
 import { invoke, mockSupabase, profile } from './helpers/mockSupabase';
 
 const log = { id: 'log', user_id: 'target', amount: 30, status: 'Pending', is_test: false, approved_by: null };
-const caller = profile('hr');
+const caller = profile('hr', { role: 'Member', department: 'HR', position: 'Member', title: 'HR Coordinator - IT' });
 const setup = (approved = false) => {
   const db = mockSupabase({ profiles: [profile('target', { role: 'Member', department: 'IT', hours_approved: approved ? 30 : 0, points: approved ? 5 : 0 })], hour_logs: [{ ...log, status: approved ? 'Approved' : 'Pending' }] });
   (getSupabaseAdmin as jest.Mock).mockReturnValue(db); return db;

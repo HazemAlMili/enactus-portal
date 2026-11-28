@@ -52,14 +52,14 @@ describe('Approved completion P1 scope boundaries',()=>{
 });
 
 test('Approved P2 recalculation uses service RPC, not a separate profile write',async()=>{
-  const db=setup();db.rpc.mockResolvedValueOnce({data:{message:'User profile synchronized successfully',totalHours:110,tasksCompleted:1,totalPoints:18.33},error:null});
-  const result=await invoke(recalculateUserHours,profile('hr',{position:'Member'}),{userId:'target'});
+  const db=setup();db.tables.profiles[0].department='HR';db.rpc.mockResolvedValueOnce({data:{message:'User profile synchronized successfully',totalHours:110,tasksCompleted:1,totalPoints:18.33},error:null});
+  const result=await invoke(recalculateUserHours,profile('hr',{role:'Head',department:'HR',position:'Member'}),{userId:'target'});
   expect(result.statusCode).toBe(200);expect(result.body.totalPoints).toBe(18.33);
   expect(db.rpc).toHaveBeenCalledWith('recalculate_hours_atomic',{p_user_id:'target'});expect(db.writes.length).toBe(0);
 });
 test('Approved P2 missing/error RPC fails closed with no split-write fallback',async()=>{
-  const db=setup();db.rpc.mockResolvedValueOnce({data:null,error:{code:'PGRST202'}});
-  expect((await invoke(recalculateUserHours,profile('hr',{position:'Member'}),{userId:'target'})).statusCode).toBe(500);
+  const db=setup();db.tables.profiles[0].department='HR';db.rpc.mockResolvedValueOnce({data:null,error:{code:'PGRST202'}});
+  expect((await invoke(recalculateUserHours,profile('hr',{role:'Head',department:'HR',position:'Member'}),{userId:'target'})).statusCode).toBe(500);
   expect(db.writes.length).toBe(0);
 });
 

@@ -10,8 +10,9 @@ import { invoke, mockSupabase, profile } from './helpers/mockSupabase';
 
 beforeEach(()=>jest.clearAllMocks());
 describe('Hour input and scope query errors',()=>{
- test.each([0.2,-0.2])('rejects a nonzero input that rounds to zero minutes: %s',async amount=>{const db=mockSupabase({profiles:[profile()]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(submitHours,profile(),{amount,description:'Fixture session'})).statusCode).toBe(400);expect(db.writes).toEqual([]);});
- test('a valid signed integer amount preserves the raw log response',async()=>{const db=mockSupabase({profiles:[profile()]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);const result=await invoke(submitHours,profile(),{amount:-30,description:'Fixture deduction'});expect(result.statusCode).toBe(201);expect(result.body).toMatchObject({amount:-30,status:'Approved',user_id:'caller',is_test:false});});
+ const coordCaller=()=>profile('caller',{role:'Member',department:'HR',position:'Member',title:'HR Coordinator - IT'});
+ test.each([0.2,-0.2])('rejects a nonzero input that rounds to zero minutes: %s',async amount=>{const db=mockSupabase({profiles:[coordCaller()]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(submitHours,coordCaller(),{amount,description:'Fixture session'})).statusCode).toBe(400);expect(db.writes).toEqual([]);});
+ test('a valid signed integer amount preserves the raw log response',async()=>{const db=mockSupabase({profiles:[coordCaller()]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);const result=await invoke(submitHours,coordCaller(),{amount:-30,description:'Fixture deduction'});expect(result.statusCode).toBe(201);expect(result.body).toMatchObject({amount:-30,status:'Approved',user_id:'caller',is_test:false});});
  test('scope lookup failure is not reported as an empty successful list',async()=>{const db=mockSupabase({profiles:[],hour_logs:[]});db.failNext('profiles');(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(getHours,profile('caller',{role:'Head',department:'IT'}))).statusCode).toBe(500);});
  test('legitimate empty scoped history remains an empty array',async()=>{const db=mockSupabase({profiles:[],hour_logs:[]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(getHours,profile('caller',{role:'Head',department:'IT'}))).body).toEqual([]);});
 });
@@ -27,17 +28,17 @@ describe.each([['add',addWarning],['delete',deleteWarning]] as const)('Warning %
  });
  test.each([true,false])('preserves legitimate same-partition operation is_test=%s',async is_test=>{
   const db=mockSupabase({profiles:[profile('target',{role:'Member',is_test,warnings:[{reason:'Fixture'}]})]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-  expect((await invoke(handler,profile('caller',{is_test}),{reason:'Fixture'},{id:'target',index:'0'})).statusCode).toBe(200);
+  expect((await invoke(handler,profile('caller',{role:'Head',department:'HR',is_test,position:'Member'}),{reason:'Fixture'},{id:'target',index:'0'})).statusCode).toBe(200);
  });
 });
 describe('Warning index validity',()=>{
  test.each(['abc','1junk','0.5','-1','999','9007199254740993'])('rejects malformed/out-of-range index %s',async index=>{
   const db=mockSupabase({profiles:[profile('target',{warnings:[{reason:'One'},{reason:'Two'}]})]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-  expect((await invoke(deleteWarning,profile(),{},{id:'target',index})).statusCode).toBe(400);expect(db.writes).toEqual([]);
+  expect((await invoke(deleteWarning,profile('caller',{role:'Head',department:'HR',position:'Member'}),{},{id:'target',index})).statusCode).toBe(400);expect(db.writes).toEqual([]);
  });
  test('valid index removes exactly one warning and keeps response shape',async()=>{
   const db=mockSupabase({profiles:[profile('target',{warnings:[{reason:'One'},{reason:'Two'}]})]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-  expect((await invoke(deleteWarning,profile(),{},{id:'target',index:'0'})).body).toEqual({message:'Warning deleted successfully.',warnings:[{reason:'Two'}]});
+  expect((await invoke(deleteWarning,profile('caller',{role:'Head',department:'HR',position:'Member'}),{},{id:'target',index:'0'})).body).toEqual({message:'Warning deleted successfully.',warnings:[{reason:'Two'}]});
  });
 });
 describe('Leaderboard cached caller rank',()=>{
@@ -62,13 +63,14 @@ describe('Password request type validity',()=>{
  test('approved P3 requires the existing-current-password field before any mutation',async()=>{const db=mockSupabase();(getSupabaseAdmin as jest.Mock).mockReturnValue(db);expect((await invoke(changePassword,profile(),{newPassword:'fixture-password'})).statusCode).toBe(400);expect(db.auth.admin.updateUserById.mock.calls.length).toBe(0);});
 });
 describe('Approved hour exit bookkeeping',()=>{
+ const hrHead=()=>profile('caller',{role:'Head',department:'HR',position:'Member'});
  test.each([undefined,'Other',{}])('rejects malformed status before reward writes',async status=>{
   const db=mockSupabase({profiles:[profile('owner')],hour_logs:[{id:'log',user_id:'owner',is_test:false,status:'Approved',amount:60}]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-  expect((await invoke(updateHourStatus,profile(),{status},{id:'log'})).statusCode).toBe(400);expect(db.writes).toEqual([]);
+  expect((await invoke(updateHourStatus,hrHead(),{status},{id:'log'})).statusCode).toBe(400);expect(db.writes).toEqual([]);
  });
  test.each(['Pending','Rejected'])('removes old approved reward on transition to %s',async status=>{
   const db=mockSupabase({profiles:[profile('owner')],hour_logs:[{id:'log',user_id:'owner',is_test:false,status:'Approved',amount:60}]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-  expect((await invoke(updateHourStatus,profile(),{status},{id:'log'})).statusCode).toBe(200);expect(db.tables.profiles[0]).toMatchObject({hours_approved:60,points:10});
+  expect((await invoke(updateHourStatus,hrHead(),{status},{id:'log'})).statusCode).toBe(200);expect(db.tables.profiles[0]).toMatchObject({hours_approved:60,points:10});
  });
- test('repeating Approved does not grant the reward twice',async()=>{const db=mockSupabase({profiles:[profile('owner')],hour_logs:[{id:'log',user_id:'owner',is_test:false,status:'Approved',amount:60}]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);await invoke(updateHourStatus,profile(),{status:'Approved'},{id:'log'});expect(db.writes.filter(w=>w.table==='profiles')).toEqual([]);});
+ test('repeating Approved does not grant the reward twice',async()=>{const db=mockSupabase({profiles:[profile('owner')],hour_logs:[{id:'log',user_id:'owner',is_test:false,status:'Approved',amount:60}]});(getSupabaseAdmin as jest.Mock).mockReturnValue(db);await invoke(updateHourStatus,hrHead(),{status:'Approved'},{id:'log'});expect(db.writes.filter(w=>w.table==='profiles')).toEqual([]);});
 });

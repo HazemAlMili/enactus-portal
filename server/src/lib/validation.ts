@@ -73,7 +73,9 @@ export const createUserSchema = credentialsSchema.extend({
   department: z.enum(['General', 'IT', 'HR', 'PM', 'PR-FR', 'PR', 'FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation']).optional(), // Legacy values are accepted only for completed-operation replay in the controller.
   team: z.string().max(50).optional(),
   position: z.enum(['Member', 'Team Leader']).optional().default('Member'),
-  responsibleDepartments: z.array(z.enum(['IT', 'HR', 'PM', 'PR', 'FR', 'PR-FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation'])).optional(), // For Team Leaders managing multiple departments
+  responsibleDepartments: z
+    .array(z.enum(['IT', 'PM', 'PR', 'FR', 'PR-FR', 'Logistics', 'Organization', 'Marketing', 'Multi-Media', 'Presentation']))
+    .optional(), // For Team Leaders managing multiple non-HR departments (HR is explicitly excluded)
   title: z.string().max(100).optional(),
 });
 

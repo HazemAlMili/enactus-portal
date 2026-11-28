@@ -78,7 +78,7 @@ describe('TASK-TL-SCOPE-01: HR Team Leader Roster & List Visibility', () => {
     expect(returnedIds).not.toContain('test-it-member');
   });
 
-  test('AC-02: getUsers and getUsers?view=squad include HR when HR is explicitly in responsible_departments', async () => {
+  test('AC-02: legacy HR entry in responsible_departments is stripped at runtime in getUsers and getUsers?view=squad', async () => {
     setupRoster();
     const actor = profile('tl-caller', {
       role: 'Member',
@@ -90,12 +90,12 @@ describe('TASK-TL-SCOPE-01: HR Team Leader Roster & List Visibility', () => {
     const resDefault = await invokeGetUsers(actor);
     expect(resDefault.statusCode).toBe(200);
     const defaultIds = resDefault.body.map((u: any) => u.id).sort();
-    expect(defaultIds).toEqual(['hr-member', 'it-member', 'tl-caller']);
+    expect(defaultIds).toEqual(['it-member']);
 
     const resSquad = await invokeGetUsers(actor, { view: 'squad' });
     expect(resSquad.statusCode).toBe(200);
     const squadIds = resSquad.body.map((u: any) => u.id).sort();
-    expect(squadIds).toEqual(['hr-member', 'it-member', 'tl-caller']);
+    expect(squadIds).toEqual(['it-member']);
   });
 
   test('AC-03: getUsers?view=squad called by Member HR + TL with [IT, PR, FR] excludes HR and caller', async () => {
@@ -131,7 +131,7 @@ describe('TASK-TL-SCOPE-01: HR Team Leader Roster & List Visibility', () => {
     expect(logIds).not.toContain('log-hr');
   });
 
-  test('AC-05: Member HR with position = Team Leader and empty responsible_departments falls back to Self only without error', async () => {
+  test('AC-05: Member HR with position = Team Leader and empty responsible_departments falls back to Self in getUsers and returns [] in getHours (GAP-HRS-02: no personal hours)', async () => {
     setupRoster();
     const actor = profile('tl-caller', {
       role: 'Member',
@@ -146,6 +146,6 @@ describe('TASK-TL-SCOPE-01: HR Team Leader Roster & List Visibility', () => {
 
     const resHours = await invokeGetHours(actor);
     expect(resHours.statusCode).toBe(200);
-    expect(resHours.body.map((l: any) => l.id)).toEqual(['log-tl']);
+    expect(resHours.body).toEqual([]);
   });
 });

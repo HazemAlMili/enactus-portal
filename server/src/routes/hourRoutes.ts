@@ -1,7 +1,7 @@
 // Import Express
 import express from 'express';
 // Import Controllers
-import { submitHours, getHours, updateHourStatus, deleteHourLog, recalculateUserHours } from '../controllers/hourController';
+import { submitHours, getHours, updateHourStatus, deleteHourLog, recalculateUserHours, rejectHoursObserverMiddleware } from '../controllers/hourController';
 // Import Auth Middleware
 import { protect, authorize } from '../middleware/authMiddleware';
 
@@ -13,17 +13,17 @@ const router = express.Router();
 
 // Route: /api/hours
 router.route('/')
-  .post(protect, validationMiddleware(createHourLogSchema), submitHours) // Submit new hours (Authenticated users)
+  .post(protect, rejectHoursObserverMiddleware, validationMiddleware(createHourLogSchema), submitHours) // Submit new hours (Authenticated non-observer users)
   .get(protect, getHours); // Get history (Authenticated users)
 
 // Route: /api/hours/:id
 router.route('/:id')
-  .put(protect, authorize('HR', 'General President', 'Vice President', 'Operation Director', 'Creative Director', 'Head', 'Vice Head', 'Member', 'super_admin'), updateHourStatus) // Approve/Reject hours
-  .delete(protect, authorize('HR', 'General President', 'Vice President', 'Head', 'Vice Head', 'super_admin'), deleteHourLog); // Delete log
+  .put(protect, rejectHoursObserverMiddleware, authorize('HR', 'Head', 'Vice Head', 'Member', 'super_admin'), updateHourStatus) // Approve/Reject hours
+  .delete(protect, rejectHoursObserverMiddleware, authorize('HR', 'Head', 'Vice Head', 'super_admin'), deleteHourLog); // Delete log
 
 // Route: /api/hours/recalculate
 router.route('/recalculate/sync')
-  .post(protect, authorize('HR', 'General President', 'Vice President', 'Head', 'Vice Head', 'super_admin'), recalculateUserHours); // Recalculate totals
+  .post(protect, rejectHoursObserverMiddleware, authorize('HR', 'Head', 'Vice Head', 'super_admin'), recalculateUserHours); // Recalculate totals
 
 // Export Router
 export default router;

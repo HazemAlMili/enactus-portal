@@ -12,7 +12,7 @@ beforeEach(()=>jest.clearAllMocks());
 
 describe('Post-reset hour submission must surface bookkeeping errors',()=>{
   test.each(['target-read','target-write','own-write'])('%s failure must not create an approved log',async stage=>{
-    const caller=profile('caller',{role:'HR',hours_approved:0,points:0});
+    const caller=profile('caller',{role:'Member',department:'HR',position:'Member',title:'HR Coordinator - IT',hours_approved:0,points:0});
     const db=mockSupabase({profiles:[caller,profile('target',{role:'Member',department:'IT',hours_approved:0,points:0})],hour_logs:[]});
     db.failNext('profiles',stage==='target-read'?'select':'update');
     (getSupabaseAdmin as jest.Mock).mockReturnValue(db);
@@ -22,7 +22,7 @@ describe('Post-reset hour submission must surface bookkeeping errors',()=>{
     expect(db.writes).toEqual([]);
   });
   test.each([false,true])('successful approved submission preserves calculations and raw response, own=%s',async own=>{
-    const caller=profile('caller',{role:'HR',hours_approved:0,points:0});
+    const caller=profile('caller',{role:'Member',department:'HR',position:'Member',title:'HR Coordinator - IT',hours_approved:0,points:0});
     const db=mockSupabase({profiles:[caller,profile('target',{role:'Member',department:'IT',hours_approved:0,points:0})],hour_logs:[]});
     (getSupabaseAdmin as jest.Mock).mockReturnValue(db);
     const result=await invoke(submitHours,caller,{amount:60,description:'Synthetic approved hours',...(own?{}:{targetUserId:'target'})});
@@ -67,7 +67,7 @@ describe.each(['select','update'] as const)('GAP-32 hour status must not advance
   ])('%s → %s preserves the log if profile bookkeeping fails',async (from,to,hours,points)=>{
     const db=mockSupabase({profiles:[profile('owner',{hours_approved:hours,points})],hour_logs:[{id:'log',user_id:'owner',status:from,amount:60,is_test:false}]});
     db.failNext('profiles',stage);(getSupabaseAdmin as jest.Mock).mockReturnValue(db);
-    const result=await invoke(updateHourStatus,profile('hr'),{status:to},{id:'log'});
+    const result=await invoke(updateHourStatus,profile('hr',{role:'Head',department:'HR',position:'Member'}),{status:to},{id:'log'});
     expect(result.statusCode).toBe(500);expect(db.tables.hour_logs[0].status).toBe(from);
     expect(db.writes.some(w=>w.table==='hour_logs')).toBe(false);
   });

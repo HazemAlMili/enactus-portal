@@ -7,8 +7,19 @@ import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import type { User } from '@/types';
 import { formatMinutesToPseudoDecimal } from '@/lib/timeUtils';
-import { hrDesignation, hrResponsibilities } from '@/lib/hrIdentity';
-import { departments as currentDepartments, operationDepartments, canonicalDepartment, sameDepartment } from '@/lib/departments';
+import {
+  effectiveTeamLeaderDepartments,
+  hrDesignation,
+  hrResponsibilities,
+  isEffectiveHRCoordinator,
+  isEffectiveHRTeamLeader,
+  isHRCoordinatorTarget,
+  isHRLeadership,
+  isRestrictedLegacyHR,
+  isRetiredDirector,
+  resolveCoordinatorDepartment,
+} from '@/lib/hrIdentity';
+import { departments as currentDepartments, canonicalDepartment, sameDepartment } from '@/lib/departments';
 // Import UI Components from shadcn and lucide icons
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,22 +41,14 @@ export const dynamic = 'force-dynamic';
 function recruitmentDepartments(user: User | null): string[] {
   const all = currentDepartments;
   const nonHR = all.filter(department => department !== 'HR');
-  if (user?.role === 'super_admin') return [];
-  if (user?.department !== 'HR') return [];
-  if (['Head', 'Vice Head'].includes(user.role)) return ['HR'];
-  const responsibilities = [...new Set((user.responsibleDepartments || []).map(canonicalDepartment))];
-  const titleDepartment = user.title?.split(' - ')[1] ? canonicalDepartment(user.title.split(' - ')[1]) : undefined;
-  if (user.role === 'Member' && user.title?.startsWith('HR Coordinator')) {
-    const scope = user.position === 'Team Leader' && responsibilities.length
-      ? responsibilities : titleDepartment ? [titleDepartment] : responsibilities;
-    return scope.length && scope.every(department => nonHR.includes(department)) ? scope : [];
+  if (!user || user.role === 'super_admin' || isRestrictedLegacyHR(user)) return [];
+  if (isHRLeadership(user)) return ['HR'];
+  if (isEffectiveHRTeamLeader(user)) {
+    return effectiveTeamLeaderDepartments(user.responsibleDepartments).filter(department => nonHR.includes(department));
   }
-  if (user.position === 'Team Leader' && responsibilities.length) {
-    return responsibilities.filter(department => nonHR.includes(department));
-  }
-  if (user.role === 'HR') {
-    return user.title?.startsWith('HR Coordinator') && titleDepartment
-      ? nonHR.filter(department => department === titleDepartment) : nonHR;
+  if (isEffectiveHRCoordinator(user)) {
+    const coordDept = resolveCoordinatorDepartment(user);
+    return coordDept && nonHR.includes(coordDept) ? [coordDept] : [];
   }
   return [];
 }
@@ -104,12 +107,12 @@ export default function UsersPage() {
     const storedUser = sessionStorage.getItem('user');
     if (storedUser) {
         const u = JSON.parse(storedUser);
-        const isHRCoordinator = u.role === 'Member' && u.department === 'HR' && u.title?.startsWith('HR Coordinator');
-        const isTeamLeader = u.role === 'Member' && u.department === 'HR' && u.position === 'Team Leader';
-        const isDirector = u.role === 'Operation Director' || u.role === 'Creative Director';
+        const isTeamLeader = isEffectiveHRTeamLeader(u);
+        const isHRCoordinator = !isTeamLeader && isEffectiveHRCoordinator(u);
+        const isRestrictedHR = isRestrictedLegacyHR(u);
         const isGuest = u.role === 'guest';
         
-        if (!['Head', 'Vice Head', 'HR', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isDirector && !isGuest) {
+        if (isRetiredDirector(u) || isRestrictedHR || (!['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isGuest)) {
             router.push('/dashboard');
             return;
         }
@@ -119,19 +122,16 @@ export default function UsersPage() {
     }
 
     api.get<User>('/auth/me').then(res => {
-      void fetchUsers();
       const freshUserData = res.data;
+      if (isRetiredDirector(freshUserData)) {
+        router.push('/dashboard');
+        return;
+      }
+      void fetchUsers();
       setCurrentUser(freshUserData);
       
       // 🔄 UPDATE SESSION STORAGE with fresh data (includes responsibleDepartments)
       sessionStorage.setItem('user', JSON.stringify(freshUserData));
-      
-      // Set default department filter for Directors
-      if (freshUserData.role === 'Operation Director') {
-        setDeptFilter('PR-FR'); // Default to first assigned department
-      } else if (freshUserData.role === 'Creative Director') {
-        setDeptFilter('Marketing'); // Default to first assigned department
-      }
     }).catch(console.error);
   }, [router]);
 
@@ -159,14 +159,13 @@ export default function UsersPage() {
   };
 
   // ⚡ PERFORMANCE: Memoize filtered list to prevent unnecessary calculations on every re-render
-  const isTeamLeader = currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
-  const isHRHead = currentUser?.role === 'Head' && currentUser?.department === 'HR';
-  const canAppointHR = currentUser?.department === 'HR' && ['Head', 'Vice Head'].includes(currentUser?.role || '');
-  const ordinaryRecruiter = currentUser?.role !== 'super_admin' && currentUser?.department === 'HR' &&
-    (['Head', 'Vice Head', 'HR'].includes(currentUser?.role || '') || currentUser?.position === 'Team Leader' ||
-      (currentUser?.role === 'Member' && currentUser?.title?.startsWith('HR Coordinator')));
-  const isDirector = currentUser?.role === 'Operation Director' || currentUser?.role === 'Creative Director';
-  const isHRCoordinator = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator');
+  const isHRHead = isHRLeadership(currentUser);
+  const isTeamLeader = !isHRHead && isEffectiveHRTeamLeader(currentUser);
+  const canAppointHR = isHRHead;
+  const isHRCoordinator = Boolean(currentUser && !isHRHead && !isTeamLeader && isEffectiveHRCoordinator(currentUser));
+  const isRestrictedHR = isRestrictedLegacyHR(currentUser);
+  const ordinaryRecruiter = !isRestrictedHR && currentUser?.role !== 'super_admin' && (isHRHead || isTeamLeader || isHRCoordinator);
+  const coordAssignedDept = isHRCoordinator ? resolveCoordinatorDepartment(currentUser) : null;
   const recruitDepartments = recruitmentDepartments(currentUser);
 
   const filteredUsers = useMemo(() => {
@@ -270,10 +269,16 @@ export default function UsersPage() {
       if (formData.team === 'Presentation' && formData.department === 'Presentation') payload.title = 'Presenter';
 
       // Board/Head/Vice provisioning is external; HR Head/Vice appoint Member specialties.
-      // Validate Team Leaders have at least one responsible department
-      if (formData.role === 'Member' && formData.department === 'HR' && formData.position === 'Team Leader' && (!formData.responsibleDepartments || formData.responsibleDepartments.length === 0)) {
-         showAlert("TEAM LEADERS MUST BE ASSIGNED AT LEAST ONE DEPARTMENT.", 'warning');
-         return;
+      // Validate Team Leaders have at least one valid non-HR responsible department
+      if (formData.role === 'Member' && formData.department === 'HR' && formData.position === 'Team Leader') {
+         if (!formData.responsibleDepartments || formData.responsibleDepartments.length === 0) {
+           showAlert("TEAM LEADERS MUST BE ASSIGNED AT LEAST ONE DEPARTMENT.", 'warning');
+           return;
+         }
+         if (formData.responsibleDepartments.some(d => d.trim().toUpperCase() === 'HR')) {
+           showAlert("HR CANNOT BE ASSIGNED AS A TEAM LEADER RESPONSIBILITY DEPARTMENT.", 'warning');
+           return;
+         }
       }
 
       // Keep one retry identity for the same form; never replay assignment copies.
@@ -352,13 +357,10 @@ export default function UsersPage() {
 
             {/* Add Member Dialog (Modal) - ONLY HR can recruit */}
             {(() => {
-              const isHR = currentUser?.role !== 'super_admin' && currentUser?.department === 'HR' &&
-                          (currentUser?.role === 'Head' || 
-                           currentUser?.role === 'Vice Head' || 
-                           currentUser?.role === 'HR' ||
-                           (currentUser?.role === 'Member' && (currentUser?.title?.startsWith('HR Coordinator') || currentUser?.position === 'Team Leader')));
+              const isHR = !isRestrictedHR && currentUser?.role !== 'super_admin' &&
+                          (isHRHead || isTeamLeader || isHRCoordinator);
               
-              if (!isHR) return null; // Directors and other roles cannot recruit
+              if (!isHR) return null; // Directors, R7 restricted legacy HR, and other non-recruiters cannot recruit
               
               return (
                 <Dialog open={isOpen} onOpenChange={changeRecruitDialog}>
@@ -431,7 +433,7 @@ export default function UsersPage() {
                                     <SelectItem value="Vice Head" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Vice Head</SelectItem>
                                     <SelectItem value="Head" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Head</SelectItem>
                                     <SelectItem value="HR" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">HR</SelectItem>
-                                    {currentUser?.role === 'super_admin' && ['General President', 'Vice President', 'Operation Director', 'Creative Director'].map(role => (
+                                    {currentUser?.role === 'super_admin' && ['General President', 'Vice President'].map(role => (
                                       <SelectItem key={role} value={role} className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">{role}</SelectItem>
                                     ))}
                                 </>
@@ -644,23 +646,17 @@ export default function UsersPage() {
           className="h-10 md:w-72 rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white placeholder:text-slate-500 font-orbitron text-xs tracking-[0.12em] focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 selection:bg-[#FFBF10] selection:text-[#02040A] transition-colors [color-scheme:dark]"
         />
         {(() => {
-          const canFilter = currentUser && (['HR', 'General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(currentUser.role) || isDirector || isTeamLeader || isHRCoordinator);
+          const canFilter = currentUser && !isRestrictedHR && (['General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(currentUser.role) || isTeamLeader || isHRCoordinator);
           
           if (!canFilter) return null;
           
           let departments = currentDepartments;
           
-          if (currentUser?.role === 'Operation Director') {
-            departments = operationDepartments;
-          } else if (currentUser?.role === 'Creative Director') {
-            departments = ['Marketing', 'Multi-Media', 'Presentation', 'Organization'];
-          } else if (!isHRHead && isTeamLeader && currentUser?.responsibleDepartments) {
-            departments = [...new Set(currentUser.responsibleDepartments.map(canonicalDepartment))].filter(department => currentDepartments.includes(department));
+          if (!isHRHead && isTeamLeader) {
+            departments = effectiveTeamLeaderDepartments(currentUser?.responsibleDepartments).filter(department => currentDepartments.includes(department));
           } else if (isHRCoordinator) {
-            const parts = currentUser.title ? currentUser.title.split(' - ') : [];
-            const dept = parts.length > 1 ? parts[1].trim() : null;
-            if (dept) departments = [canonicalDepartment(dept)];
-          } else if (!isHRHead && (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head' || (currentUser?.role === 'HR' && currentUser?.department !== 'HR')) && currentUser?.department) {
+            departments = coordAssignedDept ? [canonicalDepartment(coordAssignedDept)] : [];
+          } else if (!isHRHead && (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department) {
             departments = [canonicalDepartment(currentUser.department)];
           }
           
@@ -679,7 +675,7 @@ export default function UsersPage() {
                 <SelectValue placeholder="FILTER DEPT" />
               </SelectTrigger>
               <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-slate-200 font-orbitron text-xs shadow-2xl">
-                {(isHRHead || currentUser?.role === 'HR' || currentUser?.role === 'General President' || currentUser?.role === 'Vice President' || currentUser?.role === 'super_admin') && (
+                {(isHRHead || currentUser?.role === 'General President' || currentUser?.role === 'Vice President' || currentUser?.role === 'super_admin') && (
                   <SelectItem value="ALL" className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
                     ALL DEPTS
                   </SelectItem>
@@ -700,18 +696,37 @@ export default function UsersPage() {
           
           if (deptFilter === 'ALL' && currentUser) {
             if (isHRCoordinator) {
-              const parts = currentUser.title ? currentUser.title.split(' - ') : [];
-              activeDept = parts.length > 1 ? parts[1].trim() : null;
-            } else if (isTeamLeader && currentUser.responsibleDepartments?.length === 1) {
-              activeDept = currentUser.responsibleDepartments[0];
-            } else if (['Head', 'Vice Head', 'HR'].includes(currentUser.role) && currentUser.department && currentUser.department !== 'HR') {
+              activeDept = coordAssignedDept;
+            } else if (isTeamLeader) {
+              const tlDepts = effectiveTeamLeaderDepartments(currentUser.responsibleDepartments);
+              activeDept = tlDepts.length === 1 ? tlDepts[0] : null;
+            } else if (['Head', 'Vice Head'].includes(currentUser.role) && currentUser.department && currentUser.department !== 'HR') {
               activeDept = currentUser.department;
-            } else {
+            } else if (!isRestrictedHR) {
               activeDept = currentUser.department || null;
             }
           }
 
           if (activeDept && SUB_TEAMS[activeDept]) {
+            const isITLeadershipSingleTeam = Boolean(
+              currentUser &&
+              ['Head', 'Vice Head'].includes(currentUser.role) &&
+              canonicalDepartment(currentUser.department) === 'IT' &&
+              activeDept === 'IT' &&
+              SUB_TEAMS.IT.length === 1
+            );
+            if (isITLeadershipSingleTeam) {
+              return (
+                <div
+                  data-testid="it-single-team-indicator"
+                  aria-label="Active team: Frontend"
+                  className="h-10 md:w-52 px-3 rounded-lg bg-[#060B19]/90 border border-[#FFBF10]/40 text-[#FFBF10] text-xs font-orbitron tracking-wider flex items-center justify-between select-none"
+                >
+                  <span className="text-[10px] text-slate-400">TEAM</span>
+                  <span>{SUB_TEAMS.IT[0].toUpperCase()}</span>
+                </div>
+              );
+            }
             return (
               <Select 
                 onValueChange={val => {
@@ -848,20 +863,21 @@ export default function UsersPage() {
                   <TableCell className="text-right pr-6">
                     <div className="flex items-center justify-end gap-1.5">
                       {(() => {
-                        const isHRHead = (currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR';
-                        const isHRCoordinator = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.title?.startsWith('HR Coordinator');
-                        const isTeamLeader = currentUser?.role === 'Member' && currentUser?.department === 'HR' && currentUser?.position === 'Team Leader';
+                        if (isRestrictedHR) return null;
+                        const rowHRHead = isHRLeadership(currentUser);
+                        const rowTeamLeader = !rowHRHead && isEffectiveHRTeamLeader(currentUser);
+                        const rowHRCoordinator = Boolean(currentUser && !rowHRHead && !rowTeamLeader && isEffectiveHRCoordinator(currentUser));
                         
                         let canWarn = false;
-                        if (isHRHead) {
+                        if (rowHRHead) {
                           canWarn = u.role === 'Member' && u.department === 'HR';
-                        } else if (isHRCoordinator) {
-                          const coordDept = currentUser?.title?.split(' - ')[1];
-                          canWarn = u.role === 'Member' && sameDepartment(u.department, coordDept);
-                        } else if (isTeamLeader && currentUser?.responsibleDepartments && currentUser.responsibleDepartments.length > 0) {
-                          canWarn = u.role === 'Member' && currentUser.responsibleDepartments.some(department => sameDepartment(department, u.department));
-                        } else if (currentUser?.role === 'HR' && u.role === 'Member') {
-                          canWarn = true;
+                        } else if (rowTeamLeader) {
+                          const tlDepts = effectiveTeamLeaderDepartments(currentUser?.responsibleDepartments);
+                          const isHRTarget = u.department === 'HR' || isHRCoordinatorTarget(u);
+                          canWarn = tlDepts.length > 0 && u.id !== currentUser?.id && u.role === 'Member' && !isHRTarget && tlDepts.some(department => sameDepartment(department, u.department));
+                        } else if (rowHRCoordinator) {
+                          const coordDept = resolveCoordinatorDepartment(currentUser);
+                          canWarn = Boolean(coordDept) && u.role === 'Member' && sameDepartment(u.department, coordDept);
                         }
                         
                         if (!canWarn) return null;
@@ -883,7 +899,11 @@ export default function UsersPage() {
                       })()}
 
                       {/* Delete Button */}
-                      {currentUser?.role !== 'super_admin' && (!isHRHead || u.department === 'HR') && (
+                      {!isRestrictedHR &&
+                        currentUser?.role !== 'super_admin' &&
+                        (!isHRHead || u.department === 'HR') &&
+                        (!isHRCoordinator || (Boolean(coordAssignedDept) && sameDepartment(u.department, coordAssignedDept))) &&
+                        (!isTeamLeader || (effectiveTeamLeaderDepartments(currentUser?.responsibleDepartments).some(department => sameDepartment(department, u.department)) && u.department !== 'HR' && !isHRCoordinatorTarget(u) && u.id !== currentUser?.id)) && (
                         <Button 
                           variant="ghost" 
                           size="sm" 

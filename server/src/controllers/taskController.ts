@@ -4,20 +4,30 @@
 import { Request, Response } from 'express';
 import { internalError, reportError } from '../lib/errorDiagnostics';
 import { rejectObserverMutation } from '../lib/observerAuthorization';
-import { canonicalDepartment, departmentReadScope, operationDepartments } from '../lib/departments';
+import { canonicalDepartment, departmentReadScope } from '../lib/departments';
+import {
+  effectiveTeamLeaderDepartments,
+  isEffectiveHRCoordinatorActor,
+  isEffectiveHRTeamLeaderActor,
+  isRestrictedLegacyHRActor,
+  isRetiredDirectorActor,
+  resolveCoordinatorDepartment,
+} from '../lib/hrRecruitmentPolicy';
 import getSupabaseAdmin from '../lib/supabaseAdmin';
 import { validate, createTaskSchema, updateTaskSchema } from '../lib/validation';
 import { randomUUID } from 'crypto';
 import { parseHRInputToMinutes } from '../lib/timeUtils';
 
 // Mission-specific rules; HR personnel/recruitment permissions are separate.
-const isMissionCoordinator = (user: any) => user.role === 'Member' && user.department === 'HR' && user.title?.startsWith('HR Coordinator');
+// FIX-09: Current and confirmed legacy HR Coordinators share identical view-only Mission policy.
+const isMissionCoordinator = (user: any) => isEffectiveHRCoordinatorActor(user);
 const isMissionViewOnly = (user: any) => ['General President', 'Vice President'].includes(user.role) || isMissionCoordinator(user);
 const isMissionHead = (user: any) => ['Head', 'Vice Head'].includes(user.role);
+const isHRLeadership = (user: any) => (user.role === 'Head' || user.role === 'Vice Head') && user.department === 'HR';
 const missionHeadDepartments = (user: any): string[] => [...new Set<string>([
   ...(user.department ? [user.department] : []),
-  // The HR Head's Mission authority is explicitly limited to HR.
-  ...(user.role === 'Head' && user.department === 'HR' ? [] : user.responsible_departments || []),
+  // HR Head and HR Vice Head Mission authority is explicitly limited to HR.
+  ...(isHRLeadership(user) ? [] : user.responsible_departments || []),
 ].map(canonicalDepartment))];
 const missionReviewDepartments = (user: any): string[] => user.department === 'HR'
   ? ['HR'] : missionHeadDepartments(user);
@@ -44,13 +54,25 @@ export const createTask = async (req: Request, res: Response) => {
     const currentUser = (req as any).user;
     const supabase = getSupabaseAdmin();
 
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
+
     if (isMissionViewOnly(currentUser)) {
       return res.status(403).json({ message: 'Your Mission access is view-only.' });
     }
 
-    if (currentUser.role === 'Head' && currentUser.department === 'HR' &&
+    if (isEffectiveHRTeamLeaderActor(currentUser)) {
+      return res.status(403).json({ message: 'Team Leaders are not authorized to create Missions.' });
+    }
+
+    if (isRestrictedLegacyHRActor(currentUser)) {
+      return res.status(403).json({ message: 'Restricted legacy HR accounts are not authorized to create Missions.' });
+    }
+
+    if (isHRLeadership(currentUser) &&
       req.body.department !== undefined && req.body.department !== 'HR') {
-      return res.status(403).json({ message: 'HR Head can create Missions only within HR.' });
+      return res.status(403).json({ message: 'HR Head/Vice Head can create Missions only within HR.' });
     }
 
     if (!currentUser.department) {
@@ -120,9 +142,11 @@ export const getTasks = async (req: Request, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
     const userId = currentUser.id;
     const userRole = currentUser.role;
-    const userDept = currentUser.department;
 
     // Build base query with joins for populated fields
     let query = supabase
@@ -139,19 +163,24 @@ export const getTasks = async (req: Request, res: Response) => {
     const viewMode = req.query.view;
 
     const isHRMember = currentUser.department === 'HR' && currentUser.role === 'Member';
-    const isHRTeamLeader = isHRMember && currentUser.position === 'Team Leader' && (currentUser.responsible_departments?.length > 0);
+    const tlTaskDepartments = isEffectiveHRTeamLeaderActor(currentUser)
+      ? effectiveTeamLeaderDepartments(currentUser.responsible_departments)
+      : [];
+    const isHRTeamLeader = tlTaskDepartments.length > 0;
     const isHRCoordinator = isMissionCoordinator(currentUser);
 
-    if (userRole === 'super_admin' || (userRole === 'Head' && userDept === 'HR')) {
-      // Super Admin sees everything - no filter
+    if (userRole === 'super_admin' || isHRLeadership(currentUser)) {
+      // Super Admin and HR Head/Vice Head observe all department Missions (assignee email minimized outside HR)
     } else if (isHRCoordinator) {
-      const coordDept = currentUser.title?.split(' - ')[1];
-      const departments = coordDept ? [coordDept] : currentUser.responsible_departments || [];
-      query = query.in('department', departmentReadScope(departments));
+      const coordDept = resolveCoordinatorDepartment(currentUser);
+      const departments = coordDept ? [coordDept] : effectiveTeamLeaderDepartments(currentUser.responsible_departments);
+      query = departments.length > 0
+        ? query.in('department', departmentReadScope(departments))
+        : query.eq('id', '00000000-0000-0000-0000-000000000000');
     } else if (isHRTeamLeader) {
       if (viewMode === 'responsible') {
-        // MISSIONS tab: show tasks from responsible depts only
-        query = query.in('department', departmentReadScope(currentUser.responsible_departments));
+        // MISSIONS tab: show tasks from valid non-HR responsible depts only
+        query = query.in('department', departmentReadScope(tlTaskDepartments));
       } else {
         // Main tasks page: ONLY their personal assigned tasks
         query = query.eq('assigned_to', userId);
@@ -163,14 +192,11 @@ export const getTasks = async (req: Request, res: Response) => {
       query = query.eq('assigned_to', userId);
     } else if (userRole === 'Head' || userRole === 'Vice Head') {
       query = query.in('department', departmentReadScope(missionHeadDepartments(currentUser)));
-    } else if (userRole === 'HR') {
-      query = query.or(`assigned_to.eq.${userId},and(assigned_by.eq.${userId},department.in.(${departmentReadScope([userDept]).map(d => JSON.stringify(d)).join(',')}))`);
+    } else if (isRestrictedLegacyHRActor(currentUser)) {
+      // R7: RESTRICTED_LEGACY_HR — read only personally assigned missions (never department-wide or created-by-self foreign tasks)
+      query = query.eq('assigned_to', userId);
     } else if (['General President', 'Vice President'].includes(userRole)) {
       query = query.eq('department', 'PM');
-    } else if (userRole === 'Operation Director') {
-      query = query.in('department', departmentReadScope(operationDepartments));
-    } else if (userRole === 'Creative Director') {
-      query = query.in('department', ['Marketing', 'Multi-Media', 'Presentation', 'Organization']);
     }
 
     // Isolation
@@ -215,7 +241,7 @@ export const getTasks = async (req: Request, res: Response) => {
       submissionLink: t.submission_link,
       createdAt: t.created_at,
       taskGroupId: t.task_group_id,
-      assignedTo: userRole === 'Head' && userDept === 'HR' && t.department !== 'HR' && t.assigned_to
+      assignedTo: isHRLeadership(currentUser) && t.department !== 'HR' && t.assigned_to
         ? { id: t.assigned_to.id, name: t.assigned_to.name } : t.assigned_to,
       assignedBy: t.assigned_by
     }));
@@ -235,6 +261,10 @@ export const updateTask = async (req: Request, res: Response) => {
   try {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
+
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
 
     const { data: task, error: fetchError } = await supabase
       .from('tasks')
@@ -271,6 +301,8 @@ export const updateTask = async (req: Request, res: Response) => {
     const personalWithdrawal = newStatus === 'Pending' && task.status === 'Submitted' && task.assigned_to === currentUser.id;
     const administrativeStatus = newStatus !== undefined && newStatus !== 'Submitted' && !personalWithdrawal;
     if (administrativeStatus && (currentUser.role === 'Member' ||
+      isEffectiveHRTeamLeaderActor(currentUser) ||
+      isRestrictedLegacyHRActor(currentUser) ||
       (isMissionHead(currentUser) && !missionHeadDepartments(currentUser).includes(canonicalDepartment(task.department))))) {
       return res.status(403).json({ message: 'You are not authorized to review this task.' });
     }
@@ -315,6 +347,10 @@ export const editTask = async (req: Request, res: Response) => {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
 
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
+
     // ─── 1. Fetch the target task ───
     const { data: task, error: fetchError } = await supabase
       .from('tasks')
@@ -333,12 +369,16 @@ export const editTask = async (req: Request, res: Response) => {
 
     // ─── 2. Authorization ───
     const isSuperAdmin = currentUser.role === 'super_admin';
-    const isTeamLeader = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0;
+    const isTLActor = isEffectiveHRTeamLeaderActor(currentUser);
+    const tlEditDepartments = isTLActor
+      ? effectiveTeamLeaderDepartments(currentUser.responsible_departments)
+      : [];
     const isHead = isMissionHead(currentUser);
-    const canEdit = (target: any) => !isMissionViewOnly(currentUser) && (isHead
+    const canEdit = (target: any) => !isMissionViewOnly(currentUser) && !isRestrictedLegacyHRActor(currentUser) && (isHead
       ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
-      : target.assigned_by === currentUser.id || isSuperAdmin ||
-        (isTeamLeader && currentUser.responsible_departments.map(canonicalDepartment).includes(canonicalDepartment(target.department))));
+      : isTLActor
+        ? tlEditDepartments.map(canonicalDepartment).includes(canonicalDepartment(target.department))
+        : (target.assigned_by === currentUser.id || isSuperAdmin));
 
     if (!canEdit(task)) {
       return res.status(403).json({ message: 'You are not authorized to edit this task.' });
@@ -407,6 +447,10 @@ export const deleteTask = async (req: Request, res: Response) => {
     const supabase = getSupabaseAdmin();
     const currentUser = (req as any).user;
 
+    if (isRetiredDirectorActor(currentUser)) {
+      return res.status(403).json({ message: 'Director role functionality has been retired.' });
+    }
+
     const { data: task, error: fetchError } = await supabase
       .from('tasks')
       .select('*')
@@ -419,13 +463,17 @@ export const deleteTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
 
-    // Preserve creator/HR Team Leader management, excluding view-only profiles.
-    const isTeamLeader = currentUser.role === 'Member' && currentUser.department === 'HR' && currentUser.position === 'Team Leader' && currentUser.responsible_departments?.length > 0;
+    // Preserve creator/HR Team Leader management, excluding view-only profiles and legacy HR assignments.
+    const isTLActor = isEffectiveHRTeamLeaderActor(currentUser);
+    const tlDeleteDepartments = isTLActor
+      ? effectiveTeamLeaderDepartments(currentUser.responsible_departments)
+      : [];
     const isHead = isMissionHead(currentUser);
-    const canDelete = (target: any) => !isMissionViewOnly(currentUser) && (isHead
+    const canDelete = (target: any) => !isMissionViewOnly(currentUser) && !isRestrictedLegacyHRActor(currentUser) && (isHead
       ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
-      : target.assigned_by === currentUser.id ||
-        (isTeamLeader && currentUser.responsible_departments.map(canonicalDepartment).includes(canonicalDepartment(target.department))));
+      : isTLActor
+        ? tlDeleteDepartments.map(canonicalDepartment).includes(canonicalDepartment(target.department))
+        : target.assigned_by === currentUser.id);
 
     if (!canDelete(task)) {
       return res.status(403).json({ message: 'You are not authorized to delete this task.' });

@@ -64,4 +64,58 @@ describe('Owner-approved request budgets', () => {
   test('the stored profile is still loaded on every allowed request', async () => {
     const { app, db } = fixture();expect((await get(app, 'valid-a')).body.role).toBe('Member');db.tables.profiles[0].role='Head';expect((await get(app, 'valid-a')).body.role).toBe('Head');expect(db.auth.getUser).toHaveBeenCalledTimes(2);
   });
+  test('HOST-03: trust proxy = 1 isolates distinct X-Forwarded-For clients and prevents leftmost-header spoofing without validation errors', async () => {
+    const real = jest.requireActual('../lib/requestLimits');
+    const proxyLimits = real.createRequestLimits({ limit: 2, windowMs: 60000 });
+    const proxyApp = express();
+    proxyApp.set('trust proxy', 1);
+    proxyApp.use(proxyLimits.coarse);
+    proxyApp.get('/anon', (_req, res) => res.status(401).json({ message: 'Unauthorized' }));
+
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      // Distinct single-hop Vercel client IPs get independent budgets
+      const rA1 = await request(proxyApp).get('/anon').set('X-Forwarded-For', '198.51.100.10');
+      const rB1 = await request(proxyApp).get('/anon').set('X-Forwarded-For', '198.51.100.20');
+      expect(rA1.status).toBe(401);
+      expect(rA1.headers['ratelimit-remaining']).toBe('1');
+      expect(rB1.status).toBe(401);
+      expect(rB1.headers['ratelimit-remaining']).toBe('1');
+
+      // Spoofing leftmost X-Forwarded-For values cannot bypass the single trusted rightmost hop
+      const rA2 = await request(proxyApp).get('/anon').set('X-Forwarded-For', '203.0.113.1, 198.51.100.10');
+      const rA3 = await request(proxyApp).get('/anon').set('X-Forwarded-For', '203.0.113.2, 198.51.100.10');
+      expect(rA2.status).toBe(401);
+      expect(rA2.headers['ratelimit-remaining']).toBe('0');
+      expect(rA3.status).toBe(429);
+
+      // Client B remains unaffected by Client A exhausting its bucket
+      const rB2 = await request(proxyApp).get('/anon').set('X-Forwarded-For', '198.51.100.20');
+      expect(rB2.status).toBe(401);
+      expect(rB2.headers['ratelimit-remaining']).toBe('0');
+
+      const erlWarnings = errSpy.mock.calls.flat().map(String).filter(s => s.includes('ERR_ERL_UNEXPECTED_X_FORWARDED_FOR'));
+      expect(erlWarnings).toEqual([]);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+  test('HOST-03: server/src/index.ts enables trust proxy = 1 when VERCEL or NODE_ENV=production is set', () => {
+    const prevVercel = process.env.VERCEL;
+    const prevNodeEnv = process.env.NODE_ENV;
+    try {
+      process.env.VERCEL = '1';
+      process.env.NODE_ENV = 'test';
+      let vercelApp: any;
+      jest.isolateModules(() => {
+        vercelApp = require('../index').default;
+      });
+      expect(vercelApp.get('trust proxy')).toBe(1);
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+    }
+  });
 });

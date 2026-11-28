@@ -30,7 +30,7 @@ test.each(['HR Coordinator - PR','HR Coordinator - FR','HR Coordinator - PR-FR']
  const response=await invoke(getUsers,actor);expect(response.body.map((p:any)=>p.id).sort()).toEqual(['caller','member-0','member-1','member-2'].sort());expect(response.body.filter((p:any)=>p.id!=='caller').every((p:any)=>p.department==='PR-FR')).toBe(true);
 });
 test.each(['hr-pr@example.invalid','hr-fr@example.invalid','hr-pr-fr@example.invalid'])('HR email %s reads only the combined department',async email=>{
- const actor=profile('caller',{role:'HR',department:'HR',email});setup(actor);const response=await invoke(getUsers,actor);expect(response.body.map((p:any)=>p.id).sort()).toEqual(['member-0','member-1','member-2']);
+ const actor=profile('caller',{role:'HR',department:'HR',position:'Member',email});setup(actor);const response=await invoke(getUsers,actor);expect(response.body.map((p:any)=>p.id).sort()).toEqual(['member-0','member-1','member-2']);
 });
 test('combined Head assigns canonical Missions to all predecessor members only',async()=>{
  const actor=profile('caller',{role:'Head',department:'PR-FR'}),db=setup(actor);
