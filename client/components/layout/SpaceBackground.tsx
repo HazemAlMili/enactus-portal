@@ -23,6 +23,37 @@ function checkWebGLSupport(): boolean {
   }
 }
 
+/**
+ * Generate a procedural 64x64 radial-gradient circular star sprite texture.
+ * Renders a bright round core with a soft luminous halo and zero square edges.
+ */
+function createCircularStarTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const center = size / 2;
+  const gradient = ctx.createRadialGradient(center, center, 0, center, center, center);
+  gradient.addColorStop(0.0, "rgba(255, 255, 255, 1.0)");
+  gradient.addColorStop(0.22, "rgba(255, 255, 255, 0.92)");
+  gradient.addColorStop(0.48, "rgba(255, 255, 255, 0.38)");
+  gradient.addColorStop(0.78, "rgba(255, 255, 255, 0.10)");
+  gradient.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export default function SpaceBackground() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [webglSupported] = useState(checkWebGLSupport);
@@ -88,11 +119,17 @@ export default function SpaceBackground() {
     starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
     starGeometry.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
 
+    const starTexture = createCircularStarTexture();
+
     const starMaterial = new THREE.PointsMaterial({
-      size: 0.17,
+      size: 0.32,
+      map: starTexture ?? undefined,
       vertexColors: true,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
     });
     const starField = new THREE.Points(starGeometry, starMaterial);
     scene.add(starField);
@@ -174,6 +211,7 @@ export default function SpaceBackground() {
       document.removeEventListener("visibilitychange", handleVisibility);
       starGeometry.dispose();
       starMaterial.dispose();
+      starTexture?.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);

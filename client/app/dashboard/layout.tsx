@@ -12,7 +12,7 @@ import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import WelcomeScreen from '@/components/layout/WelcomeScreen';
 import SpaceBackground from '@/components/layout/SpaceBackground';
-import { playClickSound } from '@/lib/sounds';
+import { playClickSound, startSpaceAmbient, setAmbientMode } from '@/lib/sounds';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
 import type { User } from '@/types';
@@ -26,7 +26,7 @@ export default function DashboardLayout({
   // Initialize router and current pathname
   const router = useRouter();
   const pathname = usePathname();
-  const isCosmicRoute = pathname === '/dashboard' || pathname === '/dashboard/tasks' || pathname === '/dashboard/profile' || pathname === '/dashboard/change-password' || pathname === '/dashboard/leaderboard' || pathname === '/dashboard/hours' || pathname === '/dashboard/users' || pathname === '/dashboard/departments';
+  const isCosmicRoute = pathname === '/dashboard' || pathname === '/dashboard/tasks' || pathname === '/dashboard/profile' || pathname === '/dashboard/change-password' || pathname === '/dashboard/leaderboard' || pathname === '/dashboard/hours' || pathname === '/dashboard/users' || pathname === '/dashboard/departments' || pathname === '/dashboard/admin/warnings' || pathname === '/dashboard/warnings';
 
   // State to hold the current logged-in user
   const [user, setUser] = useState<User | null>(null);
@@ -64,6 +64,29 @@ export default function DashboardLayout({
     return () => { active = false; };
   }, [router]);
 
+  // Ensure the Interstellar ambient theme plays continuously in portal mode.
+  // SPA navigation from login: ambient already running → setAmbientMode morphs it to deep portal presence.
+  // Direct /dashboard reload: ambient not yet running → start it in portal mode on first user gesture.
+  useEffect(() => {
+    // If ambient is already active (SPA flow from login), morph to portal mode immediately.
+    setAmbientMode('portal');
+
+    // For direct reloads where ambient hasn't started yet, listen for first trusted user gesture.
+    const gestureEvents = ['pointerdown', 'keydown', 'touchstart'] as const;
+    const onFirstGesture = () => {
+      void startSpaceAmbient('portal');
+      gestureEvents.forEach((e) => window.removeEventListener(e, onFirstGesture));
+    };
+    gestureEvents.forEach((e) =>
+      window.addEventListener(e, onFirstGesture, { once: true, passive: true })
+    );
+
+    return () => {
+      gestureEvents.forEach((e) => window.removeEventListener(e, onFirstGesture));
+      // Do NOT stop ambient on layout unmount — Sidebar QUIT handler owns stopSpaceAmbient.
+    };
+  }, []);
+
   // Preserve exact original non-render behavior for non-Cosmic routes while loading
   if (!isCosmicRoute && (loading || !user)) return null;
 
@@ -88,8 +111,8 @@ export default function DashboardLayout({
               <span className="font-orbitron font-extrabold text-base tracking-[0.22em] text-white uppercase drop-shadow-[0_0_14px_rgba(255,255,255,0.3)]">
                 ENACTUS
               </span>
-              <span className="font-orbitron font-bold text-[10px] tracking-[0.2em] text-[#FFBF10] uppercase">
-                PORTAL
+              <span className="font-orbitron font-bold text-[10px] tracking-[0.28em] text-[#FFBF10] uppercase">
+                SPACE
               </span>
             </div>
 

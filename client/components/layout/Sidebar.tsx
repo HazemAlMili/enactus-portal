@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useState } from 'react';
 // Import Next.js navigation components
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -11,7 +12,7 @@ import { LayoutDashboard, Clock, CheckSquare, Trophy, Users, LogOut, Building, U
 // Import task notifications hook
 import { useTaskNotifications } from '@/hooks/useTaskNotifications';
 // Import sound effects
-import { playClickSound } from '@/lib/sounds';
+import { playClickSound, playSpaceLogoutSound, stopSpaceAmbient } from '@/lib/sounds';
 import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
 import { createClient } from '@/lib/supabase';
 import { isEffectiveHRCoordinator, isEffectiveHRTeamLeader, isRestrictedLegacyHR, isRetiredDirector } from '@/lib/hrIdentity';
@@ -22,6 +23,10 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
   // Get current path... (hooks)
   const pathname = usePathname();
   const router = useRouter();
+  const prismId = useId();
+  const gradMainId = `${prismId}-main`;
+  const gradFoldId = `${prismId}-fold`;
+  const gradWingId = `${prismId}-wing`;
 
   // Get task notifications for members
   const { pendingTasksCount, hasNewTasks } = useTaskNotifications();
@@ -55,8 +60,23 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
 
 
 
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
   // Handle Logout Logic
   const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+
+    try {
+      playSpaceLogoutSound();
+      stopSpaceAmbient();
+    } catch {
+      // Audio errors must never prevent sign out
+    }
+
+    // Snappy 340ms non-blocking audio window so the short 0.38s cinema departure sound completes cleanly before page redirect
+    await new Promise((resolve) => setTimeout(resolve, 340));
+
     // Sign out from Supabase (clears the session cookie)
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -87,21 +107,68 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
       {/* Brand Logo Section */}
       <div className="p-6 pb-5 border-b border-[#FFBF10]/15">
         <div className="flex items-center gap-3">
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="w-6 h-6 shrink-0 drop-shadow-[0_0_10px_rgba(255,191,16,0.55)]"
-          >
-            <polygon points="12,2 22,19 12,14" fill="#FFBF10" />
-            <polygon points="12,2 12,14 2,19" fill="#D97706" />
-            <polygon points="2,19 12,14 12,22" fill="#FFE074" />
-          </svg>
-          <div>
+          <div className="h-10 w-10 shrink-0 flex items-center justify-center">
+            <svg
+              viewBox="22 18 170 152"
+              aria-hidden="true"
+              className="w-9 h-9 shrink-0 drop-shadow-[0_0_14px_rgba(255,191,16,0.35)]"
+            >
+              <defs>
+                <linearGradient id={gradMainId} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FFE074" />
+                  <stop offset="50%" stopColor="#FFBF10" />
+                  <stop offset="100%" stopColor="#D97706" />
+                </linearGradient>
+                <linearGradient id={gradFoldId} x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#D97706" />
+                  <stop offset="100%" stopColor="#92400E" />
+                </linearGradient>
+                <linearGradient id={gradWingId} x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#FFBF10" />
+                  <stop offset="100%" stopColor="#B45309" />
+                </linearGradient>
+              </defs>
+
+              {/* Gold Origami Frame Outline */}
+              <path
+                d="M 88 24 L 184 118 L 146 118 L 88 164 L 30 110 L 88 110 Z"
+                fill="none"
+                stroke="#FFE082"
+                strokeWidth="3.5"
+                strokeLinejoin="round"
+                opacity="0.95"
+              />
+
+              {/* Lower-Left Folded Wing */}
+              <polygon
+                points="40,113 85,113 85,155"
+                fill={`url(#${gradWingId})`}
+              />
+
+              {/* Main Tall Upper-Right Prism */}
+              <polygon
+                points="91,34 148,115 91,152"
+                fill={`url(#${gradMainId})`}
+              />
+
+              {/* Right-Edge Inner Facet Fold */}
+              <polygon
+                points="132,92 174,115 138,115"
+                fill={`url(#${gradMainId})`}
+              />
+              <polygon
+                points="91,152 148,115 129,99"
+                fill={`url(#${gradFoldId})`}
+                opacity="0.88"
+              />
+            </svg>
+          </div>
+          <div className="min-w-0">
             <h1 className="font-orbitron text-xl font-extrabold tracking-[0.22em] text-white uppercase drop-shadow-[0_0_18px_rgba(255,255,255,0.3)] leading-none">
               ENACTUS
             </h1>
-            <p className="font-orbitron text-[9px] font-bold tracking-[0.22em] text-[#FFBF10] uppercase mt-1.5 drop-shadow-[0_0_8px_rgba(255,191,16,0.45)]">
-              CHAPTER PORTAL
+            <p className="font-orbitron text-[10px] font-bold tracking-[0.28em] text-[#FFBF10] uppercase mt-1.5 drop-shadow-[0_0_8px_rgba(255,191,16,0.45)]">
+              SPACE
             </p>
           </div>
         </div>
@@ -161,14 +228,12 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
         <Button
           type="button"
           variant="ghost"
-          className={COSMIC_CLASSES.buttonDanger}
-          onClick={() => {
-            playClickSound();
-            handleLogout();
-          }}
+          disabled={isLoggingOut}
+          className={cn(COSMIC_CLASSES.buttonDanger, isLoggingOut && "opacity-60 cursor-not-allowed")}
+          onClick={handleLogout}
         >
           <LogOut className="mr-2 h-4 w-4" />
-          Quit
+          {isLoggingOut ? 'Exiting...' : 'Quit'}
         </Button>
       </div>
     </div>

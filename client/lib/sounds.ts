@@ -8,7 +8,17 @@
  * - Shared -4dB DynamicsCompressorNode + calibrated auto-ducking
  */
 
-const AMBIENT_NOMINAL_GAIN = 0.22;
+// --- Ambient mode: 'login' (bright, 2800Hz) | 'portal' (deep, 430Hz, quieter) ---
+type AmbientMode = 'login' | 'portal';
+let currentAmbientMode: AmbientMode = 'login';
+
+function getNominalAmbientGain(mode: AmbientMode): number {
+  return mode === 'portal' ? 0.105 : 0.22;
+}
+
+function getMoodFilterFreq(mode: AmbientMode): number {
+  return mode === 'portal' ? 430 : 2800;
+}
 
 interface AudioEngine {
   ctx: AudioContext;
@@ -18,9 +28,11 @@ interface AudioEngine {
 interface AmbientInstance {
   generation: number;
   isActive: boolean;
+  mode: AmbientMode;
   masterGain: GainNode;
   duckGain: GainNode;
   visibilityGain: GainNode;
+  ambientMoodFilter: BiquadFilterNode;
   highpassFilter: BiquadFilterNode;
   dryBus: GainNode;
   reverbSend: GainNode;
@@ -42,6 +54,40 @@ let cachedImpulseCtx: AudioContext | null = null;
 let cachedCathedralImpulse: AudioBuffer | null = null;
 let cachedFeltCtx: AudioContext | null = null;
 let cachedFeltNoiseBuffer: AudioBuffer | null = null;
+let cachedLogoutImpulseCtx: AudioContext | null = null;
+let cachedLogoutImpulse: AudioBuffer | null = null;
+
+/**
+ * Generate & cache a short 0.55s stereo studio acoustic departure impulse response.
+ */
+function getLogoutHallImpulse(ctx: AudioContext): AudioBuffer {
+  if (cachedLogoutImpulse && cachedLogoutImpulseCtx === ctx) {
+    return cachedLogoutImpulse;
+  }
+
+  const duration = 0.55;
+  const sampleRate = ctx.sampleRate;
+  const length = Math.floor(sampleRate * duration);
+  const impulse = ctx.createBuffer(2, length, sampleRate);
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    let lpState = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / sampleRate;
+      const attackEnv = t < 0.015 ? t / 0.015 : 1.0;
+      const decayEnv = Math.pow(1 - i / length, 2.2) * Math.exp(-t * 3.5);
+      const rawNoise = (Math.random() * 2 - 1) * attackEnv * decayEnv;
+      const airDamp = Math.max(0.08, 0.35 - t * 0.2);
+      lpState = lpState + airDamp * (rawNoise - lpState);
+      data[i] = lpState * 0.75;
+    }
+  }
+
+  cachedLogoutImpulseCtx = ctx;
+  cachedLogoutImpulse = impulse;
+  return impulse;
+}
 
 /**
  * Generate & cache a 2.8s stereo acoustic cathedral impulse response with warm HF air damping.
@@ -145,9 +191,10 @@ function duckAmbient(durationSec: number, targetNominalGain = 0.012) {
     const { ctx } = sharedEngine;
     const now = ctx.currentTime;
     const duckGainNode = ambientInstance.duckGain;
+    const nominalGain = getNominalAmbientGain(currentAmbientMode);
     const duckRatio = Math.max(
       0.06,
-      Math.min(1.0, targetNominalGain / AMBIENT_NOMINAL_GAIN)
+      Math.min(1.0, targetNominalGain / nominalGain)
     );
 
     duckGainNode.gain.cancelScheduledValues(now);
@@ -318,11 +365,14 @@ function playPipeOrganChord(
  * - Expressive human rubato timing offsets & dynamic phrasing curve
  * - Multi-rank (8' + 4') pipe-organ swells filtered cleanly above 135 Hz
  */
-export const startSpaceAmbient = async (): Promise<boolean> => {
+export const startSpaceAmbient = async (mode: AmbientMode = 'login'): Promise<boolean> => {
   try {
     if (ambientInstance?.isActive) {
+      // Already running — just morph to the requested mode without restarting
+      setAmbientMode(mode);
       return true;
     }
+    currentAmbientMode = mode;
     if (isAmbientStarting) {
       return false;
     }
@@ -353,9 +403,12 @@ export const startSpaceAmbient = async (): Promise<boolean> => {
     }
 
     if (ambientInstance?.isActive) {
+      // Double-check after the await; if already running just morph mode
+      setAmbientMode(currentAmbientMode);
       return true;
     }
 
+    const activeMode = currentAmbientMode;
     const now = ctx.currentTime;
     const gen = ++ambientGeneration;
 
@@ -365,6 +418,12 @@ export const startSpaceAmbient = async (): Promise<boolean> => {
     highpassFilter.frequency.setValueAtTime(135, now);
     highpassFilter.Q.setValueAtTime(0.707, now);
 
+    // Ambient mood low-pass filter: bright for login (2800 Hz), deep for portal (430 Hz)
+    const ambientMoodFilter = ctx.createBiquadFilter();
+    ambientMoodFilter.type = "lowpass";
+    ambientMoodFilter.frequency.setValueAtTime(getMoodFilterFreq(activeMode), now);
+    ambientMoodFilter.Q.setValueAtTime(0.7, now);
+
     const duckGain = ctx.createGain();
     duckGain.gain.setValueAtTime(1.0, now);
 
@@ -373,11 +432,13 @@ export const startSpaceAmbient = async (): Promise<boolean> => {
       typeof document !== "undefined" && document.hidden ? 0.0001 : 1.0;
     visibilityGain.gain.setValueAtTime(initialVis, now);
 
+    const targetNominalGain = getNominalAmbientGain(activeMode);
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.0001, now);
-    masterGain.gain.linearRampToValueAtTime(AMBIENT_NOMINAL_GAIN, now + 0.85);
+    masterGain.gain.linearRampToValueAtTime(targetNominalGain, now + 0.85);
 
-    highpassFilter.connect(duckGain);
+    highpassFilter.connect(ambientMoodFilter);
+    ambientMoodFilter.connect(duckGain);
     duckGain.connect(visibilityGain);
     visibilityGain.connect(masterGain);
     masterGain.connect(masterCompressor);
@@ -403,9 +464,11 @@ export const startSpaceAmbient = async (): Promise<boolean> => {
     const instance: AmbientInstance = {
       generation: gen,
       isActive: true,
+      mode: activeMode,
       masterGain,
       duckGain,
       visibilityGain,
+      ambientMoodFilter,
       highpassFilter,
       dryBus,
       reverbSend,
@@ -541,6 +604,7 @@ export const startSpaceAmbient = async (): Promise<boolean> => {
 export const stopSpaceAmbient = () => {
   ambientSessionEpoch++;
   isAmbientStarting = false;
+  currentAmbientMode = 'login'; // Reset to login mode so next startSpaceAmbient begins bright
   const current = ambientInstance;
   if (!current || !current.isActive) return;
 
@@ -591,6 +655,7 @@ export const stopSpaceAmbient = () => {
         current.convolverNode.disconnect();
         current.wetBus.disconnect();
         current.highpassFilter.disconnect();
+        current.ambientMoodFilter.disconnect();
         current.duckGain.disconnect();
         current.visibilityGain.disconnect();
         current.masterGain.disconnect();
@@ -600,6 +665,38 @@ export const stopSpaceAmbient = () => {
     }, 500);
   } catch {
     // Ignore cleanup errors
+  }
+};
+
+/**
+ * Smoothly morph the running ambient engine between 'login' (bright, 2800Hz, 0.22 gain)
+ * and 'portal' (deep, 430Hz, 0.105 gain) modes without restarting the Interstellar motif.
+ * Safe to call even when ambient is not yet running (no-op in that case).
+ */
+export const setAmbientMode = (mode: AmbientMode, transitionSec = 1.4) => {
+  currentAmbientMode = mode;
+  if (!ambientInstance?.isActive || !sharedEngine) return;
+  if (ambientInstance.mode === mode) return;
+  ambientInstance.mode = mode;
+  try {
+    const { ctx } = sharedEngine;
+    const now = ctx.currentTime;
+    const targetGain = getNominalAmbientGain(mode);
+    const targetFreq = getMoodFilterFreq(mode);
+
+    // Morph the mood low-pass cutoff
+    ambientInstance.ambientMoodFilter.frequency.cancelScheduledValues(now);
+    const curFreq = Math.max(100, ambientInstance.ambientMoodFilter.frequency.value || getMoodFilterFreq(currentAmbientMode));
+    ambientInstance.ambientMoodFilter.frequency.setValueAtTime(curFreq, now);
+    ambientInstance.ambientMoodFilter.frequency.exponentialRampToValueAtTime(targetFreq, now + transitionSec);
+
+    // Morph the master gain
+    const curGain = Math.max(0.0001, ambientInstance.masterGain.gain.value || getNominalAmbientGain(currentAmbientMode));
+    ambientInstance.masterGain.gain.cancelScheduledValues(now);
+    ambientInstance.masterGain.gain.setValueAtTime(curGain, now);
+    ambientInstance.masterGain.gain.exponentialRampToValueAtTime(Math.max(targetGain, 0.0001), now + transitionSec);
+  } catch {
+    // Ignore scheduling errors if context is closing
   }
 };
 
@@ -663,6 +760,134 @@ export const playSpaceLoginSound = () => {
 
 /** Alias for playSpaceLoginSound */
 export const playLoginSound = playSpaceLoginSound;
+
+/**
+ * Procedural Cinema Departure & Soft Air-Release Sound Effect 🎬
+ * Short (0.38s), studio-grade organic departure tone:
+ * - Two-step pure sine glide (E5->A4 lead + E4->A3 warm body)
+ * - Smooth non-resonant lowpass filter (1950Hz -> 520Hz, Q = 0.7)
+ * - Cached 0.55s stereo studio ConvolverNode tail for genuine acoustic space
+ * - Subtle 0.24s pneumatic air-cushion release (780Hz -> 240Hz, Q = 0.65)
+ * Routed through 135Hz highpass speaker protection + +3.5dB @ 1600Hz clarity peaking EQ.
+ */
+export const playSpaceLogoutSound = () => {
+  try {
+    const engine = getAudioEngine();
+    if (!engine) return;
+    const { ctx, masterCompressor } = engine;
+    const now = ctx.currentTime;
+
+    duckAmbient(0.45, 0.02);
+
+    // Master Clarity EQ & Protection Chain
+    // 1) Peaking EQ at 1600Hz (+3.5dB) for crystal-clear studio acoustic presence
+    const clarityEq = ctx.createBiquadFilter();
+    clarityEq.type = "peaking";
+    clarityEq.frequency.setValueAtTime(1600, now);
+    clarityEq.Q.setValueAtTime(1.0, now);
+    clarityEq.gain.setValueAtTime(3.5, now);
+
+    // 2) Highpass guard at 135Hz for clean speaker protection (zero rumble/buzz)
+    const speakerGuard = ctx.createBiquadFilter();
+    speakerGuard.type = "highpass";
+    speakerGuard.frequency.setValueAtTime(135, now);
+
+    // 3) Master gain (0.74 peak, decaying to silence by 0.38s)
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.74, now);
+    masterGain.gain.setValueAtTime(0.74, now + 0.22);
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+    clarityEq.connect(speakerGuard);
+    speakerGuard.connect(masterGain);
+    masterGain.connect(masterCompressor);
+
+    // =========================================================================
+    // LAYER 1: Pure Sine Studio Cinema Departure Glide (0.00s -> 0.38s)
+    // =========================================================================
+    const toneFilter = ctx.createBiquadFilter();
+    toneFilter.type = "lowpass";
+    toneFilter.frequency.setValueAtTime(1950, now);
+    toneFilter.frequency.exponentialRampToValueAtTime(520, now + 0.36);
+    toneFilter.Q.setValueAtTime(0.7, now); // Gentle, zero laser/synth resonance
+
+    const toneGain = ctx.createGain();
+    toneGain.gain.setValueAtTime(0.0001, now);
+    toneGain.gain.linearRampToValueAtTime(0.58, now + 0.016);
+    toneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+    // Dry / Wet Reverb split for studio depth
+    const dryGain = ctx.createGain();
+    dryGain.gain.setValueAtTime(0.72, now);
+
+    const wetGain = ctx.createGain();
+    wetGain.gain.setValueAtTime(0.28, now);
+
+    const convolver = ctx.createConvolver();
+    convolver.buffer = getLogoutHallImpulse(ctx);
+
+    toneFilter.connect(toneGain);
+    toneGain.connect(dryGain);
+    toneGain.connect(convolver);
+    convolver.connect(wetGain);
+
+    dryGain.connect(clarityEq);
+    wetGain.connect(clarityEq);
+
+    // Lead sine: E5 (659.25Hz) gliding down to A4 (440Hz)
+    const oscLead = ctx.createOscillator();
+    oscLead.type = "sine";
+    oscLead.frequency.setValueAtTime(659.25, now);
+    oscLead.frequency.exponentialRampToValueAtTime(440, now + 0.22);
+    oscLead.connect(toneFilter);
+    oscLead.start(now);
+    oscLead.stop(now + 0.38);
+
+    // Warm body sine: E4 (329.63Hz) gliding down to A3 (220Hz)
+    const oscBody = ctx.createOscillator();
+    oscBody.type = "sine";
+    oscBody.frequency.setValueAtTime(329.63, now);
+    oscBody.frequency.exponentialRampToValueAtTime(220, now + 0.24);
+    oscBody.connect(toneFilter);
+    oscBody.start(now);
+    oscBody.stop(now + 0.38);
+
+    // =========================================================================
+    // LAYER 2: Subtle Pneumatic Air-Cushion Release (0.00s -> 0.24s)
+    // =========================================================================
+    const airBandpass = ctx.createBiquadFilter();
+    airBandpass.type = "bandpass";
+    airBandpass.frequency.setValueAtTime(780, now);
+    airBandpass.frequency.exponentialRampToValueAtTime(240, now + 0.24);
+    airBandpass.Q.setValueAtTime(0.65, now);
+
+    const airGain = ctx.createGain();
+    airGain.gain.setValueAtTime(0.0001, now);
+    airGain.gain.linearRampToValueAtTime(0.26, now + 0.025);
+    airGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+    const noiseBufferLength = Math.floor(ctx.sampleRate * 0.24);
+    const noiseBuffer = ctx.createBuffer(1, noiseBufferLength, ctx.sampleRate);
+    const noiseData = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < noiseBufferLength; i++) {
+      noiseData[i] = Math.random() * 2 - 1;
+    }
+
+    const noiseSource = ctx.createBufferSource();
+    noiseSource.buffer = noiseBuffer;
+    noiseSource.connect(airBandpass);
+    airBandpass.connect(airGain);
+    airGain.connect(clarityEq);
+    noiseSource.start(now);
+    noiseSource.stop(now + 0.24);
+
+  } catch {
+    // Silent fail if audio context is blocked by browser policy
+  }
+};
+
+/** Alias for playSpaceLogoutSound */
+export const playLogoutSound = playSpaceLogoutSound;
 
 /**
  * Space HUD Telemetry Click Sound 🛰️

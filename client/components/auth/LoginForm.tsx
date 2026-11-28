@@ -15,7 +15,7 @@ import {
   playError,
   playSpaceLoginSound,
   startSpaceAmbient,
-  stopSpaceAmbient,
+  setAmbientMode,
 } from "@/lib/sounds";
 import { motion } from "framer-motion";
 // Import UI components
@@ -88,7 +88,7 @@ export default function LoginForm() {
     return () => {
       active = false;
       removeListeners();
-      stopSpaceAmbient();
+      // Do NOT stop ambient on unmount — it continues seamlessly into the dashboard
     };
   }, []);
 
@@ -181,6 +181,7 @@ export default function LoginForm() {
       localStorage.removeItem("demo_hours");
 
       playSpaceLoginSound();
+      setAmbientMode('portal');
       setTimeout(() => router.push("/dashboard"), 1200);
     } catch (err) {
       playError();
@@ -219,6 +220,7 @@ export default function LoginForm() {
       localStorage.removeItem("demo_hours");
 
       playSpaceLoginSound();
+      setAmbientMode('portal');
       setTimeout(() => router.push("/dashboard"), 800);
     } catch {
       playError();
