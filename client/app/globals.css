@@ -31,8 +31,8 @@
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 48 100% 50%;
-    --input: 48 100% 50%;
+    --border: 277 50% 30%;
+    --input: 277 50% 30%;
     --ring: 48 100% 50%;
 
     --radius: 0rem;
@@ -75,7 +75,7 @@
     @apply bg-background text-foreground;
     font-family: var(--font-orbitron), var(--font-arabic), var(--font-inter), 'Orbitron', sans-serif;
     /* Add subtle grid pattern */
-    background-image: radial-gradient(rgba(255, 191, 16, 0.04) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(157, 0, 255, 0.1) 1px, transparent 1px);
     background-size: 30px 30px;
   }
 
@@ -170,11 +170,11 @@
 
 ::-webkit-scrollbar-track {
   background: hsl(260, 80%, 5%);
-  border-left: 2px solid rgba(255, 191, 16, 0.14);
+  border-left: 2px solid hsl(277, 100%, 50%, 0.2);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 191, 16, 0.35);
+  background: hsl(277, 100%, 50%);
   border: 4px solid hsl(260, 80%, 5%);
   /* Creates padding effect */
   border-radius: 0px;
