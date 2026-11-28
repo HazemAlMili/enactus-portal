@@ -35,10 +35,10 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
 
   // Define static navigation links (retired Directors retain only universal Overview/Identity/Leaderboard)
   const links: Array<{ href: string; label: string; icon: typeof LayoutDashboard; showBadge?: boolean }> = [
-    { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-    ...(!retiredDirector ? [{ href: '/dashboard/tasks', label: 'Tasks', icon: CheckSquare, showBadge: true }] : []),
-    { href: '/dashboard/profile', label: 'Identity', icon: User },
-    { href: '/dashboard/leaderboard', label: 'Leaderboard', icon: Trophy },
+    { href: '/dashboard', label: 'Mission Control', icon: LayoutDashboard },
+    ...(!retiredDirector ? [{ href: '/dashboard/tasks', label: 'Mission Ops', icon: CheckSquare, showBadge: true }] : []),
+    { href: '/dashboard/profile', label: 'Crew Profile', icon: User },
+    { href: '/dashboard/leaderboard', label: 'Crew Rankings', icon: Trophy },
   ];
 
   // Management Links for Active Leaders (Head, Vice Head, GP, VP, Coordinators, Team Leaders)
@@ -48,14 +48,14 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
   const isGuest = user?.role === 'guest';
 
   if (user && !retiredDirector && !isRestrictedHR && (['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(user.role) || isHRCoordinator || isTeamLeader || isGuest)) {
-    links.push({ href: '/dashboard/hours', label: 'Hours', icon: Clock });
-    links.push({ href: '/dashboard/users', label: 'Squad', icon: Users });
-    links.push({ href: '/dashboard/departments', label: 'Departments', icon: Building });
+    links.push({ href: '/dashboard/hours', label: 'Mission Hours', icon: Clock });
+    links.push({ href: '/dashboard/users', label: 'Crew Teams', icon: Users });
+    links.push({ href: '/dashboard/departments', label: 'Guild Hall', icon: Building });
   }
 
   // Warnings Insights (HR/Admin/Heads)
   if (user && !retiredDirector && !isRestrictedHR && ['General President', 'Vice President', 'super_admin', 'Head', 'Vice Head'].includes(user.role)) {
-    links.push({ href: '/dashboard/admin/warnings', label: 'Warnings', icon: ShieldAlert });
+    links.push({ href: '/dashboard/admin/warnings', label: 'System Alerts', icon: ShieldAlert });
   }
 
 
