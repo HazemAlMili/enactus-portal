@@ -196,39 +196,6 @@ export default function LoginForm() {
     }
   };
 
-  // Portfolio Demo Login
-  const handleGuestLogin = async () => {
-    setIsLoading(true);
-    setError("");
-
-    try {
-      const supabase = createClient();
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: "visitor@enactus.com",
-        password: "visitor2025",
-      });
-
-      if (authError) throw authError;
-
-      const { data: profile } = await (
-        await import("@/lib/api")
-      ).default.get("/auth/me");
-      sessionStorage.setItem("user", JSON.stringify(profile));
-      sessionStorage.removeItem("isDemo");
-      localStorage.removeItem("demo_users");
-      localStorage.removeItem("demo_tasks");
-      localStorage.removeItem("demo_hours");
-
-      playSpaceLoginSound();
-      setAmbientMode('portal');
-      setTimeout(() => router.push("/dashboard"), 800);
-    } catch {
-      playError();
-      setError("Guest login failed. Please try again.");
-      setIsLoading(false);
-    }
-  };
-
   return (
     <>
       {/* Three.js Space Background */}
@@ -403,19 +370,6 @@ export default function LoginForm() {
                 )}
               </Button>
             </form>
-
-            {/* Visitor / Demo Entry Button */}
-            <div className="mt-4">
-              <Button
-                type="button"
-                onClick={handleGuestLogin}
-                disabled={isLoading}
-                variant="outline"
-                className="w-full h-11 border border-[#FFBF10]/60 bg-[#FFBF10]/5 hover:bg-[#FFBF10]/15 hover:shadow-[0_0_20px_rgba(255,191,16,0.3)] active:scale-[0.99] text-[#FFBF10] font-bold tracking-wider text-xs rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed uppercase"
-              >
-                {isLoading ? "CONNECTING..." : "VISITOR / DEMO ENTRY"}
-              </Button>
-            </div>
 
             {/* Forgot Password Link */}
             <div className="mt-5 text-center">
