@@ -252,7 +252,7 @@ export default function LoginForm() {
                 ENACTUS
               </h1>
               <p className="text-[10px] sm:text-xs tracking-[0.22em] text-[#FFBF10] font-bold uppercase mt-2 drop-shadow-[0_0_10px_rgba(255,191,16,0.5)]">
-                CHAPTER MANAGEMENT PORTAL
+                SPACE
               </p>
               <p className="text-xs text-gray-300 mt-2 font-normal tracking-wide">
                 Enter your credentials to access the portal
