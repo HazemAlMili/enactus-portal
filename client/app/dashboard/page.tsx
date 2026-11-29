@@ -212,7 +212,7 @@ export default function Dashboard() {
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-2 mb-4">
             <div>
               <h3 className={COSMIC_CLASSES.cardHeadingGold}>
-                {isBoss ? "BOSS STATUS" : `LEVEL ${displayLevel}`}
+                {isBoss ? "COMMAND STATUS" : `LEVEL ${displayLevel}`}
               </h3>
               <p className={`${COSMIC_CLASSES.labelMuted} mt-1.5`}>
                 {isBoss
@@ -234,7 +234,7 @@ export default function Dashboard() {
             aria-valuenow={Math.round(progress)}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={isBoss ? "Boss status clearance" : "Level progress"}
+            aria-label={isBoss ? "Command status clearance" : "Level progress"}
             className="h-3 w-full bg-[#02040A]/85 border border-white/15 rounded-full overflow-hidden relative"
           >
             <div

@@ -750,8 +750,8 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
                   <span className="text-[#FFBF10] font-orbitron text-[10px] font-bold tracking-wider">SUBMITTED BY:</span>
                   <span className="text-amber-200 font-orbitron text-[10px] font-bold">
                     {task.individualTasks
-                      ? task.individualTasks.filter((t) => t.status === 'Submitted').map((t) => t.assignedTo?.name || 'Unknown Agent').join(', ')
-                      : (task.assignedTo?.name || 'Unknown Agent')}
+                      ? task.individualTasks.filter((t) => t.status === 'Submitted').map((t) => t.assignedTo?.name || 'Unknown Crew Member').join(', ')
+                      : (task.assignedTo?.name || 'Unknown Crew Member')}
                   </span>
                 </div>
               </div>

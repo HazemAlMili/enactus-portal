@@ -19,10 +19,10 @@ export default function DepartmentsLoading() {
           </div>
           <div className="min-w-0">
             <h2 className="font-orbitron text-xl sm:text-2xl md:text-3xl font-extrabold tracking-[0.16em] text-white uppercase">
-              GUILD HALL
+              SECTOR HUB
             </h2>
             <p className="font-orbitron text-[10px] sm:text-xs tracking-[0.14em] text-[#FFBF10]/80 uppercase mt-1">
-              VIEW ACTIVE AGENTS AND DEPARTMENT MISSIONS
+              VIEW ACTIVE CREW MEMBERS AND DEPARTMENT MISSIONS
             </p>
           </div>
         </div>
@@ -46,7 +46,7 @@ export default function DepartmentsLoading() {
             {/* Department Header Skeleton */}
             <div className="flex flex-wrap items-center gap-4">
               <div className={`${COSMIC_CLASSES.badgeGold} animate-pulse`}>
-                {dept} GUILD
+                {dept} SECTOR
               </div>
               <div className="h-[1px] bg-gradient-to-r from-[#FFBF10]/40 via-blue-400/20 to-transparent flex-1 min-w-[50px]" />
             </div>
@@ -77,7 +77,7 @@ export default function DepartmentsLoading() {
       {/* Loading message */}
       <div className="text-center">
         <p className="text-slate-300/60 font-orbitron text-xs tracking-[0.2em] uppercase animate-pulse">
-          LOADING GUILD DATA...
+          LOADING SECTOR DATA...
         </p>
       </div>
     </div>

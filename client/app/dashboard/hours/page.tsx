@@ -219,7 +219,7 @@ export default function HoursPage() {
   const handleDelete = async (id: string) => {
     showConfirm({
       title: 'DELETE LOG',
-      message: 'Are you sure you want to delete this log? This will update the player\'s total hours permanently.',
+      message: 'Are you sure you want to delete this log? This will update the crew member\'s total hours permanently.',
       confirmText: 'YES, DELETE',
       cancelText: 'ABORT',
       onConfirm: async () => {
@@ -241,7 +241,7 @@ export default function HoursPage() {
   const handleRecalculate = async () => {
     if (!targetUserId) {
       playErrorSound();
-      showNotification('Please select a player to recalculate first.', 'error');
+      showNotification('Please select a crew member to recalculate first.', 'error');
       return;
     }
     
@@ -331,11 +331,11 @@ export default function HoursPage() {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#FFBF10] animate-pulse" />
               <span className="text-[11px] font-orbitron font-semibold uppercase tracking-[0.2em] text-[#FFBF10]">
-                ENACTUS PORTAL // TIME STATION
+                ENACTUS PORTAL // MISSION HOURS
               </span>
             </div>
             <h1 className="text-xl md:text-2xl font-orbitron font-bold text-white tracking-[0.16em] uppercase mt-1 drop-shadow-[0_0_20px_rgba(255,255,255,0.25)]">
-              TIME LOG (SAVE STATION)
+              MISSION HOURS LOG
             </h1>
             <p className="text-xs text-slate-300 mt-1 font-normal tracking-wide">
               Record, monitor, and verify chapter volunteer and mission hours.
@@ -361,7 +361,7 @@ export default function HoursPage() {
         <CardHeader className="border-b border-[#FFBF10]/20 pb-3 px-6">
           <CardTitle className="text-[#FFBF10] font-orbitron text-sm font-bold tracking-[0.16em] uppercase flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[#FFBF10]" />
-            {canGrant ? 'ASSIGN REWARDS (HOURS)' : 'LOG NEW SESSION'}
+            {canGrant ? 'ASSIGN MISSION HOURS' : 'LOG NEW SESSION'}
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-5 px-6">
@@ -372,7 +372,7 @@ export default function HoursPage() {
               <div className="w-full lg:w-64 space-y-2 relative">
                 <div className="flex justify-between items-center">
                   <label className="text-[11px] text-[#FFBF10] font-orbitron font-semibold tracking-[0.14em] uppercase">
-                    PLAYER SEARCH
+                    CREW SEARCH
                   </label>
                   {/* Recalculate Button for HR/Board */}
                   {canRecalculate && targetUserId && (
@@ -424,7 +424,7 @@ export default function HoursPage() {
                          ))
                        ) : (
                          <div className="p-3 text-xs text-slate-400 font-orbitron text-center uppercase tracking-wider">
-                           NO AGENTS FOUND
+                           NO CREW MEMBERS FOUND
                          </div>
                        )}
                     </div>
@@ -503,7 +503,7 @@ export default function HoursPage() {
                     : 'bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] shadow-[0_0_22px_rgba(255,191,16,0.28)] active:scale-[0.99]'
                 }`}
               >
-                {canGrant ? (isDeduct ? 'DEDUCT HOURS' : 'GRANT REWARDS') : 'SAVE PROGRESS'}
+                {canGrant ? (isDeduct ? 'DEDUCT HOURS' : 'GRANT HOURS') : 'LOG HOURS'}
               </Button>
             </div>
           </form>
@@ -547,13 +547,13 @@ export default function HoursPage() {
                   handleFilterChange(val);
                 }}>
                   <SelectTrigger className="w-full rounded-lg border border-slate-700/80 bg-[#060B19]/90 hover:border-[#FFBF10]/60 text-xs font-orbitron text-[#FFBF10] h-9 focus-visible:ring-1 focus-visible:ring-[#FFBF10]/40 transition-colors">
-                    <SelectValue placeholder="FILTER GUILD" />
+                    <SelectValue placeholder="FILTER SECTOR" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 shadow-2xl text-slate-200 font-orbitron text-xs">
-                    {/* Only show "ALL GUILDS" for users who can see all responsible departments */}
+                    {/* Only show "ALL SECTORS" for users who can see all responsible departments */}
                     {(user?.role === 'General President' || user?.role === 'Vice President' || filterTL) && (
                       <SelectItem value="All" className="focus:bg-[#FFBF10]/15 focus:text-white cursor-pointer py-2">
-                        ALL GUILDS
+                        ALL SECTORS
                       </SelectItem>
                     )}
                     {departments.map(d => (
@@ -567,10 +567,10 @@ export default function HoursPage() {
             );
           })()}
           
-          {/* Static Badge for Heads indicating they are viewing their Guild */}
+          {/* Static Badge for Heads indicating they are viewing their Sector */}
           {(user?.role === 'Head' || user?.role === 'Vice Head') && (
             <Badge variant="outline" className="rounded-full border border-[#FFBF10]/40 bg-[#FFBF10]/10 text-[#FFBF10] text-xs font-orbitron tracking-wider px-3.5 py-1">
-              GUILD: {user.department || 'MULTIPLE'}
+              SECTOR: {user.department || 'MULTIPLE'}
             </Badge>
           )}
 
@@ -581,7 +581,7 @@ export default function HoursPage() {
               <TableHeader>
                 <TableRow className="bg-[#060B19]/80 hover:bg-[#060B19]/80 border-b border-slate-800">
                   <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 pl-6">DATE</TableHead>
-                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">PLAYER</TableHead>
+                  <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">CREW MEMBER</TableHead>
                   <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">ACTIVITY</TableHead>
                   <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">TIME</TableHead>
                   <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">STATUS</TableHead>
@@ -652,7 +652,7 @@ export default function HoursPage() {
                                 handleDelete(log.id);
                               }}
                               className="h-7 w-7 p-0 rounded-md text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-colors"
-                              title="Delete log and update player total"
+                              title="Delete log and update crew member total"
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>

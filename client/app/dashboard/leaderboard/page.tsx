@@ -104,7 +104,7 @@ export default function LeaderboardPage() {
       } catch (error) {
         console.error("Failed to fetch leaderboard:", error);
         if (mounted) {
-          setError("Failed to load leaderboard.");
+          setError("Failed to load crew rankings.");
         }
       } finally {
         if (mounted) {
@@ -177,7 +177,7 @@ export default function LeaderboardPage() {
             <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-[#FFBF10]" />
           </div>
           <h2 className="font-orbitron text-xl sm:text-2xl font-extrabold tracking-[0.16em] text-white uppercase">
-            LEADERBOARD
+            CREW RANKINGS
           </h2>
         </div>
         <Card className={`${COSMIC_CLASSES.card} py-0`}>
@@ -203,7 +203,7 @@ export default function LeaderboardPage() {
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center w-full gap-2 sm:gap-0">
           <h2 className="font-orbitron text-xl sm:text-2xl md:text-3xl font-extrabold tracking-[0.16em] text-white uppercase drop-shadow-[0_0_18px_rgba(255,255,255,0.28)] leading-tight">
-            LEADERBOARD
+            CREW RANKINGS
           </h2>
           <div className="sm:ml-auto inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#02040A]/75 border border-[#FFBF10]/35 text-xs sm:text-sm font-orbitron font-bold tracking-[0.16em] text-[#FFBF10] uppercase w-fit shadow-[0_0_15px_rgba(255,191,16,0.14)]">
             {userRank !== null ? `YOUR RANK: ${userRank}` : `TOP 5`}
@@ -225,10 +225,10 @@ export default function LeaderboardPage() {
                     RANK
                   </TableHead>
                   <TableHead className="text-[#FFBF10] font-orbitron font-bold tracking-[0.14em] uppercase text-[9px] sm:text-[10px] md:text-xs w-[40%] sm:w-[45%] md:w-[50%] px-2 sm:px-3 md:px-5 h-12">
-                    PLAYER
+                    CREW MEMBER
                   </TableHead>
                   <TableHead className="text-[#FFBF10] font-orbitron font-bold tracking-[0.14em] uppercase text-[9px] sm:text-[10px] md:text-xs w-[25%] sm:w-[25%] md:w-[25%] px-2 sm:px-3 md:px-5 h-12 text-center">
-                    GUILD
+                    SECTOR
                   </TableHead>
                   <TableHead className="text-right text-[#FFBF10] font-orbitron font-bold tracking-[0.14em] uppercase text-[9px] sm:text-[10px] md:text-xs w-[20%] sm:w-[15%] md:w-[15%] px-2 sm:px-3 md:px-5 h-12">
                     HRS

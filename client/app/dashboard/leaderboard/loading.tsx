@@ -13,7 +13,7 @@ export default function LeaderboardLoading() {
         <div className="w-8 h-8 flex items-center justify-center">
           <Trophy className="h-8 w-8 text-secondary animate-pulse" />
         </div>
-        <h2 className="text-3xl pixel-font text-white">LEADERBOARD</h2>
+        <h2 className="text-3xl pixel-font text-white">CREW RANKINGS</h2>
         <div className="ml-auto text-sm text-white/60 pixel-font opacity-50">TOP--</div>
       </div>
 
@@ -27,8 +27,8 @@ export default function LeaderboardLoading() {
                 <TableRow className="border-b border-primary/30">
                   {/* EXACT same widths: 10% + 60% + 15% + 15% = 100% */}
                   <TableHead className="text-primary pixel-font text-xs w-[10%]">RANK</TableHead>
-                  <TableHead className="text-primary pixel-font text-xs w-[60%]">PLAYER</TableHead>
-                  <TableHead className="text-primary pixel-font text-xs w-[15%]">GUILD</TableHead>
+                  <TableHead className="text-primary pixel-font text-xs w-[60%]">CREW MEMBER</TableHead>
+                  <TableHead className="text-primary pixel-font text-xs w-[15%]">SECTOR</TableHead>
                   <TableHead className="text-right text-primary pixel-font text-xs w-[15%]">HOURS</TableHead>
                 </TableRow>
               </TableHeader>

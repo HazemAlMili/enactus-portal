@@ -208,7 +208,7 @@ export default function ProfilePage() {
   const rawLevel = Math.floor(hoursEquivalent / hoursPerLevel) + 1;
 
   const displayLevel = isBoss ? "99+" : rawLevel;
-  const levelTitle = isBoss ? "BOSS STATUS" : `CLEARANCE LEVEL ${displayLevel}`;
+  const levelTitle = isBoss ? "COMMAND STATUS" : `CLEARANCE LEVEL ${displayLevel}`;
 
   // Progress Bar: Bosses always 100%, Members calculated based on 10 Hours cycle
   const currentLevelProgress = isBoss ? 100 : (hoursEquivalent % hoursPerLevel) / hoursPerLevel * 100;
@@ -236,7 +236,7 @@ export default function ProfilePage() {
           </div>
           <div className="min-w-0">
             <h1 className="font-orbitron text-xl sm:text-2xl font-extrabold tracking-[0.16em] text-white uppercase drop-shadow-[0_0_18px_rgba(255,255,255,0.28)] truncate">
-              OPERATIVE PROFILE
+              CREW PROFILE
             </h1>
             <p className="font-orbitron text-[10px] sm:text-xs tracking-[0.18em] text-slate-300/75 uppercase mt-1 truncate">
               PERSONNEL FILE #{profile.id.slice(-6).toUpperCase()}
@@ -366,7 +366,7 @@ export default function ProfilePage() {
                     {levelTitle}
                   </span>
                   <span className="text-[10px] sm:text-xs font-orbitron text-slate-300 tracking-[0.1em]">
-                    {isBoss ? "MAX LEVEL ACQUIRED" : `${formatMinutesToPseudoDecimal(displayHours || 0)} / ${Math.ceil((hoursEquivalent + 0.01) / hoursPerLevel) * hoursPerLevel} HRS`}
+                    {isBoss ? "MAX CLEARANCE" : `${formatMinutesToPseudoDecimal(displayHours || 0)} / ${Math.ceil((hoursEquivalent + 0.01) / hoursPerLevel) * hoursPerLevel} HRS`}
                   </span>
                 </div>
                 <div
@@ -385,7 +385,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <p className="text-[10px] text-slate-400 font-orbitron tracking-[0.12em] text-right uppercase">
-                  {isBoss ? "BOSS STATUS ACTIVE" : `${(hoursPerLevel - (hoursEquivalent % hoursPerLevel))} HOURS UNTIL PROMOTION`}
+                  {isBoss ? "COMMAND STATUS ACTIVE" : `${(hoursPerLevel - (hoursEquivalent % hoursPerLevel))} HOURS UNTIL PROMOTION`}
                 </p>
               </div>
             </div>

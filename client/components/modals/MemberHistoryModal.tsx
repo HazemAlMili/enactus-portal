@@ -58,7 +58,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
             <div className="p-1.5 bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-lg">
               <UserIcon className="w-5 h-5 text-[#FFBF10]" />
             </div>
-            <span>{loading ? "SCANNING AGENT..." : data?.profile?.name?.toUpperCase() || "AGENT DATA"}</span>
+            <span>{loading ? "SCANNING CREW MEMBER..." : data?.profile?.name?.toUpperCase() || "CREW MEMBER DATA"}</span>
           </DialogTitle>
           {!loading && data?.profile && (
             <DialogDescription className="text-[10px] font-orbitron tracking-[0.14em] text-slate-300 mt-2 uppercase">
@@ -279,7 +279,7 @@ export default function MemberHistoryModal({ memberId, isOpen, onClose }: Member
             </>
           ) : (
             <div className="h-full flex items-center justify-center font-orbitron text-xs text-red-300 bg-red-950/30 border border-red-500/30 p-6 rounded-xl tracking-[0.12em]">
-              [ ACCESS DENIED OR AGENT DELETED ]
+              [ ACCESS DENIED OR CREW MEMBER DELETED ]
             </div>
           )}
         </div>

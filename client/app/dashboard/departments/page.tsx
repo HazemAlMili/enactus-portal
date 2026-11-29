@@ -373,10 +373,10 @@ export default function DepartmentsPage() {
           </div>
           <div className="min-w-0">
             <h2 className="font-orbitron text-xl sm:text-2xl md:text-3xl font-extrabold tracking-[0.16em] text-white uppercase drop-shadow-[0_0_18px_rgba(255,255,255,0.28)] truncate">
-              GUILD HALL
+              SECTOR HUB
             </h2>
             <p className="font-orbitron text-[10px] sm:text-xs tracking-[0.14em] text-[#FFBF10] font-semibold uppercase mt-1 drop-shadow-[0_0_8px_rgba(255,191,16,0.35)]">
-              VIEW ACTIVE AGENTS AND DEPARTMENT MISSIONS
+              VIEW ACTIVE CREW MEMBERS AND DEPARTMENT MISSIONS
             </p>
           </div>
         </div>
@@ -388,12 +388,12 @@ export default function DepartmentsPage() {
             <div className="w-full sm:w-52 shrink-0">
               <Select value={selectedDept} onValueChange={setSelectedDept}>
                 <SelectTrigger className="rounded-lg border-[#FFBF10]/35 hover:border-[#FFBF10]/70 bg-[#060B19]/90 text-xs font-orbitron tracking-[0.12em] text-white h-10 w-full focus:ring-1 focus:ring-[#FFBF10] focus:border-[#FFBF10] shadow-[0_0_14px_rgba(255,191,16,0.08)] transition-all">
-                  <SelectValue placeholder="FILTER GUILD" />
+                  <SelectValue placeholder="FILTER SECTOR" />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl backdrop-blur-2xl bg-[#0B1638]/95 border-[#FFBF10]/40 text-white shadow-[0_12px_40px_rgba(2,4,10,0.9)]">
                   {(isHRHead || user?.role === 'General President' || user?.role === 'Vice President' || isTeamLeader || user?.role === 'super_admin') && (
                     <SelectItem value="All" className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
-                      ALL GUILDS
+                      ALL SECTORS
                     </SelectItem>
                   )}
                   {allDepartments.filter(dept => isHead && !isHRHead ? headDepartments.includes(dept) : isHRCoordinator ? coordinatorDepartments.includes(dept) : true).map(dept => {
@@ -403,7 +403,7 @@ export default function DepartmentsPage() {
                     } as Record<string, string>)[dept] || dept;
                     return (
                       <SelectItem key={dept} value={dept} className="font-orbitron text-xs tracking-[0.1em] text-slate-200 focus:bg-[#0F1E4A] focus:text-[#FFBF10] cursor-pointer rounded-lg">
-                        {shortName} GUILD
+                        {shortName} SECTOR
                       </SelectItem>
                     );
                   })}
@@ -459,7 +459,7 @@ export default function DepartmentsPage() {
           )}
         >
           <Users className="h-4 w-4" />
-          AGENTS
+          CREW MEMBERS
         </Button>
         {/* Missions tab: Accessible to all who can manage (includes Heads) */}
         {((user?.role !== 'Member' && !isRestrictedHR) || isHRCoordinator || isTeamLeader) && (
@@ -496,7 +496,7 @@ export default function DepartmentsPage() {
             <div className={`${COSMIC_CLASSES.card} p-12 text-center`}>
               <div className={COSMIC_CLASSES.cardSpecular} />
               <p className="text-slate-300/75 font-orbitron text-xs sm:text-sm tracking-[0.16em] uppercase">
-                NO GUILD DATA ACCESSIBLE...
+                NO SECTOR DATA ACCESSIBLE...
               </p>
             </div>
           )}
@@ -507,7 +507,7 @@ export default function DepartmentsPage() {
                 <div className="flex flex-wrap items-center gap-4">
                   <Badge className="inline-flex items-center gap-2 backdrop-blur-xl bg-[#0B1638]/80 border border-[#FFBF10]/45 shadow-[0_0_18px_rgba(255,191,16,0.16)] px-4 py-1.5 rounded-lg font-orbitron text-sm sm:text-base font-bold tracking-[0.16em] text-[#FFBF10] uppercase whitespace-nowrap hover:bg-[#0B1638]/80">
                     <span className="w-2 h-2 rounded-full bg-[#FFBF10] shadow-[0_0_8px_#FFBF10]" />
-                    {dept} GUILD
+                    {dept} SECTOR
                   </Badge>
                   <div className="h-[1px] bg-gradient-to-r from-[#FFBF10]/45 via-blue-400/25 to-transparent flex-1 min-w-[50px]" />
                 </div>

@@ -303,7 +303,7 @@ export default function UsersPage() {
         const fieldErrors = respData.errors.map((e) => `${e.field ? e.field + ': ' : ''}${e.message}`).join(' | ');
         showNotification(`${prefix} ${fieldErrors}`, 'error');
       } else {
-        const msg = respData?.error || respData?.message || error.message || 'Failed to recruit player.';
+        const msg = respData?.error || respData?.message || error.message || 'Failed to recruit crew member.';
         showNotification(`${prefix} ${msg}`, 'error');
       }
     }
@@ -337,14 +337,14 @@ export default function UsersPage() {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#FFBF10] animate-pulse" />
               <span className="text-[11px] font-orbitron font-semibold uppercase tracking-[0.2em] text-[#FFBF10]">
-                ENACTUS PORTAL // SQUAD ROSTER
+                ENACTUS PORTAL // CREW ROSTER
               </span>
             </div>
             <h1 className="text-xl md:text-2xl font-orbitron font-bold text-white tracking-[0.16em] uppercase mt-1 drop-shadow-[0_0_20px_rgba(255,255,255,0.25)]">
-              SQUAD ROSTER
+              CREW ROSTER
             </h1>
             <p className="text-xs text-slate-300 mt-1 font-normal tracking-wide">
-              View, search, and monitor chapter squad members across departments and guilds.
+              View, search, and monitor chapter crew members across departments and sectors.
             </p>
           </div>
 
@@ -370,19 +370,19 @@ export default function UsersPage() {
                       className="w-full sm:w-auto bg-[#FFBF10] hover:bg-[#FFD043] text-[#02040A] font-orbitron font-bold text-xs uppercase tracking-[0.16em] rounded-lg h-9 px-4 shadow-[0_0_20px_rgba(255,191,16,0.25)] transition-all"
                     >
                       <UserPlus className="mr-2 h-4 w-4" />
-                      RECRUIT PLAYER
+                      RECRUIT CREW
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="rounded-2xl border border-[#FFBF10]/30 bg-[#0B132B]/95 backdrop-blur-2xl max-w-md md:max-w-2xl overflow-y-auto max-h-[95vh] text-white shadow-2xl">
                     <DialogHeader>
                       <DialogTitle className="font-orbitron font-bold text-base text-[#FFBF10] tracking-wider uppercase">
-                        NEW PLAYER ENTRY
+                        NEW CREW MEMBER
                       </DialogTitle>
                       <DialogDescription className="sr-only">Enter the new account details and its authorized department.</DialogDescription>
                     </DialogHeader>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
                       <div className="space-y-2 md:col-span-2">
-                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">PLAYER NAME</Label>
+                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">CREW MEMBER NAME</Label>
                         <Input 
                           className="rounded-lg bg-[#060B19]/90 border border-slate-700/80 text-white font-mono text-sm h-10 focus:border-[#FFBF10] focus:ring-1 focus:ring-[#FFBF10]/40 [color-scheme:dark]" 
                           value={formData.name} 
@@ -414,7 +414,7 @@ export default function UsersPage() {
                       </div>
                       
                       <div className="space-y-2">
-                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">CLASS (ROLE)</Label>
+                        <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">ROLE</Label>
                         <Select 
                             onValueChange={v => {
                               playClickSound();
@@ -601,12 +601,12 @@ export default function UsersPage() {
               <DialogContent className="rounded-2xl border border-red-500/40 bg-[#0B132B]/95 backdrop-blur-2xl max-w-sm text-center text-white shadow-2xl">
                 <DialogHeader>
                   <DialogTitle className="font-orbitron text-red-400 text-lg uppercase tracking-wider font-bold animate-pulse">
-                    CONFIRM TERMINATION
+                    CONFIRM REMOVAL
                   </DialogTitle>
                   <DialogDescription className="sr-only">Review the recruitment validation warning.</DialogDescription>
                 </DialogHeader>
                 <div className="py-4 text-slate-300 font-mono text-sm">
-                  <p>DELETE THIS PLAYER?</p>
+                  <p>REMOVE THIS CREW MEMBER?</p>
                   <p className="text-xs text-slate-400 mt-1">THIS ACTION CANNOT BE UNDONE.</p>
                 </div>
                 <div className="flex gap-3 justify-center mt-2">
@@ -628,7 +628,7 @@ export default function UsersPage() {
                     }} 
                     className="rounded-lg bg-red-600 hover:bg-red-500 font-orbitron font-bold text-xs uppercase tracking-wider shadow-[0_0_15px_rgba(239,68,68,0.4)]"
                   >
-                    DESTROY
+                    DELETE
                   </Button>
                 </div>
               </DialogContent>
@@ -765,12 +765,12 @@ export default function UsersPage() {
           <Table className="min-w-[650px]">
             <TableHeader>
               <TableRow className="bg-[#060B19]/80 hover:bg-[#060B19]/80 border-b border-slate-800">
-                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 pl-6">PLAYER NAME</TableHead>
+                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 pl-6">CREW MEMBER</TableHead>
                 <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">POSITION</TableHead>
                 {((currentUser?.role === 'Head' || currentUser?.role === 'Vice Head') && currentUser?.department === 'HR') && (
                   <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">RESPONSIBLE FOR</TableHead>
                 )}
-                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">GUILD</TableHead>
+                <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">SECTOR</TableHead>
                 <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5">HOURS</TableHead>
                 <TableHead className="text-[#FFBF10] font-orbitron text-[11px] uppercase tracking-[0.14em] py-3.5 text-right pr-6">ACTIONS</TableHead>
               </TableRow>
@@ -912,7 +912,7 @@ export default function UsersPage() {
                             setDeleteId(u.id);
                           }} 
                           className="h-8 w-8 p-0 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/15 transition-colors"
-                          title="Terminate Account"
+                          title="Delete Account"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
