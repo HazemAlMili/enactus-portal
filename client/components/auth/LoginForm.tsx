@@ -222,7 +222,7 @@ export default function LoginForm() {
                 SPACE
               </p>
               <p className="text-xs text-gray-300 mt-2 font-normal tracking-wide">
-                Enter your credentials to access the portal
+                Enter your credentials to access our space
               </p>
             </div>
 
