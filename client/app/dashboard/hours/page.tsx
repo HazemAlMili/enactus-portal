@@ -331,7 +331,7 @@ export default function HoursPage() {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#FFBF10] animate-pulse" />
               <span className="text-[11px] font-orbitron font-semibold uppercase tracking-[0.2em] text-[#FFBF10]">
-                ENACTUS PORTAL // MISSION HOURS
+                ENACTUS SPACE // MISSION HOURS
               </span>
             </div>
             <h1 className="text-xl md:text-2xl font-orbitron font-bold text-white tracking-[0.16em] uppercase mt-1 drop-shadow-[0_0_20px_rgba(255,255,255,0.25)]">

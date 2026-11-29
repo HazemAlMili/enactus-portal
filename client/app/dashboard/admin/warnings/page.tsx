@@ -53,7 +53,7 @@ export default function WarningsInsightsPage() {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#FFBF10] animate-pulse" />
               <span className="text-[11px] font-orbitron font-semibold uppercase tracking-[0.2em] text-[#FFBF10]">
-                ENACTUS PORTAL // DISCIPLINARY INSIGHTS
+                ENACTUS SPACE // DISCIPLINARY INSIGHTS
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-orbitron font-bold text-white tracking-wide flex items-center gap-3 mt-1.5">

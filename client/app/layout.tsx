@@ -41,8 +41,8 @@ const ibmPlexArabic = IBM_Plex_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: "Enactus Portal",
-  description: "Enactus Chapter Management System",
+  title: "Enactus Space",
+  description: "Enactus Chapter Space",
 };
 
 export default function RootLayout({
