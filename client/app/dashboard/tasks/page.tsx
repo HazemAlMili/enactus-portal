@@ -11,10 +11,17 @@ import {
   isHRLeadership,
   isRestrictedLegacyHR,
   isRetiredDirector,
+  resolveCoordinatorDepartment,
 } from '@/lib/hrIdentity';
 import api from '@/lib/api';
 import type { Task, User, TaskUpdates } from '@/types';
-type GroupedTask = Task & { assignedToList: Task['assignedTo'][]; individualTasks: Task[]; statusCounts: Record<string, number> };
+import {
+  type GroupedTask,
+  groupMissionsByGroup,
+  isPersonalTaskAssignee,
+  separatePersonalAndDepartmentMissions,
+} from '@/lib/missionClassification';
+import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle2, XCircle, Clock, AlertCircle, Link as LinkIcon, Upload } from 'lucide-react';
+import { CheckCircle2, XCircle, Clock, AlertCircle, Link as LinkIcon, Upload, User as UserIcon, Building } from 'lucide-react';
 import { useTaskNotifications } from '@/hooks/useTaskNotifications';
 import { useNotification } from '@/components/ui/notification';
 import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
@@ -36,11 +43,21 @@ const COSMIC_INPUT_CLS =
 const COSMIC_SELECT_CLS =
   "w-full bg-[#02040A]/85 border border-white/20 focus:border-[#FFBF10] hover:border-[#FFBF10]/50 rounded-lg font-orbitron text-xs h-10 text-white px-3 cursor-pointer transition-all outline-none [&>option]:bg-[#0B1638] [&>option]:text-white";
 
+function isSupervisorWithSplitViews(candidate: User | null | undefined): boolean {
+  if (!candidate) return false;
+  const isLeadershipOrBoard = ['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(candidate.role);
+  if (isLeadershipOrBoard || isHRLeadership(candidate)) return false;
+  return isEffectiveHRTeamLeader(candidate) || isEffectiveHRCoordinator(candidate);
+}
+
 export default function TasksPage() {
   const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [departmentTasks, setDepartmentTasks] = useState<Task[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [missionScopeTab, setMissionScopeTab] = useState<'personal' | 'department'>('personal');
+  const [selectedSupervisedDept, setSelectedSupervisedDept] = useState<string>('All');
 
   // Get notification refresh function
   const { refresh: refreshNotifications } = useTaskNotifications();
@@ -56,11 +73,31 @@ export default function TasksPage() {
   const [targetPosition, setTargetPosition] = useState<'Member' | 'Team Leader' | 'Both'>('Both'); // Selective assignment
   const [isCreating, setIsCreating] = useState(false);
 
-  const fetchTasks = useCallback(async () => {
+  const fetchTasks = useCallback(async (overrideUser?: User | null) => {
     setIsLoading(true);
     try {
-      const { data } = await api.get('/tasks');
-      setTasks(data);
+      let activeUser = overrideUser ?? null;
+      if (!activeUser && typeof window !== 'undefined') {
+        try {
+          const parsed = JSON.parse(sessionStorage.getItem('user') || 'null') as User | null;
+          if (parsed?.id) activeUser = parsed;
+        } catch {
+          // ignore malformed storage
+        }
+      }
+
+      if (isSupervisorWithSplitViews(activeUser)) {
+        const [personalRes, responsibleRes] = await Promise.all([
+          api.get<Task[]>('/tasks'),
+          api.get<Task[]>('/tasks?view=responsible'),
+        ]);
+        setTasks(Array.isArray(personalRes.data) ? personalRes.data : []);
+        setDepartmentTasks(Array.isArray(responsibleRes.data) ? responsibleRes.data : []);
+      } else {
+        const { data } = await api.get<Task[]>('/tasks');
+        setTasks(Array.isArray(data) ? data : []);
+        setDepartmentTasks([]);
+      }
     } catch (error) {
       console.error(error);
     } finally {
@@ -71,17 +108,19 @@ export default function TasksPage() {
   useEffect(() => {
     let active = true;
     const init = async () => {
+      let parsedUser: User | null = null;
       try {
-        const u = JSON.parse(sessionStorage.getItem('user') || '{}');
+        const u = JSON.parse(sessionStorage.getItem('user') || '{}') as User;
         if (isRetiredDirector(u)) {
           router.push('/dashboard');
           return;
         }
-        if (active) setUser(u);
+        if (u?.id) parsedUser = u;
+        if (active) setUser(parsedUser);
       } catch {
         // ignore invalid JSON
       }
-      await fetchTasks();
+      await fetchTasks(parsedUser);
     };
     void init();
     return () => { active = false; };
@@ -184,11 +223,8 @@ export default function TasksPage() {
       await fetchTasks(); // Wait for fetch to complete before resolving
       showNotification(status === 'Submitted' ? 'TRANSMISSION SENT' : `STATUS UPDATED: ${status}`, 'success');
 
-      // Refresh notification badge immediately
-      if (status === 'Submitted') {
-        console.log('🔔 Task submitted! Refreshing notification badge...');
-        await refreshNotifications();
-      }
+      // Refresh notification badge immediately after any status change (submit, recall, review)
+      await refreshNotifications();
     } catch (caught) {
       const err = apiError(caught);
       console.error('Task update error:', err);
@@ -237,12 +273,23 @@ export default function TasksPage() {
   const isHRCoordinator = Boolean(user && !isHRHead && !isTeamLeader && isEffectiveHRCoordinator(user));
   const isRestrictedHR = isRestrictedLegacyHR(user);
 
-  // canManage: Team Leaders + Confirmed Coordinators (never R7)
-  const canManage = isTeamLeader || isHRCoordinator;
+  // Revision 03: HR Team Leaders and HR Coordinators are observation-only on supervised Department Missions.
+  const canManage = false;
 
   const canCreate = Boolean(user && ['Head', 'Vice Head'].includes(user.role));
-  const isHeadView = user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role));
-  const isStrictMember = Boolean(user && (user.role === 'Member' || isTeamLeader || isRestrictedHR));
+  const isHeadView = Boolean(user && (['Head', 'Vice Head', 'super_admin'].includes(user.role) || boardRoles.includes(user.role)));
+  const showMissionScopeTabs = Boolean(user && !isHeadView && (isTeamLeader || isHRCoordinator));
+  const isStrictMember = Boolean(user && (user.role === 'Member' || isTeamLeader || isHRCoordinator || isRestrictedHR));
+
+  const supervisedDepartments = useMemo(() => {
+    if (!user) return [] as string[];
+    if (isTeamLeader) return effectiveTeamLeaderDepartments(user.responsibleDepartments);
+    if (isHRCoordinator) {
+      const coordDept = resolveCoordinatorDepartment(user);
+      return coordDept ? [coordDept] : effectiveTeamLeaderDepartments(user.responsibleDepartments);
+    }
+    return [] as string[];
+  }, [user, isTeamLeader, isHRCoordinator]);
 
   // ⚡ MEMOIZED - Prevents recreation on every render
   const getStatusColor = useCallback((status: string) => {
@@ -254,103 +301,72 @@ export default function TasksPage() {
     }
   }, []); // No dependencies - never changes
 
-  // UPDATED LOGIC:
-  // - Members: Show individual tasks assigned to them
-  // - Heads: Group tasks by taskGroupId AND status to show separate cards per status
-  const processedTasks = useMemo(() => {
+  // Separate Personal Missions from Supervised Department Missions for HR Team Leaders & Coordinators.
+  // Legitimate HR personal assignments take precedence; invalid non-HR rows never enter Personal Missions.
+  const { personalMissions, departmentMissionsRaw } = useMemo(() => {
+    if (!user) return { personalMissions: [] as Task[], departmentMissionsRaw: [] as Task[] };
+    const separated = separatePersonalAndDepartmentMissions(tasks, departmentTasks, user.id, {
+      requireHRDepartment: isTeamLeader || isHRCoordinator,
+    });
+    return {
+      personalMissions: separated.personalMissions,
+      departmentMissionsRaw: separated.departmentMissions,
+    };
+  }, [tasks, departmentTasks, user, isTeamLeader, isHRCoordinator]);
+
+  const groupedDepartmentMissions = useMemo<GroupedTask[]>(
+    () => groupMissionsByGroup(departmentMissionsRaw),
+    [departmentMissionsRaw]
+  );
+
+  const filteredDepartmentMissions = useMemo<GroupedTask[]>(() => {
+    if (selectedSupervisedDept === 'All') return groupedDepartmentMissions;
+    return groupedDepartmentMissions.filter((t) => sameDepartment(t.department, selectedSupervisedDept));
+  }, [groupedDepartmentMissions, selectedSupervisedDept]);
+
+  const isDepartmentScopeActive = showMissionScopeTabs && missionScopeTab === 'department';
+  const currentCardScope: 'personal' | 'department' | 'head' = isHeadView
+    ? 'head'
+    : isDepartmentScopeActive
+      ? 'department'
+      : 'personal';
+
+  const processedTasks = useMemo<Task[]>(() => {
     if (!user) return [];
 
-    // For HR Coordinators / Team Leaders on the main Tasks page:
-    // Only show tasks that belong to THEIR OWN department (HR).
-    // Their responsible dept tasks are in the Departments → MISSIONS tab.
-    let filteredTasks = tasks;
-    if ((user.role === 'Member' && user.department === 'HR' && !isHRCoordinator) || isTeamLeader) {
-      filteredTasks = tasks.filter(t => t.department === user.department);
-    }
-
-    // For Heads/Directors: Group by taskGroupId AND status
+    // Heads/Board/Super Admin: grouped view of authorized missions
     if (isHeadView) {
-      const grouped = new Map<string, GroupedTask>();
-
-      filteredTasks.forEach(task => {
-        const groupId = task.taskGroupId || task.id;
-        const groupKey = groupId; // Fix duplication: Group by taskGroupId ONLY
-
-        if (!grouped.has(groupKey)) {
-          grouped.set(groupKey, {
-            ...task,
-            assignedToList: [task.assignedTo],
-            individualTasks: [task],
-            taskGroupId: groupId,
-            statusCounts: {
-              [task.status]: 1,
-              Submitted: task.status === 'Submitted' ? 1 : 0,
-              Completed: task.status === 'Completed' ? 1 : 0,
-              Rejected: task.status === 'Rejected' ? 1 : 0,
-              Pending: task.status === 'Pending' ? 1 : 0
-            }
-          });
-        } else {
-          const existing = grouped.get(groupKey)!;
-          existing.assignedToList.push(task.assignedTo);
-          existing.individualTasks.push(task);
-          if (existing.statusCounts[task.status] !== undefined) {
-            existing.statusCounts[task.status]++;
-          } else {
-            existing.statusCounts[task.status] = 1;
-          }
-
-          // Overall group status priority:
-          // 1. If ANY member is Submitted -> Group is Submitted (moves to Incoming for review)
-          // 2. Else if ANY member is Pending -> Group is Pending (stays in Active Deployments)
-          // 3. Else if ANY member is Rejected -> Group is Rejected
-          // 4. Else ALL are Completed -> Group is Completed (moves to History)
-          const s = existing.statusCounts;
-          if (s.Submitted > 0) existing.status = 'Submitted';
-          else if (s.Pending > 0) existing.status = 'Pending';
-          else if (s.Rejected > 0) existing.status = 'Rejected';
-          else existing.status = 'Completed';
-        }
-      });
-
-      return Array.from(grouped.values()).sort((a, b) => {
-        const priority: Record<Task['status'], number> = { Submitted: 1, Pending: 2, Rejected: 3, Completed: 4 };
-        return priority[a.status] - priority[b.status];
-      });
+      return groupMissionsByGroup(tasks);
     }
 
-    // For Members: Show individual tasks
-    const myWork = filteredTasks.filter(t => t.assignedTo?.id === user.id || t.assignedTo?.id === user.id);
-    const othersWork = filteredTasks.filter(t => t.assignedTo?.id !== user.id && t.assignedTo?.id !== user.id);
+    // HR Team Leaders & Coordinators: clean split between Personal Missions and Department Missions
+    if (showMissionScopeTabs) {
+      if (missionScopeTab === 'department') {
+        return filteredDepartmentMissions;
+      }
+      return personalMissions;
+    }
 
-    return [
-      ...myWork,
-      ...othersWork.sort((a, b) => {
-        const priority: Record<Task['status'], number> = { Submitted: 1, Pending: 2, Rejected: 3, Completed: 4 };
-        return priority[a.status] - priority[b.status];
-      })
-    ];
-  }, [tasks, user, isHeadView, isHRCoordinator, isTeamLeader]);
+    // Ordinary Members & Restricted Legacy HR: strictly personally assigned tasks (never filtered by department)
+    return tasks.filter((t) => isPersonalTaskAssignee(t, user.id));
+  }, [tasks, user, isHeadView, showMissionScopeTabs, missionScopeTab, filteredDepartmentMissions, personalMissions]);
 
   // Helper to check overdue
   const isOverdue = (t: Task) => t.deadline && new Date() > new Date(t.deadline) && ['Pending', 'Rejected'].includes(t.status);
 
-  // Split logic for Heads/Managers (including Team Leaders)
+  // Split logic for Heads/Managers
   const incomingSubmissions = useMemo(() => isHeadView ? processedTasks.filter(t => t.status === 'Submitted') : [], [isHeadView, processedTasks]);
 
   const expiredMissions = useMemo(() => processedTasks.filter(t => isOverdue(t)), [processedTasks]);
 
   // Active Deployments:
-  // Managers (Heads/TLs): Pending only (Submitted is Incoming, Done/Rejected is History)
-  // Members: Pending, Rejected, Submitted (All active states) - ONLY Completed is History
-  // EXCLUDE OVERDUE
+  // Managers (Heads): Pending only (Submitted is Incoming, Done/Rejected is History)
+  // Personal & Department supervision tabs: Pending, Rejected, Submitted (all non-completed, non-overdue)
   const activeDeployments = useMemo(() => isHeadView
     ? processedTasks.filter(t => t.status === 'Pending' && !isOverdue(t))
     : processedTasks.filter(t => t.status !== 'Completed' && !isOverdue(t)), [isHeadView, processedTasks]);
 
   // Mission History:
-  // Managers: Completed + Rejected (but strictly enforce "My History" vs "Team History" separation if requested)
-  // User Request: "appear to those submit task only" -> strictly personal history for Completed tasks
   const missionHistory = useMemo(() => isHeadView
     ? processedTasks.filter(t => t.status === 'Completed' || t.status === 'Rejected')
     : processedTasks.filter(t => t.status === 'Completed'), [isHeadView, processedTasks]);
@@ -365,10 +381,105 @@ export default function TasksPage() {
             {canCreate ? 'COMMAND CENTER' : 'MISSION BOARD'}
           </h1>
           <p className="font-orbitron text-xs sm:text-sm tracking-[0.12em] text-slate-300/80 mt-2">
-            {canCreate ? 'Assign and review department tasks.' : 'Complete missions to earn Hours and Reputation.'}
+            {canCreate
+              ? 'Assign and review department tasks.'
+              : showMissionScopeTabs
+                ? 'Review missions assigned directly to you separately from supervised department missions.'
+                : 'Complete missions to earn Hours and Reputation.'}
           </p>
         </div>
       </div>
+
+      {/* PERSONAL VS DEPARTMENT MISSIONS SEPARATION (HR Team Leaders & HR Coordinators) */}
+      {showMissionScopeTabs && (
+        <div className="space-y-3" data-testid="mission-scope-switcher">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-3" role="tablist" aria-label="Mission Scope">
+              <Button
+                type="button"
+                role="tab"
+                aria-selected={missionScopeTab === 'personal'}
+                data-testid="tab-personal-missions"
+                onClick={() => setMissionScopeTab('personal')}
+                variant="ghost"
+                className={cn(
+                  "rounded-lg font-orbitron text-xs tracking-[0.14em] uppercase gap-2 h-10 px-5 transition-all duration-200 focus-visible:ring-1 focus-visible:ring-[#FFBF10]",
+                  missionScopeTab === 'personal'
+                    ? "bg-[#0F1E4A]/90 hover:bg-[#0F1E4A] border border-[#FFBF10] text-[#FFBF10] hover:text-[#FFBF10] shadow-[0_0_18px_rgba(255,191,16,0.22)] font-bold"
+                    : "bg-[#0B1638]/65 hover:bg-[#0F1E4A]/75 border border-white/15 hover:border-[#FFBF10]/55 text-slate-300 hover:text-[#FFBF10]"
+                )}
+              >
+                <UserIcon className="h-4 w-4" />
+                PERSONAL MISSIONS
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold ml-1",
+                    missionScopeTab === 'personal'
+                      ? "bg-[#FFBF10] text-[#02040A]"
+                      : "bg-[#FFBF10]/20 text-[#FFBF10] border border-[#FFBF10]/40"
+                  )}
+                >
+                  {personalMissions.length}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                role="tab"
+                aria-selected={missionScopeTab === 'department'}
+                data-testid="tab-department-missions"
+                onClick={() => setMissionScopeTab('department')}
+                variant="ghost"
+                className={cn(
+                  "rounded-lg font-orbitron text-xs tracking-[0.14em] uppercase gap-2 h-10 px-5 transition-all duration-200 focus-visible:ring-1 focus-visible:ring-[#FFBF10]",
+                  missionScopeTab === 'department'
+                    ? "bg-[#0F1E4A]/90 hover:bg-[#0F1E4A] border border-[#FFBF10] text-[#FFBF10] hover:text-[#FFBF10] shadow-[0_0_18px_rgba(255,191,16,0.22)] font-bold"
+                    : "bg-[#0B1638]/65 hover:bg-[#0F1E4A]/75 border border-white/15 hover:border-[#FFBF10]/55 text-slate-300 hover:text-[#FFBF10]"
+                )}
+              >
+                <Building className="h-4 w-4" />
+                DEPARTMENT MISSIONS
+                <span
+                  className={cn(
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold ml-1",
+                    missionScopeTab === 'department'
+                      ? "bg-[#FFBF10] text-[#02040A]"
+                      : "bg-blue-500/20 text-blue-300 border border-blue-400/40"
+                  )}
+                >
+                  {groupedDepartmentMissions.length}
+                </span>
+              </Button>
+            </div>
+
+            {missionScopeTab === 'department' && supervisedDepartments.length > 1 && (
+              <div className="w-full sm:w-52">
+                <select
+                  aria-label="Filter supervised department"
+                  data-testid="supervised-dept-filter"
+                  value={selectedSupervisedDept}
+                  onChange={(e) => setSelectedSupervisedDept(e.target.value)}
+                  className={COSMIC_SELECT_CLS}
+                >
+                  <option value="All">All Supervised Sectors</option>
+                  {supervisedDepartments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept} Sector
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <p className="font-orbitron text-[11px] tracking-[0.11em] text-slate-300/75">
+            {missionScopeTab === 'personal'
+              ? 'Showing HR missions assigned directly to your account.'
+              : supervisedDepartments.length > 0
+                ? `Showing view-only department missions for supervised sector${supervisedDepartments.length > 1 ? 's' : ''}: ${supervisedDepartments.join(', ')}.`
+                : 'No departments are currently assigned to your supervisory scope.'}
+          </p>
+        </div>
+      )}
 
       {/* HEAD: Create Task Form */}
       {canCreate && (
@@ -480,8 +591,8 @@ export default function TasksPage() {
                     />
                   </div>
 
-                  {/* Team Selection - Only for IT, Multi-Media, and Presentation */}
-                  {user && (user.department === 'IT' || user.department === 'Multi-Media' || user.department === 'Presentation') && (
+                  {/* Team Selection - Only for multi-team departments (Multi-Media and Presentation); IT has a single team (Frontend) */}
+                  {user && (user.department === 'Multi-Media' || user.department === 'Presentation') && (
                     <div className="space-y-2 w-full sm:w-44">
                       <Label htmlFor="team" className="font-orbitron text-[10px] font-bold tracking-[0.14em] text-slate-200 uppercase flex items-center gap-1.5">
                         👥 TEAM
@@ -493,11 +604,6 @@ export default function TasksPage() {
                         className={COSMIC_SELECT_CLS}
                       >
                         <option value="">All Teams</option>
-                        {user.department === 'IT' && (
-                          <>
-                            <option value="Frontend">Frontend</option>
-                          </>
-                        )}
                         {user.department === 'Multi-Media' && (
                           <>
                             <option value="Graphics">Graphics</option>
@@ -563,7 +669,7 @@ export default function TasksPage() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {incomingSubmissions.map((task) => (
-              <TaskItem key={task.id} task={task} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
+              <TaskItem key={task.id} task={task} missionScope={currentCardScope} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
             ))}
           </div>
         </div>
@@ -572,15 +678,25 @@ export default function TasksPage() {
       {/* SECTION 2: ACTIVE DEPLOYMENTS (Pending/Main Tasks) */}
       <div className="space-y-4">
         <h2 className="font-orbitron text-lg sm:text-xl font-bold tracking-[0.16em] text-blue-300 border-b border-blue-400/25 pb-2.5 uppercase">
-          ACTIVE DEPLOYMENTS
+          {showMissionScopeTabs
+            ? isDepartmentScopeActive
+              ? 'DEPARTMENT ACTIVE DEPLOYMENTS'
+              : 'PERSONAL ACTIVE DEPLOYMENTS'
+            : 'ACTIVE DEPLOYMENTS'}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {activeDeployments.map((task) => (
-            <TaskItem key={task.id} task={task} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
+            <TaskItem key={task.id} task={task} missionScope={currentCardScope} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
           ))}
           {activeDeployments.length === 0 && (
             <div className="col-span-full text-center py-12 backdrop-blur-xl bg-[#0B1638]/40 border border-white/10 rounded-2xl font-orbitron tracking-[0.16em] text-slate-400 text-xs sm:text-sm uppercase">
-              NO ACTIVE DEPLOYMENTS
+              {showMissionScopeTabs
+                ? isDepartmentScopeActive
+                  ? supervisedDepartments.length === 0
+                    ? 'NO SUPERVISED DEPARTMENTS ASSIGNED'
+                    : 'NO ACTIVE DEPARTMENT DEPLOYMENTS'
+                  : 'NO ACTIVE PERSONAL DEPLOYMENTS'
+                : 'NO ACTIVE DEPLOYMENTS'}
             </div>
           )}
         </div>
@@ -595,7 +711,7 @@ export default function TasksPage() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-90">
             {expiredMissions.map((task) => (
-              <TaskItem key={task.id} task={task} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
+              <TaskItem key={task.id} task={task} missionScope={currentCardScope} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
             ))}
           </div>
         </div>
@@ -609,19 +725,31 @@ export default function TasksPage() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-85 hover:opacity-100 transition-opacity">
             {missionHistory.map((task) => (
-              <TaskItem key={task.id} task={task} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
+              <TaskItem key={task.id} task={task} missionScope={currentCardScope} canCreate={canCreate} canManage={canManage} isHeadView={isHeadView} isStrictMember={isStrictMember} getStatusColor={getStatusColor} user={user} updateStatus={updateStatus} handleEditTask={handleEditTask} handleDeleteTask={handleDeleteTask} />
             ))}
           </div>
         </div>
       )}
 
-      {tasks.length === 0 && !isLoading && (
+      {processedTasks.length === 0 && !isLoading && (
         <div className="text-center py-16 backdrop-blur-xl bg-[#0B1638]/45 border border-[#FFBF10]/20 rounded-2xl">
           <h3 className="font-orbitron text-lg sm:text-xl font-bold tracking-[0.18em] text-[#FFBF10] mb-2 uppercase">
-            NO ACTIVE MISSIONS
+            {showMissionScopeTabs
+              ? isDepartmentScopeActive
+                ? supervisedDepartments.length === 0
+                  ? 'NO SUPERVISED DEPARTMENTS'
+                  : 'NO DEPARTMENT MISSIONS'
+                : 'NO PERSONAL MISSIONS'
+              : 'NO ACTIVE MISSIONS'}
           </h3>
           <p className="font-orbitron text-xs sm:text-sm text-slate-300/65 tracking-[0.1em]">
-            The fleet is awaiting orders...
+            {showMissionScopeTabs
+              ? isDepartmentScopeActive
+                ? supervisedDepartments.length === 0
+                  ? 'No departments are currently assigned to your supervisory scope.'
+                  : 'No missions found in your supervised departments.'
+                : 'No missions are currently assigned directly to your account.'
+              : 'The fleet is awaiting orders...'}
           </p>
         </div>
       )}
@@ -632,16 +760,29 @@ export default function TasksPage() {
 // Extracted Component to avoid code duplication errors and maintain structure
 // ⚡ PERFORMANCE: Memoized to prevent re-renders when list updates
 interface TaskItemProps {
-  task: Task; canCreate: boolean | null; canManage: boolean | null | undefined;
+  task: Task;
+  missionScope: 'personal' | 'department' | 'head';
+  canCreate: boolean | null; canManage: boolean | null | undefined;
   isHeadView: boolean | null; isStrictMember: boolean | null; user: User | null;
   getStatusColor: (status: string) => string;
   updateStatus: (id: string, status: string, links?: string[]) => Promise<void>;
   handleEditTask: (id: string, updates: TaskUpdates) => Promise<void>;
   handleDeleteTask: (id: string) => Promise<void>;
 }
-const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictMember, getStatusColor, user, updateStatus, handleEditTask, handleDeleteTask }: TaskItemProps) {
-  const viewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') ||
-    isEffectiveHRCoordinator(user);
+const TaskItem = memo(function TaskItem({ task, missionScope, canCreate, isHeadView, isStrictMember, getStatusColor, user, updateStatus, handleEditTask, handleDeleteTask }: TaskItemProps) {
+  const isExecutiveObserverViewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '');
+  const isHRTeamLeader = Boolean(user && !isHRLeadership(user) && isEffectiveHRTeamLeader(user));
+  const isHRCoordinator = Boolean(user && !isHRLeadership(user) && !isHRTeamLeader && isEffectiveHRCoordinator(user));
+  const isHRSupervisor = isHRTeamLeader || isHRCoordinator;
+  const isDepartmentSupervisionCard = missionScope === 'department';
+  const isPersonalAssignee = isPersonalTaskAssignee(task, user?.id);
+  // Revision 03: HR Team Leaders and HR Coordinators participate as Members on their own legitimate HR
+  // personal missions, while remaining strictly observation-only on supervised Department Missions.
+  const canPerformPersonalSubmission =
+    !isDepartmentSupervisionCard &&
+    !isExecutiveObserverViewOnly &&
+    isPersonalAssignee &&
+    (!isHRSupervisor || sameDepartment(task.department, 'HR'));
   const [open, setOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -681,9 +822,13 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
   if (!user) return null;
   const canReview = (['Head', 'Vice Head'].includes(user.role) &&
     (user.department === 'HR' ? task.department === 'HR' : [user.department, ...(user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))));
-  const canEditReward = !viewOnly && (user.role === 'super_admin' || (['Head', 'Vice Head'].includes(user.role)
-    ? [user.department, ...((user.role === 'Head' || user.role === 'Vice Head') && user.department === 'HR' ? [] : user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))
-    : canCreate && task.assignedBy?.id === user.id));
+  const canEditReward =
+    !isExecutiveObserverViewOnly &&
+    !isHRSupervisor &&
+    !isRestrictedLegacyHR(user) &&
+    (['Head', 'Vice Head'].includes(user.role)
+      ? [user.department, ...((user.role === 'Head' || user.role === 'Vice Head') && user.department === 'HR' ? [] : user.responsibleDepartments || [])].some(department => sameDepartment(department, task.department))
+      : Boolean(canCreate && task.assignedBy?.id === user.id));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -701,14 +846,21 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
           }`} />
 
           <CardHeader className="pl-6 pt-5 pb-2">
-            <div className="flex justify-between items-start gap-2">
-              {/* Badges: Members OR Heads(Results only) */}
-              {(isStrictMember || (canCreate && ['Completed', 'Rejected'].includes(task.status))) && (
-                <Badge variant="outline" className={`font-orbitron text-[10px] tracking-[0.12em] uppercase rounded-full py-1 px-2.5 ${getStatusColor(task.status)}`}>
-                  {task.status}
-                </Badge>
-              )}
-              {/* Only show hours to privileged users (Heads, Directors, TLs, etc.) */}
+            <div className="flex flex-wrap justify-between items-start gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Badges: Personal/Department cards OR Heads(Results only) */}
+                {(isStrictMember || isDepartmentSupervisionCard || (canCreate && ['Completed', 'Rejected'].includes(task.status))) && (
+                  <Badge variant="outline" className={`font-orbitron text-[10px] tracking-[0.12em] uppercase rounded-full py-1 px-2.5 ${getStatusColor(task.status)}`}>
+                    {task.status}
+                  </Badge>
+                )}
+                {isDepartmentSupervisionCard && task.department && (
+                  <Badge variant="outline" className="font-orbitron text-[10px] tracking-[0.12em] uppercase rounded-full py-1 px-2.5 border-[#FFBF10]/45 text-[#FFBF10] bg-[#FFBF10]/10">
+                    {task.department} SECTOR
+                  </Badge>
+                )}
+              </div>
+              {/* Only show hours to privileged users (Heads, Board, Super Admin) */}
               {isHeadView && (
                 <span className="font-orbitron text-[#FFBF10] text-xs font-bold tracking-[0.12em]">
                   {task.taskHours || 0} HOURS
@@ -757,8 +909,8 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
               </div>
             )}
 
-            {/* Show Assignee Name for Pending Tasks */}
-            {task.status === 'Pending' && canCreate && (
+            {/* Show Assignee Name for Pending Tasks (Creators & Supervised Department Mission cards) */}
+            {((task.status === 'Pending' && canCreate) || isDepartmentSupervisionCard) && (
               <div className="mt-2 flex items-center gap-2">
                 <div className="px-2.5 py-1 bg-blue-500/10 border border-blue-400/30 rounded-lg flex items-center gap-1.5">
                   <span className="text-blue-300 font-orbitron text-[10px] font-bold tracking-wider">ASSIGNED TO:</span>
@@ -852,11 +1004,14 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
             const isHead = ['Head', 'Vice Head'].includes(user?.role || '');
             const headDepartments = [user?.department, ...((user?.role === 'Head' || user?.role === 'Vice Head') && user?.department === 'HR' ? [] : user?.responsibleDepartments || [])];
             const isHeadOfDept = isHead && headDepartments.some(department => sameDepartment(department, task.department));
-            const isTeamLeader = !isHRLeadership(user) && isEffectiveHRTeamLeader(user);
 
-            const managesThisTask = isTeamLeader && effectiveTeamLeaderDepartments(user?.responsibleDepartments).some(department => sameDepartment(department, task.department));
-
-            const canEditDelete = !viewOnly && !isRestrictedLegacyHR(user) && (isHead ? isHeadOfDept : (canCreate && isCreator) || managesThisTask) && !isEditMode;
+            // Revision 03: HR Team Leaders and HR Coordinators are strictly observation-only on supervised Department Missions.
+            const canEditDelete =
+              !isExecutiveObserverViewOnly &&
+              !isHRSupervisor &&
+              !isRestrictedLegacyHR(user) &&
+              (isHead ? isHeadOfDept : Boolean(canCreate && isCreator)) &&
+              !isEditMode;
 
             if (!canEditDelete) return null;
 
@@ -1082,8 +1237,8 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
             </div>
           )}
 
-          {/* Submission Form */}
-          {!viewOnly && ['Pending', 'Rejected'].includes(task.status) && (task.assignedTo?.id === user.id || task.assignedTo?.id === user.id) && (
+          {/* Submission Form — strictly for authorized personal assignees (never Department Missions or executive observers) */}
+          {canPerformPersonalSubmission && ['Pending', 'Rejected'].includes(task.status) && (
             <>
               {!isOverdue ? (
                 <div className="space-y-3 pt-4 border-t border-white/10">
@@ -1144,8 +1299,8 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
             </>
           )}
 
-          {/* Unsubmit Button (for Assigned Member) */}
-          {!viewOnly && task.status === 'Submitted' && (task.assignedTo?.id === user.id || task.assignedTo?.id === user.id) && (
+          {/* Unsubmit Button (for Authorized Personal Assignee) */}
+          {canPerformPersonalSubmission && task.status === 'Submitted' && (
             <div className="space-y-3 pt-4 border-t border-white/10">
               <Label className="font-orbitron text-[#FFBF10] text-xs tracking-[0.14em]">MISSION TRANSMITTED</Label>
               <div className="p-3 bg-[#FFBF10]/10 border border-[#FFBF10]/30 rounded-xl">
@@ -1330,7 +1485,7 @@ const TaskItem = memo(function TaskItem({ task, canCreate, isHeadView, isStrictM
             </div>
           )}
 
-          {isStrictMember && task.status === 'Completed' && (
+          {!isDepartmentSupervisionCard && isStrictMember && isPersonalAssignee && task.status === 'Completed' && (
             <div className="p-3.5 bg-emerald-500/15 border border-emerald-400/50 text-center rounded-xl">
               <span className="text-emerald-300 font-orbitron text-xs font-bold flex items-center justify-center gap-2">
                 <CheckCircle2 className="w-4 h-4" /> MISSION COMPLETED

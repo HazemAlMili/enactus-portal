@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useState, ReactNode } from 'react';
 import { AlertTriangle, CheckCircle, Info, XCircle, X } from 'lucide-react';
 import { Button } from './button';
 
@@ -27,6 +27,7 @@ interface NotificationContextType {
   showNotification: (message: string, type: NotificationType, duration?: number) => void;
   showConfirm: (options: ConfirmOptions) => void;
   showAlert: (message: string, type?: NotificationType) => void;
+  clearNotifications: () => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -44,7 +45,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [confirmDialog, setConfirmDialog] = useState<ConfirmOptions | null>(null);
   const [alertDialog, setAlertDialog] = useState<{ message: string; type: NotificationType } | null>(null);
 
-  const showNotification = (message: string, type: NotificationType = 'info', duration = 5000) => {
+  const showNotification = useCallback((message: string, type: NotificationType = 'info', duration = 5000) => {
     const id = Math.random().toString(36).substr(2, 9);
     const notification: Notification = { id, type, message, duration };
     
@@ -55,7 +56,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         setNotifications(prev => prev.filter(n => n.id !== id));
       }, duration);
     }
-  };
+  }, []);
+
+  const clearNotifications = useCallback(() => {
+    setNotifications([]);
+  }, []);
 
   const showConfirm = (options: ConfirmOptions) => {
     setConfirmDialog(options);
@@ -106,7 +111,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <NotificationContext.Provider value={{ showNotification, showConfirm, showAlert }}>
+    <NotificationContext.Provider value={{ showNotification, showConfirm, showAlert, clearNotifications }}>
       {children}
 
       {/* Toast Notifications */}

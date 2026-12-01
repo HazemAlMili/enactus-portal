@@ -629,7 +629,8 @@ describe('Work Unit A (R6): Legacy HR Team Leader Classification, Normalization 
     const overlapResp = await as('r6-tl-coord-overlap').get('/api/tasks?view=responsible');
     expect(overlapResp.body.map((t: any) => t.id)).toEqual(['task-mkt']);
 
-    // Denied Mission mutations for R6: createTask, approve/reject/reopen, edit/delete HR or PM task (even if assigned_by === R6!)
+    // Denied Mission mutations for R6: createTask, approve/reject/reopen, AND all Department Mission edit/delete
+    // (Revision 03: HR Team Leaders are strictly observation-only on supervised Department Missions).
     const before = structuredClone(db.tables);
     expect((await as('r6-tl-it-mkt').post('/api/tasks', { title: 'Blocked R6', description: 'Should not create HR task', taskHours: 1 })).status).toBe(403);
     expect((await as('r6-tl-it-mkt').put('/api/tasks/task-it', { status: 'Completed' })).status).toBe(403);
@@ -639,13 +640,16 @@ describe('Work Unit A (R6): Legacy HR Team Leader Classification, Normalization 
     expect((await as('r6-tl-it-mkt').delete('/api/tasks/task-hr')).status).toBe(403);
     expect((await as('r6-tl-it-mkt').put('/api/tasks/task-pm/edit', { title: 'Tamper PM' })).status).toBe(403);
     expect((await as('r6-tl-it-mkt').delete('/api/tasks/task-pm')).status).toBe(403);
+    expect((await as('r6-tl-it-mkt').put('/api/tasks/task-mkt/edit', { title: 'Blocked MKT Edit' })).status).toBe(403);
+    expect((await as('r6-tl-it-mkt').delete('/api/tasks/task-mkt')).status).toBe(403);
+    expect((await as('r6-tl-it-mkt').put('/api/tasks/task-it/edit', { title: 'Blocked IT Edit', taskHours: 9 })).status).toBe(403);
+    expect((await as('r6-tl-it-mkt').delete('/api/tasks/task-it')).status).toBe(403);
     expect(db.writes).toEqual([]);
     expect(db.tables).toEqual(before);
 
-    // Allowed Mission operations for R6: edit/delete in assigned non-HR dept (IT/Marketing) & submit own personal task
-    expect((await as('r6-tl-it-mkt').put('/api/tasks/task-mkt/edit', { title: 'Updated MKT Mission' })).status).toBe(200);
+    // Allowed Mission operations for R6: submit and recall own legitimately assigned personal HR mission
     expect((await as('r6-tl-it-mkt').put('/api/tasks/task-r6-personal', { status: 'Submitted', submissionLink: ['https://example.com/r6'] })).status).toBe(200);
-    expect((await as('r6-tl-it-mkt').delete('/api/tasks/task-mkt')).status).toBe(200);
+    expect((await as('r6-tl-it-mkt').put('/api/tasks/task-r6-personal', { status: 'Pending' })).status).toBe(200);
   });
 });
 

@@ -10,7 +10,9 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { LayoutDashboard, Clock, CheckSquare, Trophy, Users, LogOut, Building, User, ShieldAlert } from 'lucide-react';
 // Import task notifications hook
-import { useTaskNotifications } from '@/hooks/useTaskNotifications';
+import { clearTaskNotificationStorage, useTaskNotifications } from '@/hooks/useTaskNotifications';
+import { isPersonalNotificationEligibleUser } from '@/lib/missionClassification';
+import { useNotification } from '@/components/ui/notification';
 // Import sound effects
 import { playClickSound, playSpaceLogoutSound, stopSpaceAmbient } from '@/lib/sounds';
 import { COSMIC_CLASSES } from '@/lib/cosmicTheme';
@@ -30,6 +32,7 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
 
   // Get task notifications for members
   const { pendingTasksCount, hasNewTasks } = useTaskNotifications();
+  const { clearNotifications } = useNotification();
 
   const retiredDirector = isRetiredDirector(user);
 
@@ -81,18 +84,18 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
     const supabase = createClient();
     await supabase.auth.signOut();
 
-    // Clear session storage
+    // Clear session storage and any active in-memory toast notifications before redirect
     sessionStorage.removeItem('token');
     sessionStorage.removeItem('user');
-    sessionStorage.removeItem('lastTaskCheck'); // Also clear task check timestamp
-    sessionStorage.removeItem('taskNotificationShown'); // Clear notification flag
+    clearTaskNotificationStorage();
+    clearNotifications();
     sessionStorage.removeItem('hasShownWelcome'); // Clear welcome flag for next login
     // Replace history entry (prevents back/forward navigation to dashboard)
     router.replace('/');
   };
 
-  // Check if user is a member (for showing task badge)
-  const isMember = user?.role === 'Member';
+  // Show personal mission badge only for accounts eligible for personal mission notifications
+  const canReceivePersonalMissionBadge = isPersonalNotificationEligibleUser(user);
 
   return (
     // Fixed width side navigation container - responsive based on screen size
@@ -178,8 +181,8 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
       <nav className="flex-1 p-4 overflow-y-auto space-y-1.5 cosmic-scrollbar">
         {links.map((link) => {
           const Icon = link.icon;
-          const showNotification = link.showBadge && isMember && pendingTasksCount > 0;
-          const isNew = link.showBadge && isMember && hasNewTasks;
+          const showNotification = link.showBadge && canReceivePersonalMissionBadge && pendingTasksCount > 0;
+          const isNew = link.showBadge && canReceivePersonalMissionBadge && hasNewTasks;
           const isActive = pathname === link.href;
 
           return (

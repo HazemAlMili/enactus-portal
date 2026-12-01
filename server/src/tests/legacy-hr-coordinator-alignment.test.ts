@@ -452,13 +452,19 @@ describe('FR-06: Confirmed Legacy Coordinator Parity Across Users, Warnings, His
     }
   });
 
-  test.each(legacyItCoordinators)('%s: Missions are strictly view-only (403 on create/update/reopen/edit/delete) and GET /api/tasks shows IT only', async (_label, actorId) => {
+  test.each(legacyItCoordinators)('%s: Supervised Department Missions are strictly view-only (403 on create/update/reopen/edit/delete); personal HR missions can be submitted and recalled', async (_label, actorId) => {
     const { as, db } = setupWorld();
     const before = structuredClone(db.tables);
 
-    const list = await as(actorId).get('/api/tasks');
-    expect(list.status).toBe(200);
-    expect(list.body.map((t: any) => t.id)).toEqual(['task-it']);
+    // Default /api/tasks returns legitimate HR personal assignments only (never IT department missions assigned to other members)
+    const personalList = await as(actorId).get('/api/tasks');
+    expect(personalList.status).toBe(200);
+    expect(personalList.body).toEqual([]);
+
+    // Supervised department view (?view=responsible) returns strictly IT department missions
+    const responsibleList = await as(actorId).get('/api/tasks?view=responsible');
+    expect(responsibleList.status).toBe(200);
+    expect(responsibleList.body.map((t: any) => t.id)).toEqual(['task-it']);
 
     expect((await as(actorId).post('/api/tasks', { title: 'Blocked', description: 'Blocked coordinator mission', taskHours: 1 })).status).toBe(403);
     expect((await as(actorId).put('/api/tasks/task-it', { status: 'Pending' })).status).toBe(403);
@@ -467,6 +473,24 @@ describe('FR-06: Confirmed Legacy Coordinator Parity Across Users, Warnings, His
     expect((await as(actorId).delete('/api/tasks/task-it')).status).toBe(403);
     expect(db.writes).toEqual([]);
     expect(db.tables).toEqual(before);
+
+    // Legitimate HR personal mission assigned to this Coordinator can be viewed, submitted, and recalled
+    db.tables.tasks.push({
+      id: `task-hr-${actorId}`,
+      title: 'HR Coord Personal Mission',
+      description: 'Direct HR assignment for legacy coordinator.',
+      department: 'HR',
+      status: 'Pending',
+      assigned_to: actorId,
+      assigned_by: 'hr-head',
+      task_hours: 1,
+      is_test: false,
+    });
+    const ownList = await as(actorId).get('/api/tasks');
+    expect(ownList.status).toBe(200);
+    expect(ownList.body.map((t: any) => t.id)).toEqual([`task-hr-${actorId}`]);
+    expect((await as(actorId).put(`/api/tasks/task-hr-${actorId}`, { status: 'Submitted', submissionLink: ['https://example.com/co-work'] })).status).toBe(200);
+    expect((await as(actorId).put(`/api/tasks/task-hr-${actorId}`, { status: 'Pending' })).status).toBe(200);
   });
 
   test('R5a and R5c GET /api/users are scoped strictly to IT + self (never org-wide); malformed R5a fails closed to self', async () => {

@@ -119,7 +119,8 @@ export const getUsers = async (req: Request, res: Response) => {
 
     // Squad lists members; other consumers retain their existing profile lists.
     // Apply this in addition to the authenticated department/test scope below.
-    if (req.query?.view === 'squad') {
+    const isSquadView = req.query?.view === 'squad';
+    if (isSquadView) {
       query = query.eq('role', 'Member').eq('is_highboard', false);
     }
 
@@ -154,12 +155,20 @@ export const getUsers = async (req: Request, res: Response) => {
         const hasCoordTitle = typeof currentUser.title === 'string' && currentUser.title.trim().startsWith('HR Coordinator');
         if (!hasCoordTitle && coordDept && extractLegacyHREmailDepartment(currentUser.email)) {
           // Preserve exact legacy hr-<dept>@ email-prefix roster scope (compat with department-compatibility & squad-roster)
-          query = query.in('department', departmentReadScope([coordDept]));
+          query = isSquadView
+            ? query.in('department', departmentReadScope([coordDept])).neq('id', currentUser.id)
+            : query.in('department', departmentReadScope([coordDept]));
         } else if (coordDept) {
-          query = query.or(`department.in.(${departmentReadScope([coordDept]).map(d => JSON.stringify(d)).join(',')}),id.eq.${currentUser.id}`);
+          // Crew Teams (?view=squad) shows supervised department members only (never the HR Coordinator themselves);
+          // default /api/users retains self for Hours/Departments consumers.
+          query = isSquadView
+            ? query.in('department', departmentReadScope([coordDept])).neq('id', currentUser.id)
+            : query.or(`department.in.(${departmentReadScope([coordDept]).map(d => JSON.stringify(d)).join(',')}),id.eq.${currentUser.id}`);
         } else {
-          // Malformed Coordinator title fails closed to self only
-          query = query.eq('id', currentUser.id);
+          // Malformed Coordinator title fails closed (empty on squad view, self-only on default list)
+          query = isSquadView
+            ? query.eq('id', '00000000-0000-0000-0000-000000000000')
+            : query.eq('id', currentUser.id);
         }
       } else {
         // R7: RESTRICTED_LEGACY_HR — self-only profile visibility (no organization-wide roster exposure)
@@ -168,9 +177,15 @@ export const getUsers = async (req: Request, res: Response) => {
     } else if (role === 'Member' && dept === 'HR' && currentUser?.title?.trim().startsWith('HR Coordinator')) {
       const coordDept = resolveCoordinatorDepartment(currentUser);
       if (coordDept) {
-        query = query.or(`department.in.(${departmentReadScope([coordDept]).map(d => JSON.stringify(d)).join(',')}),id.eq.${currentUser.id}`);
+        // Crew Teams (?view=squad) shows supervised department members only (never the HR Coordinator themselves);
+        // default /api/users retains self for Hours/Departments consumers.
+        query = isSquadView
+          ? query.in('department', departmentReadScope([coordDept])).neq('id', currentUser.id)
+          : query.or(`department.in.(${departmentReadScope([coordDept]).map(d => JSON.stringify(d)).join(',')}),id.eq.${currentUser.id}`);
       } else {
-        query = query.eq('id', currentUser.id);
+        query = isSquadView
+          ? query.eq('id', '00000000-0000-0000-0000-000000000000')
+          : query.eq('id', currentUser.id);
       }
     } else if (role === 'Member') {
       // Regular member — only see themselves

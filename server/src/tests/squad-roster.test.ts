@@ -74,6 +74,23 @@ describe('Owner-confirmed member-only Squad scope', () => {
     expect(ids(await list(actor))).toEqual(expected);
   });
 
+  test('HR Coordinator (canonical & legacy) sees supervised department members ONLY in ?view=squad (never themselves) while keeping self in default /api/users', async () => {
+    const db = setup();
+    const coord = member('coord-it', 'HR', { title: 'HR Coordinator - IT' });
+    const legacyCoord = profile('legacy-coord-it', { name: 'legacy-coord-it', role: 'HR', department: 'IT', position: 'Member', title: 'HR Coordinator - IT', is_highboard: false });
+    db.tables.profiles.push(coord, legacyCoord);
+
+    // Crew Teams (?view=squad): supervised IT members only (never self)
+    expect(ids(await list(coord, { view: 'squad' }))).toEqual(['it-member', 'it-ui']);
+    expect(ids(await list(legacyCoord, { view: 'squad' }))).toEqual(['it-member', 'it-ui']);
+
+    // Default /api/users (Hours/Departments): preserves self + supervised dept
+    expect(ids(await list(coord, {}))).toContain('coord-it');
+    expect(ids(await list(coord, {}))).toContain('it-member');
+    expect(ids(await list(legacyCoord, {}))).toContain('legacy-coord-it');
+    expect(ids(await list(legacyCoord, {}))).toContain('it-member');
+  });
+
   test('test partition remains independent and cannot request real members', async () => {
     setup();
     const result = await list(profile('caller', { role: 'Vice President', is_test: true }), { view: 'squad', is_test: 'false' });

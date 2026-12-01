@@ -116,8 +116,19 @@ export default function DepartmentsPage() {
   const headDepartments = isHead ? [...new Set([user?.department, ...(isHRHead ? [] : user?.responsibleDepartments || [])])] : [];
   const resolvedCoordDept = isHRCoordinator ? resolveCoordinatorDepartment(user) : null;
   const coordinatorDepartments = isHRCoordinator ? (resolvedCoordDept ? [resolvedCoordDept] : user?.responsibleDepartments || []) : [];
-  const missionViewOnly = ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') || isHRCoordinator || isRestrictedHR;
-  const canManage = !!user && !missionViewOnly && ((user.role !== 'Member' && user.role !== 'guest' && user.role !== 'HR') || (isTeamLeader && tlEffectiveDepartments.length > 0));
+  // Revision 03: HR Team Leaders and HR Coordinators have observation-only access to supervised Department Missions.
+  // Non-Mission permissions (member history, hours, warnings, recruitment) remain unchanged.
+  const missionViewOnly =
+    ['General President', 'Vice President', 'super_admin'].includes(user?.role || '') ||
+    isTeamLeader ||
+    isHRCoordinator ||
+    isRestrictedHR;
+  const canManage =
+    !!user &&
+    !missionViewOnly &&
+    user.role !== 'Member' &&
+    user.role !== 'guest' &&
+    user.role !== 'HR';
   const isLocked = isRestrictedHR || (!isHRHead && isHead && headDepartments.length === 1) || (isHRCoordinator && coordinatorDepartments.length <= 1);
   
   // Expanded Access: HR leadership, Team Leaders, Coordinators, Heads, Vices, Board, and Super Admin observer (never R7 or retired Directors)
@@ -415,7 +426,7 @@ export default function DepartmentsPage() {
           {/* Team Filter (Sub-teams) */}
           {selectedDept !== 'All' && SUB_TEAMS[selectedDept] && (
             <div className="w-full sm:w-48 shrink-0">
-              {user && ['Head', 'Vice Head'].includes(user.role) && canonicalDepartment(user.department) === 'IT' && selectedDept === 'IT' && SUB_TEAMS.IT.length === 1 ? (
+              {selectedDept === 'IT' && SUB_TEAMS.IT.length === 1 ? (
                 <div
                   data-testid="it-single-team-indicator"
                   aria-label="Active team: Frontend"

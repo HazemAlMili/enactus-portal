@@ -19,9 +19,14 @@ import { randomUUID } from 'crypto';
 import { parseHRInputToMinutes } from '../lib/timeUtils';
 
 // Mission-specific rules; HR personnel/recruitment permissions are separate.
-// FIX-09: Current and confirmed legacy HR Coordinators share identical view-only Mission policy.
+// Revision 03 (ENACTUS-PORTAL-FIX-2026-12-01-01):
+// - Executive observers (GP/VP) remain strictly view-only on all Missions.
+// - HR Team Leaders and HR Coordinators participate as Members on their own legitimately assigned HR missions
+//   (submit & recall), while remaining strictly observation-only on supervised non-HR Department Missions.
 const isMissionCoordinator = (user: any) => isEffectiveHRCoordinatorActor(user);
-const isMissionViewOnly = (user: any) => ['General President', 'Vice President'].includes(user.role) || isMissionCoordinator(user);
+const isMissionTeamLeader = (user: any) => isEffectiveHRTeamLeaderActor(user);
+const isMissionExecutiveViewOnly = (user: any) => ['General President', 'Vice President'].includes(user.role);
+const isHRMissionSupervisor = (user: any) => isMissionCoordinator(user) || isMissionTeamLeader(user);
 const isMissionHead = (user: any) => ['Head', 'Vice Head'].includes(user.role);
 const isHRLeadership = (user: any) => (user.role === 'Head' || user.role === 'Vice Head') && user.department === 'HR';
 const missionHeadDepartments = (user: any): string[] => [...new Set<string>([
@@ -58,11 +63,11 @@ export const createTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Director role functionality has been retired.' });
     }
 
-    if (isMissionViewOnly(currentUser)) {
+    if (isMissionExecutiveViewOnly(currentUser) || isMissionCoordinator(currentUser)) {
       return res.status(403).json({ message: 'Your Mission access is view-only.' });
     }
 
-    if (isEffectiveHRTeamLeaderActor(currentUser)) {
+    if (isMissionTeamLeader(currentUser)) {
       return res.status(403).json({ message: 'Team Leaders are not authorized to create Missions.' });
     }
 
@@ -79,16 +84,21 @@ export const createTask = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'User must belong to a department to create tasks.' });
     }
 
-    // Find members to assign to
+    // Find eligible members to assign to while preserving legacy HR Coordinator identity compatibility
+    // and handling nullable profiles.position cleanly without changing the API contract.
+    const callerDeptCanonical = canonicalDepartment(currentUser.department);
+    const callerDeptScope = departmentReadScope([currentUser.department]);
+
     let membersQuery = supabase
       .from('profiles')
-      .select('id')
+      .select('id, role, department, email, title, position, responsible_departments, team')
       .in('role', ['Member', 'HR'])
-      .in('department', departmentReadScope([currentUser.department]))
       .neq('id', currentUser.id);
 
+    if (callerDeptCanonical !== 'HR') {
+      membersQuery = membersQuery.in('department', callerDeptScope);
+    }
     if (team) membersQuery = membersQuery.eq('team', team);
-    if (targetPosition && targetPosition !== 'Both') membersQuery = membersQuery.eq('position', targetPosition);
 
     if (currentUser.is_test) {
       membersQuery = membersQuery.eq('is_test', true);
@@ -96,8 +106,35 @@ export const createTask = async (req: Request, res: Response) => {
       membersQuery = membersQuery.neq('is_test', true);
     }
 
-    const { data: members, error: membersError } = await membersQuery;
+    const { data: rawMembers, error: membersError } = await membersQuery;
     if (membersError) throw membersError;
+
+    const seenRecipientIds = new Set<string>();
+    const members = (rawMembers || []).filter((candidate: any) => {
+      if (!candidate?.id || candidate.id === currentUser.id || seenRecipientIds.has(candidate.id)) {
+        return false;
+      }
+
+      if (callerDeptCanonical === 'HR') {
+        const inHRDept = Boolean(candidate.department) && callerDeptScope.includes(candidate.department);
+        const isLegacyHRCoord = candidate.role === 'HR' && isEffectiveHRCoordinatorActor(candidate);
+        if (!inHRDept && !isLegacyHRCoord) return false;
+      } else {
+        // Non-HR department missions must never be assigned to HR Coordinators or HR Team Leaders
+        // whose legacy profile row carries a non-HR department.
+        if (isEffectiveHRCoordinatorActor(candidate) || isEffectiveHRTeamLeaderActor(candidate)) {
+          return false;
+        }
+      }
+
+      if (targetPosition && targetPosition !== 'Both') {
+        const effectivePosition = candidate.position || 'Member';
+        if (effectivePosition !== targetPosition) return false;
+      }
+
+      seenRecipientIds.add(candidate.id);
+      return true;
+    });
 
     if (!members || members.length === 0) {
       const teamMsg = team ? ` in team "${team}"` : '';
@@ -163,27 +200,39 @@ export const getTasks = async (req: Request, res: Response) => {
     const viewMode = req.query.view;
 
     const isHRMember = currentUser.department === 'HR' && currentUser.role === 'Member';
-    const tlTaskDepartments = isEffectiveHRTeamLeaderActor(currentUser)
+    const isEffectiveTL = isEffectiveHRTeamLeaderActor(currentUser);
+    const tlTaskDepartments = isEffectiveTL
       ? effectiveTeamLeaderDepartments(currentUser.responsible_departments)
       : [];
-    const isHRTeamLeader = tlTaskDepartments.length > 0;
+    // Preserve documented Mission-read title precedence (ROLE_PERMISSION_MATRIX.md):
+    // confirmed Coordinators evaluate before canonical TL fallback (while R6 legacy TL is excluded by isLegacyHRCoordinatorActor).
     const isHRCoordinator = isMissionCoordinator(currentUser);
 
     if (userRole === 'super_admin' || isHRLeadership(currentUser)) {
       // Super Admin and HR Head/Vice Head observe all department Missions (assignee email minimized outside HR)
     } else if (isHRCoordinator) {
-      const coordDept = resolveCoordinatorDepartment(currentUser);
-      const departments = coordDept ? [coordDept] : effectiveTeamLeaderDepartments(currentUser.responsible_departments);
-      query = departments.length > 0
-        ? query.in('department', departmentReadScope(departments))
-        : query.eq('id', '00000000-0000-0000-0000-000000000000');
-    } else if (isHRTeamLeader) {
       if (viewMode === 'responsible') {
-        // MISSIONS tab: show tasks from valid non-HR responsible depts only
-        query = query.in('department', departmentReadScope(tlTaskDepartments));
+        // Supervised Department Missions: title precedence -> email token -> valid non-HR responsibility fallback.
+        const coordDept = resolveCoordinatorDepartment(currentUser);
+        const departments = coordDept ? [coordDept] : effectiveTeamLeaderDepartments(currentUser.responsible_departments);
+        query = departments.length > 0
+          ? query.in('department', departmentReadScope(departments))
+          : query.eq('id', '00000000-0000-0000-0000-000000000000');
       } else {
-        // Main tasks page: ONLY their personal assigned tasks
-        query = query.eq('assigned_to', userId);
+        // Personal Missions (default): strictly legitimate HR missions personally assigned to this Coordinator,
+        // independent of supervised department scope and excluding invalid non-HR departmental assignments.
+        query = query.eq('assigned_to', userId).in('department', departmentReadScope(['HR']));
+      }
+    } else if (isEffectiveTL) {
+      if (viewMode === 'responsible') {
+        // Supervised Department Missions: valid non-HR responsible depts only; empty scope fails closed.
+        query = tlTaskDepartments.length > 0
+          ? query.in('department', departmentReadScope(tlTaskDepartments))
+          : query.eq('id', '00000000-0000-0000-0000-000000000000');
+      } else {
+        // Personal Missions (default): strictly legitimate HR missions personally assigned to this Team Leader,
+        // independent of supervisory department assignments and excluding invalid non-HR departmental assignments.
+        query = query.eq('assigned_to', userId).in('department', departmentReadScope(['HR']));
       }
     } else if (isHRMember && viewMode === 'responsible' && currentUser.title?.split(' - ')[1]) {
       // Preserve the pre-existing read path for non-coordinator HR Members.
@@ -278,7 +327,7 @@ export const updateTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
 
-    if (isMissionViewOnly(currentUser)) {
+    if (isMissionExecutiveViewOnly(currentUser)) {
       return res.status(403).json({ message: 'Your Mission access is view-only.' });
     }
 
@@ -293,6 +342,31 @@ export const updateTask = async (req: Request, res: Response) => {
     }
 
     const newStatus = validationResult.data.status;
+
+    // Personal Assignment Security Boundary (Revision 03):
+    // HR Team Leaders and HR Coordinators may only submit or recall their own legitimately assigned HR missions.
+    // Non-HR missions, cross-user missions, administrative statuses, and invalid status transitions are denied.
+    if (isHRMissionSupervisor(currentUser)) {
+      const currentStatus = task.status || 'Pending';
+      const isOwnLegitimateHRMission =
+        task.assigned_to === currentUser.id && canonicalDepartment(task.department) === 'HR';
+      const isPersonalSubmission =
+        (newStatus === 'Submitted' && ['Pending', 'Rejected', 'Submitted'].includes(currentStatus)) ||
+        (newStatus === undefined &&
+          validationResult.data.submissionLink !== undefined &&
+          ['Pending', 'Rejected', 'Submitted'].includes(currentStatus));
+      const isPersonalRecall =
+        newStatus === 'Pending' &&
+        currentStatus === 'Submitted' &&
+        validationResult.data.submissionLink === undefined;
+
+      if (!isOwnLegitimateHRMission || (!isPersonalSubmission && !isPersonalRecall)) {
+        return res.status(403).json({
+          message: 'HR Team Leaders and Coordinators can only submit or recall their own assigned HR missions.',
+        });
+      }
+    }
+
     // Review is independent from creation, observation and legacy Reopen.
     if (['Completed', 'Rejected'].includes(newStatus || '') && currentUser.role !== 'super_admin' &&
       (!isMissionHead(currentUser) || !missionReviewDepartments(currentUser).includes(canonicalDepartment(task.department)))) {
@@ -301,7 +375,7 @@ export const updateTask = async (req: Request, res: Response) => {
     const personalWithdrawal = newStatus === 'Pending' && task.status === 'Submitted' && task.assigned_to === currentUser.id;
     const administrativeStatus = newStatus !== undefined && newStatus !== 'Submitted' && !personalWithdrawal;
     if (administrativeStatus && (currentUser.role === 'Member' ||
-      isEffectiveHRTeamLeaderActor(currentUser) ||
+      isHRMissionSupervisor(currentUser) ||
       isRestrictedLegacyHRActor(currentUser) ||
       (isMissionHead(currentUser) && !missionHeadDepartments(currentUser).includes(canonicalDepartment(task.department))))) {
       return res.status(403).json({ message: 'You are not authorized to review this task.' });
@@ -368,16 +442,16 @@ export const editTask = async (req: Request, res: Response) => {
     }
 
     // ─── 2. Authorization ───
+    // HR Team Leaders and HR Coordinators have observation-only access to supervised Department Missions
+    // and cannot edit any Mission or modify Mission rewards.
     const isSuperAdmin = currentUser.role === 'super_admin';
-    const isTLActor = isEffectiveHRTeamLeaderActor(currentUser);
-    const tlEditDepartments = isTLActor
-      ? effectiveTeamLeaderDepartments(currentUser.responsible_departments)
-      : [];
     const isHead = isMissionHead(currentUser);
-    const canEdit = (target: any) => !isMissionViewOnly(currentUser) && !isRestrictedLegacyHRActor(currentUser) && (isHead
-      ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
-      : isTLActor
-        ? tlEditDepartments.map(canonicalDepartment).includes(canonicalDepartment(target.department))
+    const canEdit = (target: any) =>
+      !isMissionExecutiveViewOnly(currentUser) &&
+      !isHRMissionSupervisor(currentUser) &&
+      !isRestrictedLegacyHRActor(currentUser) &&
+      (isHead
+        ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
         : (target.assigned_by === currentUser.id || isSuperAdmin));
 
     if (!canEdit(task)) {
@@ -463,16 +537,15 @@ export const deleteTask = async (req: Request, res: Response) => {
       return res.status(403).json({ message: 'Security Breach: Isolation mismatch.' });
     }
 
-    // Preserve creator/HR Team Leader management, excluding view-only profiles and legacy HR assignments.
-    const isTLActor = isEffectiveHRTeamLeaderActor(currentUser);
-    const tlDeleteDepartments = isTLActor
-      ? effectiveTeamLeaderDepartments(currentUser.responsible_departments)
-      : [];
+    // Preserve Head/Vice Head and authorized creator management; exclude executive observers,
+    // HR Team Leaders & HR Coordinators (observation-only on Department Missions), and restricted legacy HR.
     const isHead = isMissionHead(currentUser);
-    const canDelete = (target: any) => !isMissionViewOnly(currentUser) && !isRestrictedLegacyHRActor(currentUser) && (isHead
-      ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
-      : isTLActor
-        ? tlDeleteDepartments.map(canonicalDepartment).includes(canonicalDepartment(target.department))
+    const canDelete = (target: any) =>
+      !isMissionExecutiveViewOnly(currentUser) &&
+      !isHRMissionSupervisor(currentUser) &&
+      !isRestrictedLegacyHRActor(currentUser) &&
+      (isHead
+        ? missionHeadDepartments(currentUser).includes(canonicalDepartment(target.department))
         : target.assigned_by === currentUser.id);
 
     if (!canDelete(task)) {

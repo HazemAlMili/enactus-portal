@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import api from "@/lib/api";
 import { useNotification } from "@/components/ui/notification";
 import { useTaskNotifications } from "@/hooks/useTaskNotifications";
+import { isPersonalNotificationEligibleUser } from "@/lib/missionClassification";
 import { formatMinutesToPseudoDecimal } from "@/lib/timeUtils";
 import { hrDesignation } from "@/lib/hrIdentity";
 import { canonicalDepartment } from "@/lib/departments";
@@ -22,6 +23,7 @@ interface Warning {
 }
 
 interface User {
+  id?: string;
   name: string;
   email: string;
   department?: string;
@@ -78,13 +80,11 @@ export default function Dashboard() {
     };
   }, [router]);
 
-  // Show new task notification for members
+  // Show new personal mission notification for eligible personal assignees only (scoped per account)
   useEffect(() => {
-    if (user && user.role === "Member") {
-      // Check if we should show notification (only once per session)
-      const hasShownNotification = sessionStorage.getItem(
-        "taskNotificationShown",
-      );
+    if (user?.id && isPersonalNotificationEligibleUser(user)) {
+      const shownKey = `taskNotificationShown:${user.id}`;
+      const hasShownNotification = sessionStorage.getItem(shownKey);
 
       if (!hasShownNotification && newTasksCount > 0) {
         showNotification(
@@ -92,14 +92,14 @@ export default function Dashboard() {
           "info",
           8000,
         );
-        sessionStorage.setItem("taskNotificationShown", "true");
+        sessionStorage.setItem(shownKey, "true");
       } else if (!hasShownNotification && pendingTasksCount > 0) {
         showNotification(
           `📋 You have ${pendingTasksCount} pending mission${pendingTasksCount > 1 ? "s" : ""} to complete.`,
           "warning",
           6000,
         );
-        sessionStorage.setItem("taskNotificationShown", "true");
+        sessionStorage.setItem(shownKey, "true");
       }
     }
   }, [user, newTasksCount, pendingTasksCount, showNotification]);

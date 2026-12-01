@@ -172,13 +172,18 @@ export default function UsersPage() {
     return users
       .filter(u => {
         if (u.role !== 'Member' || u.isHighboard === true) return false;
+        // HR Coordinators manage their supervised department's members only (never themselves or HR rows in Crew Teams)
+        if (isHRCoordinator) {
+          if (u.id === currentUser?.id) return false;
+          if (!coordAssignedDept || !sameDepartment(u.department, coordAssignedDept)) return false;
+        }
         const matchName = u.name.toLowerCase().includes(nameFilter.toLowerCase());
         const matchDept = deptFilter === 'ALL' || sameDepartment(u.department, deptFilter);
         const matchTeam = teamFilter === 'ALL' || u.team === teamFilter;
         return matchName && matchDept && matchTeam;
       })
       .sort((a, b) => (b.hoursApproved || 0) - (a.hoursApproved || 0));
-  }, [users, nameFilter, deptFilter, teamFilter]);
+  }, [users, nameFilter, deptFilter, teamFilter, isHRCoordinator, currentUser?.id, coordAssignedDept]);
 
   const issueWarning = async () => {
       if (!warningTarget) return;
@@ -243,10 +248,12 @@ export default function UsersPage() {
 
     try {
       // POST to /users with form data
+      // IT currently has a single team ('Frontend'); auto-assign it without requiring a redundant selector.
+      const effectiveTeam = formData.department === 'IT' ? 'Frontend' : formData.team;
       const fullEmail = `${formData.email.trim().toLowerCase()}@enactus.com`;
       const payload = {
         name: formData.name, email: fullEmail, password: formData.password,
-        role: formData.role, department: formData.department, team: formData.team,
+        role: formData.role, department: formData.department, team: effectiveTeam,
         position: formData.position, title: formData.title,
         responsibleDepartments: formData.responsibleDepartments,
       };
@@ -262,11 +269,11 @@ export default function UsersPage() {
       }
       
       // LOGIC: Auto-assign Title based on Team (for IT, etc.)
-      if (formData.team === 'Frontend') payload.title = 'Frontend Developer';
-      if (formData.team === 'Graphics') payload.title = 'Graphic Designer';
-      if (formData.team === 'Photography') payload.title = 'Photographer';
-      if (formData.team === 'Script Writing') payload.title = 'Script Writer';
-      if (formData.team === 'Presentation' && formData.department === 'Presentation') payload.title = 'Presenter';
+      if (effectiveTeam === 'Frontend') payload.title = 'Frontend Developer';
+      if (effectiveTeam === 'Graphics') payload.title = 'Graphic Designer';
+      if (effectiveTeam === 'Photography') payload.title = 'Photographer';
+      if (effectiveTeam === 'Script Writing') payload.title = 'Script Writer';
+      if (effectiveTeam === 'Presentation' && formData.department === 'Presentation') payload.title = 'Presenter';
 
       // Board/Head/Vice provisioning is external; HR Head/Vice appoint Member specialties.
       // Validate Team Leaders have at least one valid non-HR responsible department
@@ -524,7 +531,7 @@ export default function UsersPage() {
                         </div>
                       )}
 
-                      {(formData.department === 'IT' || formData.department === 'Multi-Media' || formData.department === 'Presentation') && (
+                      {(formData.department === 'Multi-Media' || formData.department === 'Presentation') && (
                         <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
                           <Label className="font-orbitron text-xs text-[#FFBF10] uppercase tracking-wider">TEAM </Label>
                           <Select 
@@ -538,9 +545,6 @@ export default function UsersPage() {
                               <SelectValue placeholder="No Team" />
                             </SelectTrigger>
                             <SelectContent className="rounded-xl bg-[#0B132B]/95 backdrop-blur-xl border border-[#FFBF10]/30 text-white font-orbitron text-xs shadow-2xl">
-                              {formData.department === 'IT' && (
-                                <SelectItem value="Frontend" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Frontend</SelectItem>
-                              )}
                               {formData.department === 'Multi-Media' && (
                                 <>
                                   <SelectItem value="Graphics" className="focus:bg-[#FFBF10]/15 cursor-pointer py-2">Graphics</SelectItem>
@@ -708,14 +712,8 @@ export default function UsersPage() {
           }
 
           if (activeDept && SUB_TEAMS[activeDept]) {
-            const isITLeadershipSingleTeam = Boolean(
-              currentUser &&
-              ['Head', 'Vice Head'].includes(currentUser.role) &&
-              canonicalDepartment(currentUser.department) === 'IT' &&
-              activeDept === 'IT' &&
-              SUB_TEAMS.IT.length === 1
-            );
-            if (isITLeadershipSingleTeam) {
+            const isITSingleTeam = activeDept === 'IT' && SUB_TEAMS.IT.length === 1;
+            if (isITSingleTeam) {
               return (
                 <div
                   data-testid="it-single-team-indicator"
