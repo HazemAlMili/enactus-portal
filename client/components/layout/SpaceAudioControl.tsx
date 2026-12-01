@@ -39,6 +39,16 @@ export default function SpaceAudioControl() {
   const containerRef = useRef<HTMLDivElement>(null);
   const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Clear pending collapse timer on unmount
+  useEffect(() => {
+    return () => {
+      if (leaveTimerRef.current) {
+        clearTimeout(leaveTimerRef.current);
+        leaveTimerRef.current = null;
+      }
+    };
+  }, []);
+
   // Handle outside click or tap to collapse expanded slider
   useEffect(() => {
     if (!isExpanded) return;
@@ -83,7 +93,11 @@ export default function SpaceAudioControl() {
   };
 
   const handleMouseLeave = () => {
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+    }
     leaveTimerRef.current = setTimeout(() => {
+      leaveTimerRef.current = null;
       setIsExpanded(false);
     }, 450);
   };

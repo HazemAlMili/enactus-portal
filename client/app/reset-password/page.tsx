@@ -16,7 +16,7 @@ import {
   playClickSound,
   playErrorSound,
   playSpaceLoginSound,
-  startSpaceAmbient,
+  ensureSpaceAmbient,
   stopSpaceAmbient,
 } from "@/lib/sounds";
 
@@ -96,39 +96,11 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const router = useRouter();
 
-  // Initialize cosmic ambient theme on first gesture; stop cleanly on unmount
+  // Initialize cosmic ambient theme immediately when allowed or on first gesture; stop cleanly on unmount
   useEffect(() => {
-    let active = true;
-    const events: Array<keyof WindowEventMap> = [
-      "pointerdown",
-      "click",
-      "keydown",
-      "touchstart",
-      "focusin",
-    ];
-
-    const removeListeners = () => {
-      events.forEach((evt) =>
-        window.removeEventListener(evt, handleFirstGesture)
-      );
-    };
-
-    const handleFirstGesture = () => {
-      if (!active) return;
-      void startSpaceAmbient().then((running) => {
-        if (running) {
-          removeListeners();
-        }
-      });
-    };
-
-    events.forEach((evt) =>
-      window.addEventListener(evt, handleFirstGesture, { passive: true })
-    );
-
+    const dispose = ensureSpaceAmbient("login");
     return () => {
-      active = false;
-      removeListeners();
+      dispose();
       stopSpaceAmbient();
     };
   }, []);

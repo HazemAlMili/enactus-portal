@@ -9,9 +9,10 @@ const welcomeShown = () => sessionStorage.getItem("hasShownWelcome") !== null;
 
 interface WelcomeScreenProps {
   onComplete?: () => void;
+  useSharedBackground?: boolean;
 }
 
-const WelcomeScreen = ({ onComplete }: WelcomeScreenProps) => {
+const WelcomeScreen = ({ onComplete, useSharedBackground = false }: WelcomeScreenProps) => {
   const [isVisible, setIsVisible] = useState(true);
   const hasShownWelcome = useSyncExternalStore(
     subscribe,
@@ -53,10 +54,14 @@ const WelcomeScreen = ({ onComplete }: WelcomeScreenProps) => {
             y: -100,
             transition: { duration: 0.8, ease: "easeInOut" },
           }}
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-b from-[#02040A] via-[#070E24] to-[#0F1E4A] overflow-hidden px-4"
+          className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden px-4 ${
+            useSharedBackground
+              ? "bg-transparent"
+              : "bg-gradient-to-b from-[#02040A] via-[#070E24] to-[#0F1E4A]"
+          }`}
         >
-          {/* Planet-Free Cosmic Starfield Backdrop */}
-          <SpaceBackground />
+          {/* Reuse parent Cosmic Starfield when already mounted to avoid duplicate WebGL contexts */}
+          {!useSharedBackground && <SpaceBackground />}
 
           {/* Subtle Golden & Deep-Navy Cosmic Radial Aura */}
           <div className="absolute inset-0 z-0 pointer-events-none">

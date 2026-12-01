@@ -11,14 +11,23 @@ import * as THREE from "three";
  *   WebGL fallback, and full WebGL resource disposal on unmount.
  */
 
+let cachedWebGLSupport: boolean | null = null;
+
 function checkWebGLSupport(): boolean {
   if (typeof window === "undefined") return true;
+  if (cachedWebGLSupport !== null) return cachedWebGLSupport;
   try {
     const testCanvas = document.createElement("canvas");
-    return Boolean(
-      testCanvas.getContext("webgl2") || testCanvas.getContext("webgl")
-    );
+    const gl =
+      testCanvas.getContext("webgl2") || testCanvas.getContext("webgl");
+    cachedWebGLSupport = Boolean(gl);
+    if (gl) {
+      // Immediately release the probe context so it never counts against WebGL context limits
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+    return cachedWebGLSupport;
   } catch {
+    cachedWebGLSupport = false;
     return false;
   }
 }
@@ -62,8 +71,9 @@ export default function SpaceBackground() {
     const container = containerRef.current;
     if (!container || !webglSupported) return;
 
-    let animationFrameId: number;
-    let isPaused = false;
+    let animationFrameId: number | null = null;
+    let isDisposed = false;
+    let isPaused = typeof document !== "undefined" ? document.hidden : false;
 
     const prefersReducedMotion =
       typeof window !== "undefined" &&
@@ -146,12 +156,20 @@ export default function SpaceBackground() {
     };
     window.addEventListener("pointermove", onPointerMove, { passive: true });
 
-    // 5. Animation Loop
+    // 5. Animation Loop (cancels rAF while tab is hidden or reduced-motion is enabled)
     const clock = new THREE.Clock();
 
+    const stopLoop = () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+    };
+
     const animate = () => {
+      animationFrameId = null;
+      if (isDisposed || isPaused) return;
       animationFrameId = requestAnimationFrame(animate);
-      if (isPaused) return;
 
       const delta = Math.min(clock.getDelta(), 0.1);
       const motionMultiplier = prefersReducedMotion ? 0.0 : 1.0;
@@ -181,8 +199,16 @@ export default function SpaceBackground() {
       renderer.render(scene, camera);
     };
 
+    const startLoop = () => {
+      if (isDisposed || isPaused || prefersReducedMotion || animationFrameId !== null) {
+        return;
+      }
+      clock.getDelta();
+      animationFrameId = requestAnimationFrame(animate);
+    };
+
     renderer.render(scene, camera);
-    animate();
+    startLoop();
 
     // 6. Responsive Resizing
     const handleResize = () => {
@@ -193,19 +219,27 @@ export default function SpaceBackground() {
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      if (prefersReducedMotion) {
+        renderer.render(scene, camera);
+      }
     };
     window.addEventListener("resize", handleResize);
 
     // 7. Visibility State
     const handleVisibility = () => {
       isPaused = document.hidden;
-      if (!isPaused) clock.getDelta();
+      if (isPaused) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
     // 8. Full Resource Cleanup
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      isDisposed = true;
+      stopLoop();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", handleResize);
       document.removeEventListener("visibilitychange", handleVisibility);

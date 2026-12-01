@@ -48,26 +48,38 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
+    let active = true;
+    let redirectTimer: ReturnType<typeof setTimeout> | null = null;
+
     const fetchProfile = async () => {
       try {
         // Fetch fresh user data from /api/auth/me
         const res = await api.get('/auth/me');
+        if (!active) return;
         setProfile(res.data);
         setError(null);
       } catch (caught) {
+        if (!active) return;
         const err = apiError(caught);
         console.error("❌ Failed to fetch profile:", err);
         const errorMessage = err.response?.data?.message || err.message || 'Failed to load profile';
         setError(errorMessage);
         if (err.response?.status === 401 || err.response?.status === 403) {
           sessionStorage.clear();
-          setTimeout(() => { router.push('/'); }, 2000);
+          redirectTimer = setTimeout(() => { router.push('/'); }, 2000);
         }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    fetchProfile();
+    void fetchProfile();
+
+    return () => {
+      active = false;
+      if (redirectTimer !== null) {
+        clearTimeout(redirectTimer);
+      }
+    };
   }, [router]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

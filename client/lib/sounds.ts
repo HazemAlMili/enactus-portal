@@ -14,7 +14,7 @@ export interface AudioPrefs {
   isMuted: boolean;
 }
 
-const AUDIO_PREFS_STORAGE_KEY = 'enactus_space_audio_prefs_v1';
+export const AUDIO_PREFS_STORAGE_KEY = 'enactus_space_audio_prefs_v1';
 
 function readStoredPrefs(): AudioPrefs {
   if (typeof window === 'undefined') {
@@ -111,6 +111,9 @@ export function setMasterVolume(vol: number): void {
       const isDashboard = window.location.pathname.startsWith('/dashboard');
       startSpaceAmbient(isDashboard ? 'portal' : 'login').catch(() => {});
     }
+  } else if (ambientInstance?.isActive) {
+    // Shut down ambient synthesis while muted/zero-volume to avoid idle Web Audio CPU usage
+    stopSpaceAmbientInternal(true);
   }
 }
 
@@ -125,7 +128,7 @@ export function setAudioMuted(muted: boolean): void {
   applyMasterVolumeGain(effectiveGain);
   notifyPrefsListeners();
 
-  if (!muted) {
+  if (!muted && effectiveGain > 0) {
     const engine = getAudioEngine();
     if (engine && engine.ctx.state === "suspended") {
       engine.ctx.resume().catch(() => {});
@@ -134,6 +137,9 @@ export function setAudioMuted(muted: boolean): void {
       const isDashboard = window.location.pathname.startsWith('/dashboard');
       startSpaceAmbient(isDashboard ? 'portal' : 'login').catch(() => {});
     }
+  } else if (ambientInstance?.isActive) {
+    // Shut down ambient synthesis while muted to avoid idle Web Audio CPU usage
+    stopSpaceAmbientInternal(true);
   }
 }
 
@@ -204,19 +210,31 @@ function getLogoutHallImpulse(ctx: AudioContext): AudioBuffer {
   const sampleRate = ctx.sampleRate;
   const length = Math.floor(sampleRate * duration);
   const impulse = ctx.createBuffer(2, length, sampleRate);
+  const left = impulse.getChannelData(0);
+  const right = impulse.getChannelData(1);
 
-  for (let ch = 0; ch < 2; ch++) {
-    const data = impulse.getChannelData(ch);
-    let lpState = 0;
-    for (let i = 0; i < length; i++) {
-      const t = i / sampleRate;
-      const attackEnv = t < 0.015 ? t / 0.015 : 1.0;
-      const decayEnv = Math.pow(1 - i / length, 2.2) * Math.exp(-t * 3.5);
-      const rawNoise = (Math.random() * 2 - 1) * attackEnv * decayEnv;
-      const airDamp = Math.max(0.08, 0.35 - t * 0.2);
-      lpState = lpState + airDamp * (rawNoise - lpState);
-      data[i] = lpState * 0.75;
-    }
+  const invLength = 1 / length;
+  const invSampleRate = 1 / sampleRate;
+  const expStep = Math.exp(-3.5 * invSampleRate);
+  let expDecay = 1.0;
+  let lpLeft = 0;
+  let lpRight = 0;
+
+  for (let i = 0; i < length; i++) {
+    const t = i * invSampleRate;
+    const attackEnv = t < 0.015 ? t / 0.015 : 1.0;
+    const decayEnv = Math.pow(1 - i * invLength, 2.2) * expDecay;
+    expDecay *= expStep;
+    const env = attackEnv * decayEnv;
+    const airDamp = Math.max(0.08, 0.35 - t * 0.2);
+
+    const rawLeft = (Math.random() * 2 - 1) * env;
+    lpLeft = lpLeft + airDamp * (rawLeft - lpLeft);
+    left[i] = lpLeft * 0.75;
+
+    const rawRight = (Math.random() * 2 - 1) * env;
+    lpRight = lpRight + airDamp * (rawRight - lpRight);
+    right[i] = lpRight * 0.75;
   }
 
   cachedLogoutImpulseCtx = ctx;
@@ -236,21 +254,33 @@ function getCathedralImpulse(ctx: AudioContext): AudioBuffer {
   const sampleRate = ctx.sampleRate;
   const length = Math.floor(sampleRate * duration);
   const impulse = ctx.createBuffer(2, length, sampleRate);
+  const left = impulse.getChannelData(0);
+  const right = impulse.getChannelData(1);
 
-  for (let ch = 0; ch < 2; ch++) {
-    const data = impulse.getChannelData(ch);
-    let lpState = 0;
-    for (let i = 0; i < length; i++) {
-      const t = i / sampleRate;
-      // Smooth early-reflection build in first 35ms followed by natural hall decay
-      const attackEnv = t < 0.035 ? t / 0.035 : 1.0;
-      const decayEnv = Math.pow(1 - i / length, 2.8) * Math.exp(-t * 1.15);
-      const rawNoise = (Math.random() * 2 - 1) * attackEnv * decayEnv;
-      // Gentle low-pass air damping so cathedral tail sounds warm and silky, not bright hiss
-      const airDamp = Math.max(0.06, 0.28 - t * 0.07);
-      lpState = lpState + airDamp * (rawNoise - lpState);
-      data[i] = lpState * 0.9;
-    }
+  const invLength = 1 / length;
+  const invSampleRate = 1 / sampleRate;
+  const expStep = Math.exp(-1.15 * invSampleRate);
+  let expDecay = 1.0;
+  let lpLeft = 0;
+  let lpRight = 0;
+
+  for (let i = 0; i < length; i++) {
+    const t = i * invSampleRate;
+    // Smooth early-reflection build in first 35ms followed by natural hall decay
+    const attackEnv = t < 0.035 ? t / 0.035 : 1.0;
+    const decayEnv = Math.pow(1 - i * invLength, 2.8) * expDecay;
+    expDecay *= expStep;
+    const env = attackEnv * decayEnv;
+    // Gentle low-pass air damping so cathedral tail sounds warm and silky, not bright hiss
+    const airDamp = Math.max(0.06, 0.28 - t * 0.07);
+
+    const rawLeft = (Math.random() * 2 - 1) * env;
+    lpLeft = lpLeft + airDamp * (rawLeft - lpLeft);
+    left[i] = lpLeft * 0.9;
+
+    const rawRight = (Math.random() * 2 - 1) * env;
+    lpRight = lpRight + airDamp * (rawRight - lpRight);
+    right[i] = lpRight * 0.9;
   }
 
   cachedImpulseCtx = ctx;
@@ -393,6 +423,7 @@ function playFeltPianoNote(
       { type: "sine", detune: 1.5, freqMult: 2.002, mix: 0.1 },
     ];
 
+    let remainingStrings = strings.length;
     strings.forEach(({ type, detune, freqMult, mix }) => {
       const osc = ctx.createOscillator();
       osc.type = type;
@@ -405,7 +436,20 @@ function playFeltPianoNote(
       sGain.connect(stringFilter);
 
       instance.activeSources.add(osc);
-      osc.onended = () => instance.activeSources.delete(osc);
+      osc.onended = () => {
+        instance.activeSources.delete(osc);
+        try {
+          osc.disconnect();
+          sGain.disconnect();
+          remainingStrings -= 1;
+          if (remainingStrings <= 0) {
+            stringFilter.disconnect();
+            noteGain.disconnect();
+          }
+        } catch {
+          // Ignore already-disconnected nodes
+        }
+      };
 
       osc.start(startTime);
       osc.stop(stopAt);
@@ -430,7 +474,16 @@ function playFeltPianoNote(
     feltGain.connect(instance.reverbSend);
 
     instance.activeSources.add(feltSource);
-    feltSource.onended = () => instance.activeSources.delete(feltSource);
+    feltSource.onended = () => {
+      instance.activeSources.delete(feltSource);
+      try {
+        feltSource.disconnect();
+        feltFilter.disconnect();
+        feltGain.disconnect();
+      } catch {
+        // Ignore already-disconnected nodes
+      }
+    };
 
     feltSource.start(startTime);
     feltSource.stop(startTime + 0.045);
@@ -486,8 +539,24 @@ function playPipeOrganChord(
 
       instance.activeSources.add(osc8);
       instance.activeSources.add(osc4);
-      osc8.onended = () => instance.activeSources.delete(osc8);
-      osc4.onended = () => instance.activeSources.delete(osc4);
+      osc8.onended = () => {
+        instance.activeSources.delete(osc8);
+        try {
+          osc8.disconnect();
+          gain8.disconnect();
+        } catch {
+          // Ignore already-disconnected nodes
+        }
+      };
+      osc4.onended = () => {
+        instance.activeSources.delete(osc4);
+        try {
+          osc4.disconnect();
+          gain4.disconnect();
+        } catch {
+          // Ignore already-disconnected nodes
+        }
+      };
 
       osc8.start(barStartTime);
       osc4.start(barStartTime);
@@ -499,6 +568,10 @@ function playPipeOrganChord(
   }
 }
 
+function isAudioSilenced(): boolean {
+  return currentAudioPrefs.isMuted || currentAudioPrefs.volume <= 0;
+}
+
 /**
  * Start acoustic physical-modeled Interstellar 3/4 performance:
  * - Physical-modeled felt piano (3 unison strings, dynamic filter decay, felt hammer onset)
@@ -508,38 +581,52 @@ function playPipeOrganChord(
  */
 export const startSpaceAmbient = async (mode: AmbientMode = 'login'): Promise<boolean> => {
   try {
+    currentAmbientMode = mode;
+    if (isAudioSilenced()) {
+      return false;
+    }
     if (ambientInstance?.isActive) {
       // Already running — just morph to the requested mode without restarting
       setAmbientMode(mode);
       return true;
     }
-    currentAmbientMode = mode;
     if (isAmbientStarting) {
+      // If a follow-up gesture (e.g. click/touchend right after pointerdown) arrives while an
+      // earlier resume attempt is still awaiting, invoke resume() synchronously in this gesture.
+      if (sharedEngine?.ctx.state === "suspended") {
+        sharedEngine.ctx.resume().catch(() => {});
+      }
       return false;
     }
 
     isAmbientStarting = true;
     const startEpoch = ambientSessionEpoch;
-    const engine = getAudioEngine();
-    if (!engine) {
-      isAmbientStarting = false;
-      return false;
-    }
-
-    const { ctx, masterCompressor } = engine;
-    if (ctx.state === "suspended") {
-      try {
-        await ctx.resume();
-      } catch {
-        isAmbientStarting = false;
+    let engine: AudioEngine | null = null;
+    try {
+      engine = getAudioEngine();
+      if (!engine) {
         return false;
       }
+
+      const { ctx } = engine;
+      if (ctx.state === "suspended") {
+        // Bound resume() wait so autoplay-blocked browsers never deadlock subsequent gestures
+        await Promise.race([
+          ctx.resume().catch(() => {}),
+          new Promise<void>((resolve) => setTimeout(resolve, 120)),
+        ]);
+      }
+    } finally {
+      isAmbientStarting = false;
     }
 
-    isAmbientStarting = false;
+    if (!engine) {
+      return false;
+    }
+    const { ctx, masterCompressor } = engine;
 
-    // Never latch active if stopSpaceAmbient() occurred during await or ctx stayed suspended
-    if (ambientSessionEpoch !== startEpoch || ctx.state !== "running") {
+    // Never latch active if stopSpaceAmbient() occurred during await, user muted, or ctx stayed suspended
+    if (ambientSessionEpoch !== startEpoch || isAudioSilenced() || ctx.state !== "running") {
       return false;
     }
 
@@ -659,7 +746,8 @@ export const startSpaceAmbient = async (mode: AmbientMode = 'login'): Promise<bo
     ];
 
     const baseStepDuration = 0.35;
-    const scheduleAheadTime = 0.16;
+    // 360ms lookahead with 100ms cadence preserves identical rubato timing while absorbing CPU jitter
+    const scheduleAheadTime = 0.36;
     let stepIndex = 0;
     let nextNoteTime = ctx.currentTime + 0.05;
 
@@ -668,7 +756,7 @@ export const startSpaceAmbient = async (mode: AmbientMode = 'login'): Promise<bo
       if (typeof document !== "undefined" && document.hidden) return;
       if (ctx.state !== "running") return;
 
-      if (nextNoteTime < ctx.currentTime - 0.12) {
+      if (nextNoteTime < ctx.currentTime - 0.25) {
         nextNoteTime = ctx.currentTime + 0.08;
       }
 
@@ -730,7 +818,7 @@ export const startSpaceAmbient = async (mode: AmbientMode = 'login'): Promise<bo
     ambientInstance = instance;
 
     runScheduler();
-    instance.schedulerTimer = setInterval(runScheduler, 50);
+    instance.schedulerTimer = setInterval(runScheduler, 100);
 
     return true;
   } catch {
@@ -739,13 +827,111 @@ export const startSpaceAmbient = async (mode: AmbientMode = 'login'): Promise<bo
   }
 };
 
+const AUTOPLAY_UNLOCK_EVENTS: ReadonlyArray<keyof WindowEventMap> = [
+  "pointerdown",
+  "click",
+  "keydown",
+  "touchstart",
+  "touchend",
+];
+
 /**
- * Smoothly fade out, clear scheduler, stop active acoustic sources, and disconnect reverb bus.
+ * Earliest browser-permitted ambient playback lifecycle:
+ * 1. If ambient is already active, smoothly morph to `mode` without restarting.
+ * 2. Otherwise attempt immediate playback on mount (succeeds automatically where browser permits).
+ * 3. If browser autoplay policy suspends playback, attach passive gesture listeners and only
+ *    detach them once playback genuinely starts (or when the caller unmounts).
  */
-export const stopSpaceAmbient = () => {
+export const ensureSpaceAmbient = (mode: AmbientMode): (() => void) => {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  let disposed = false;
+  let listenersAttached = false;
+  let observedCtx: AudioContext | null = null;
+
+  const detachListeners = () => {
+    if (listenersAttached) {
+      AUTOPLAY_UNLOCK_EVENTS.forEach((evt) =>
+        window.removeEventListener(evt, handleUnlockGesture)
+      );
+      listenersAttached = false;
+    }
+    if (observedCtx) {
+      observedCtx.removeEventListener("statechange", handleContextStateChange);
+      observedCtx = null;
+    }
+  };
+
+  const attemptStart = () => {
+    if (disposed) return;
+    if (isAudioSilenced()) {
+      currentAmbientMode = mode;
+      return;
+    }
+    void startSpaceAmbient(mode).then((running) => {
+      if (disposed) return;
+      if (running) {
+        detachListeners();
+        return;
+      }
+      // Also watch AudioContext statechange so unlock from any button/slider starts immediately
+      if (!observedCtx && sharedEngine?.ctx && sharedEngine.ctx.state === "suspended") {
+        observedCtx = sharedEngine.ctx;
+        observedCtx.addEventListener("statechange", handleContextStateChange);
+      }
+    });
+  };
+
+  const handleUnlockGesture = () => {
+    if (disposed || isAudioSilenced()) return;
+    // Call resume() synchronously in the trusted gesture call stack (needed by Safari/WebKit
+    // and when click/touchend arrives while pointerdown is still awaiting its 120ms race).
+    if (sharedEngine?.ctx.state === "suspended") {
+      sharedEngine.ctx
+        .resume()
+        .then(() => {
+          if (!disposed && !ambientInstance?.isActive && sharedEngine?.ctx.state === "running") {
+            attemptStart();
+          }
+        })
+        .catch(() => {});
+    }
+    attemptStart();
+  };
+
+  const handleContextStateChange = () => {
+    if (observedCtx?.state === "running") {
+      queueMicrotask(() => attemptStart());
+    }
+  };
+
+  if (ambientInstance?.isActive) {
+    setAmbientMode(mode);
+    return () => {};
+  }
+
+  AUTOPLAY_UNLOCK_EVENTS.forEach((evt) =>
+    window.addEventListener(evt, handleUnlockGesture, { passive: true })
+  );
+  listenersAttached = true;
+
+  // Attempt immediate automatic start whenever browser autoplay policy permits it
+  attemptStart();
+
+  return () => {
+    disposed = true;
+    detachListeners();
+  };
+};
+
+function stopSpaceAmbientInternal(preserveMode: boolean) {
   ambientSessionEpoch++;
   isAmbientStarting = false;
-  currentAmbientMode = 'login'; // Reset to login mode so next startSpaceAmbient begins bright
+  if (!preserveMode) {
+    currentAmbientMode = 'login'; // Reset to login mode so next startSpaceAmbient begins bright
+  }
   const current = ambientInstance;
   if (!current || !current.isActive) return;
 
@@ -807,6 +993,13 @@ export const stopSpaceAmbient = () => {
   } catch {
     // Ignore cleanup errors
   }
+}
+
+/**
+ * Smoothly fade out, clear scheduler, stop active acoustic sources, and disconnect reverb bus.
+ */
+export const stopSpaceAmbient = () => {
+  stopSpaceAmbientInternal(false);
 };
 
 /**
@@ -847,6 +1040,7 @@ export const setAmbientMode = (mode: AmbientMode, transitionSec = 1.4) => {
  * through -4dB compressor, with smooth background ducking.
  */
 export const playSpaceLoginSound = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -912,6 +1106,7 @@ export const playLoginSound = playSpaceLoginSound;
  * Routed through 135Hz highpass speaker protection + +3.5dB @ 1600Hz clarity peaking EQ.
  */
 export const playSpaceLogoutSound = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -1036,6 +1231,7 @@ export const playLogoutSound = playSpaceLogoutSound;
  * with calibrated background ducking.
  */
 export const playClick = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -1085,6 +1281,7 @@ export const playClickSound = playClick;
  * Play a hover sound (subtle sci-fi telemetry tick)
  */
 export const playHover = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -1115,6 +1312,7 @@ export const playHover = () => {
  * Play a success sound
  */
 export const playSuccess = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -1147,6 +1345,7 @@ export const playSuccess = () => {
  * through -4dB compressor, with smooth background ducking.
  */
 export const playError = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -1213,6 +1412,7 @@ export const playSpaceErrorSound = playError;
  * Play a notification sound
  */
 export const playNotification = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -1244,6 +1444,7 @@ export const playNotification = () => {
  * Play a victory/win sound 🏆
  */
 export const playWin = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;
@@ -1283,6 +1484,7 @@ export const playWin = () => {
  * Play a loss/game over sound 💀
  */
 export const playLoss = () => {
+  if (isAudioSilenced()) return;
   try {
     const engine = getAudioEngine();
     if (!engine) return;

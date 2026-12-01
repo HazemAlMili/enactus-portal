@@ -189,6 +189,7 @@ export function Sidebar({ user, className, onNavigate }: { user: PortalUser, cla
             <Link
               key={link.href}
               href={link.href}
+              prefetch={false}
               onClick={() => playClickSound()}
               onNavigate={onNavigate}
               className={cn(

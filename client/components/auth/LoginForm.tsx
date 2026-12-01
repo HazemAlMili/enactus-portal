@@ -14,7 +14,7 @@ import {
   playClick,
   playError,
   playSpaceLoginSound,
-  startSpaceAmbient,
+  ensureSpaceAmbient,
   setAmbientMode,
 } from "@/lib/sounds";
 import { motion } from "framer-motion";
@@ -57,40 +57,9 @@ export default function LoginForm() {
     };
   }, []);
 
-  // Initialize audible space ambient pad on first trusted user gesture; fade out on unmount
-  useEffect(() => {
-    let active = true;
-    const events: Array<keyof WindowEventMap> = [
-      "pointerdown",
-      "click",
-      "keydown",
-      "touchstart",
-      "focusin",
-    ];
-
-    const removeListeners = () => {
-      events.forEach((evt) => window.removeEventListener(evt, handleFirstGesture));
-    };
-
-    const handleFirstGesture = () => {
-      if (!active) return;
-      void startSpaceAmbient().then((running) => {
-        if (running) {
-          removeListeners();
-        }
-      });
-    };
-
-    events.forEach((evt) =>
-      window.addEventListener(evt, handleFirstGesture, { passive: true })
-    );
-
-    return () => {
-      active = false;
-      removeListeners();
-      // Do NOT stop ambient on unmount — it continues seamlessly into the dashboard
-    };
-  }, []);
+  // Start ambient immediately where browser autoplay permits, or cleanly on first natural interaction.
+  // Do NOT stop ambient on unmount — it continues seamlessly into the dashboard.
+  useEffect(() => ensureSpaceAmbient("login"), []);
 
   // Validate email domain
   const validateEmail = (val: string) => {

@@ -1,7 +1,7 @@
 "use client";
 
 // Import hooks for state management and side effects
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 // Import useRouter & usePathname for navigation and route-scoped theme isolation
 import { useRouter, usePathname } from 'next/navigation';
 // Import the Sidebar layout component
@@ -12,10 +12,14 @@ import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import WelcomeScreen from '@/components/layout/WelcomeScreen';
 import SpaceBackground from '@/components/layout/SpaceBackground';
-import { playClickSound, startSpaceAmbient, setAmbientMode } from '@/lib/sounds';
+import { playClickSound, ensureSpaceAmbient } from '@/lib/sounds';
 import { cn } from '@/lib/utils';
 import api from '@/lib/api';
+import { apiError } from '@/lib/apiError';
 import type { User } from '@/types';
+
+const emptySubscribe = () => () => {};
+const hasShownWelcomeSnapshot = () => sessionStorage.getItem('hasShownWelcome') !== null;
 
 // Define the Dashboard Layout that wraps all dashboard sub-pages
 export default function DashboardLayout({
@@ -32,60 +36,85 @@ export default function DashboardLayout({
   const [user, setUser] = useState<User | null>(null);
   // State definition for loading status to prevent flickering
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [reloadAttempt, setReloadAttempt] = useState(0);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+
+  const hasShownWelcome = useSyncExternalStore(
+    emptySubscribe,
+    hasShownWelcomeSnapshot,
+    () => true
+  );
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const isWelcomeBlockingShell = isCosmicRoute && !hasShownWelcome && !welcomeDismissed;
+  const handleWelcomeComplete = useCallback(() => {
+    setWelcomeDismissed(true);
+  }, []);
 
   // Effect to check authentication status on component mount
   useEffect(() => {
     let active = true;
-    const loadUser = async () => {
-      const storedUser = sessionStorage.getItem('user');
-      if (storedUser) {
-        try {
-          const cachedUser = JSON.parse(storedUser);
-          if (cachedUser?.id) {
-            if (active) { setUser(cachedUser); setLoading(false); }
-            return;
-          }
-        } catch { /* Rebuild an invalid cache from the authenticated API. */ }
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const loadUser = async (attempt = 0) => {
+      if (attempt === 0) {
+        const storedUser = sessionStorage.getItem('user');
+        if (storedUser) {
+          try {
+            const cachedUser = JSON.parse(storedUser) as User;
+            if (cachedUser?.id) {
+              if (active) {
+                setUser(cachedUser);
+                setSessionError(null);
+                setLoading(false);
+              }
+              return;
+            }
+          } catch { /* Rebuild an invalid cache from the authenticated API. */ }
+        }
       }
       try {
-        const { data } = await api.get('/auth/me');
+        const { data } = await api.get<User>('/auth/me');
         if (active) {
           sessionStorage.setItem('user', JSON.stringify(data));
           setUser(data);
+          setSessionError(null);
+          setLoading(false);
         }
-      } catch {
-        if (active) router.push('/');
-      } finally {
-        if (active) setLoading(false);
+      } catch (caught) {
+        if (!active) return;
+        const err = apiError(caught);
+        const status = err.response?.status;
+        // Only redirect to login on explicit auth rejection; retry once on transient network/5xx faults
+        if (status === 401 || status === 403) {
+          setLoading(false);
+          router.push('/');
+          return;
+        }
+        if (attempt === 0) {
+          retryTimer = setTimeout(() => {
+            if (active) void loadUser(1);
+          }, 600);
+          return;
+        }
+        setSessionError(err.message || 'Unable to verify session. Please retry.');
+        setLoading(false);
       }
     };
-    void loadUser();
-    return () => { active = false; };
-  }, [router]);
+
+    void loadUser(0);
+    return () => {
+      active = false;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
+    };
+  }, [router, reloadAttempt]);
 
   // Ensure the Interstellar ambient theme plays continuously in portal mode.
-  // SPA navigation from login: ambient already running → setAmbientMode morphs it to deep portal presence.
-  // Direct /dashboard reload: ambient not yet running → start it in portal mode on first user gesture.
-  useEffect(() => {
-    // If ambient is already active (SPA flow from login), morph to portal mode immediately.
-    setAmbientMode('portal');
-
-    // For direct reloads where ambient hasn't started yet, listen for first trusted user gesture.
-    const gestureEvents = ['pointerdown', 'keydown', 'touchstart'] as const;
-    const onFirstGesture = () => {
-      void startSpaceAmbient('portal');
-      gestureEvents.forEach((e) => window.removeEventListener(e, onFirstGesture));
-    };
-    gestureEvents.forEach((e) =>
-      window.addEventListener(e, onFirstGesture, { once: true, passive: true })
-    );
-
-    return () => {
-      gestureEvents.forEach((e) => window.removeEventListener(e, onFirstGesture));
-      // Do NOT stop ambient on layout unmount — Sidebar QUIT handler owns stopSpaceAmbient.
-    };
-  }, []);
+  // SPA navigation from login: ambient already running → smoothly morphs to deep portal presence.
+  // Direct /dashboard reload: starts immediately if browser allows autoplay, or on first interaction.
+  useEffect(() => ensureSpaceAmbient('portal'), []);
 
   // Preserve exact original non-render behavior for non-Cosmic routes while loading
   if (!isCosmicRoute && (loading || !user)) return null;
@@ -101,12 +130,56 @@ export default function DashboardLayout({
       {/* Reuse exact Login Page Three.js Cosmic Starfield on Cosmic dashboard routes */}
       {isCosmicRoute && <SpaceBackground />}
 
+      {isCosmicRoute && loading && !user && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="relative z-20 flex flex-1 items-center justify-center p-6"
+        >
+          <div className="rounded-xl border border-[#FFBF10]/30 bg-[#0B1638]/75 px-6 py-4 backdrop-blur-xl text-center">
+            <p className="font-orbitron text-xs font-bold tracking-[0.24em] text-[#FFBF10] uppercase animate-pulse">
+              Establishing Space Link...
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isCosmicRoute && !loading && !user && sessionError && (
+        <div className="relative z-20 flex flex-1 items-center justify-center p-6">
+          <div className="max-w-sm rounded-xl border border-[#FFBF10]/35 bg-[#0B1638]/85 p-6 backdrop-blur-xl text-center space-y-4">
+            <p className="font-orbitron text-xs font-bold tracking-[0.2em] text-[#FFBF10] uppercase">
+              Connection Interrupted
+            </p>
+            <p className="text-sm text-slate-300">{sessionError}</p>
+            <Button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setSessionError(null);
+                setReloadAttempt((n) => n + 1);
+              }}
+              className="bg-[#FFBF10] text-[#02040A] hover:bg-[#FFD043] font-orbitron text-xs font-bold tracking-wider uppercase"
+            >
+              Retry
+            </Button>
+          </div>
+        </div>
+      )}
+
       {!loading && user && (
         <>
-          <WelcomeScreen />
+          <WelcomeScreen
+            useSharedBackground={isCosmicRoute}
+            onComplete={handleWelcomeComplete}
+          />
 
           {/* Mobile/Tablet Header / Sidebar Trigger */}
-          <div className="md:hidden p-4 border-b flex items-center justify-between transition-colors duration-300 relative z-20 backdrop-blur-2xl bg-[#0B1638]/80 border-[#FFBF10]/25 shadow-[0_4px_24px_rgba(2,4,10,0.65)]">
+          <div
+            className={cn(
+              "md:hidden p-4 border-b flex items-center justify-between transition-all duration-500 relative z-20 backdrop-blur-2xl bg-[#0B1638]/80 border-[#FFBF10]/25 shadow-[0_4px_24px_rgba(2,4,10,0.65)]",
+              isWelcomeBlockingShell && "opacity-0 pointer-events-none"
+            )}
+          >
             <div className="flex items-center gap-2">
               <span className="font-orbitron font-extrabold text-base tracking-[0.22em] text-white uppercase drop-shadow-[0_0_14px_rgba(255,255,255,0.3)]">
                 ENACTUS
@@ -142,15 +215,22 @@ export default function DashboardLayout({
           </div>
 
           {/* Desktop Sidebar navigation component - Hidden on Mobile/Tablet */}
-          <div className={cn("hidden md:flex", isCosmicRoute && "relative z-20")}>
+          <div
+            className={cn(
+              "hidden md:flex transition-opacity duration-500",
+              isCosmicRoute && "relative z-20",
+              isWelcomeBlockingShell && "opacity-0 pointer-events-none"
+            )}
+          >
             <Sidebar user={user} />
           </div>
 
           {/* Main content area: Flex-1 to take remaining width, scrollable y-axis */}
           <main
             className={cn(
-              "flex-1 overflow-y-auto p-4 md:p-8",
-              isCosmicRoute && "relative z-10 cosmic-scrollbar"
+              "flex-1 overflow-y-auto p-4 md:p-8 transition-opacity duration-500",
+              isCosmicRoute && "relative z-10 cosmic-scrollbar",
+              isWelcomeBlockingShell && "opacity-0 pointer-events-none"
             )}
           >
             {children}

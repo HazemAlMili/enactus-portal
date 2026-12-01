@@ -53,6 +53,22 @@ function recruitmentDepartments(user: User | null): string[] {
   return [];
 }
 
+function canAccessUsersPage(user: User | null): boolean {
+  if (!user) return false;
+  const isTeamLeader = isEffectiveHRTeamLeader(user);
+  const isHRCoordinator = !isTeamLeader && isEffectiveHRCoordinator(user);
+  const isRestrictedHR = isRestrictedLegacyHR(user);
+  const isGuest = user.role === 'guest';
+  return (
+    !isRetiredDirector(user) &&
+    !isRestrictedHR &&
+    (['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(user.role) ||
+      isHRCoordinator ||
+      isTeamLeader ||
+      isGuest)
+  );
+}
+
 // Define UsersPage Component (Squad Management)
 export default function UsersPage() {
   const router = useRouter();
@@ -104,35 +120,53 @@ export default function UsersPage() {
 
   // Fetch users AND current profile on component mount
   useEffect(() => {
-    const storedUser = sessionStorage.getItem('user');
-    if (storedUser) {
-        const u = JSON.parse(storedUser);
-        const isTeamLeader = isEffectiveHRTeamLeader(u);
-        const isHRCoordinator = !isTeamLeader && isEffectiveHRCoordinator(u);
-        const isRestrictedHR = isRestrictedLegacyHR(u);
-        const isGuest = u.role === 'guest';
-        
-        if (isRetiredDirector(u) || isRestrictedHR || (!['Head', 'Vice Head', 'General President', 'Vice President', 'super_admin'].includes(u.role) && !isHRCoordinator && !isTeamLeader && !isGuest)) {
+    let active = true;
+    const init = async () => {
+      const storedUser = sessionStorage.getItem('user');
+      if (storedUser) {
+        try {
+          const u = JSON.parse(storedUser) as User;
+          if (!canAccessUsersPage(u)) {
             router.push('/dashboard');
             return;
+          }
+          if (active) setCurrentUser(u);
+        } catch {
+          router.push('/');
+          return;
         }
-    } else {
+      } else {
         router.push('/');
         return;
-    }
-
-    api.get<User>('/auth/me').then(res => {
-      const freshUserData = res.data;
-      if (isRetiredDirector(freshUserData)) {
-        router.push('/dashboard');
-        return;
       }
+
+      // Load roster in parallel with background /auth/me profile refresh to eliminate sequential waterfall
       void fetchUsers();
-      setCurrentUser(freshUserData);
-      
-      // 🔄 UPDATE SESSION STORAGE with fresh data (includes responsibleDepartments)
-      sessionStorage.setItem('user', JSON.stringify(freshUserData));
-    }).catch(console.error);
+      try {
+        const res = await api.get<User>('/auth/me');
+        if (!active) return;
+        const freshUserData = res.data;
+        // Re-enforce full role/session guard on authoritative /auth/me response (handles demotion or tampered storage)
+        sessionStorage.setItem('user', JSON.stringify(freshUserData));
+        if (!canAccessUsersPage(freshUserData)) {
+          setUsers([]);
+          router.push('/dashboard');
+          return;
+        }
+        setCurrentUser(freshUserData);
+      } catch (caught) {
+        if (!active) return;
+        const err = apiError(caught);
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          router.push('/');
+          return;
+        }
+        console.error(caught);
+      }
+    };
+
+    void init();
+    return () => { active = false; };
   }, [router]);
 
   // Initialize a fresh form on opening, without wiping an in-progress form

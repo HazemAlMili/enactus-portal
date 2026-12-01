@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { AlertTriangle, CheckCircle, Info, XCircle, X } from 'lucide-react';
 import { Button } from './button';
 
@@ -44,21 +44,43 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmOptions | null>(null);
   const [alertDialog, setAlertDialog] = useState<{ message: string; type: NotificationType } | null>(null);
+  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  const dismissNotification = useCallback((id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
+    setNotifications(prev => prev.filter(n => n.id !== id));
+  }, []);
 
   const showNotification = useCallback((message: string, type: NotificationType = 'info', duration = 5000) => {
-    const id = Math.random().toString(36).substr(2, 9);
+    const id = Math.random().toString(36).slice(2, 11);
     const notification: Notification = { id, type, message, duration };
     
     setNotifications(prev => [...prev, notification]);
     
     if (duration > 0) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        timersRef.current.delete(id);
         setNotifications(prev => prev.filter(n => n.id !== id));
       }, duration);
+      timersRef.current.set(id, timer);
     }
   }, []);
 
   const clearNotifications = useCallback(() => {
+    timersRef.current.forEach((timer) => clearTimeout(timer));
+    timersRef.current.clear();
     setNotifications([]);
   }, []);
 
@@ -127,7 +149,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 <p className="text-white font-mono text-sm leading-relaxed">{notification.message}</p>
               </div>
               <button
-                onClick={() => setNotifications(prev => prev.filter(n => n.id !== notification.id))}
+                onClick={() => dismissNotification(notification.id)}
                 className="text-white/50 hover:text-white transition-colors"
               >
                 <X className="w-4 h-4" />
